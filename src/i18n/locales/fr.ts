@@ -492,6 +492,8 @@ const fr = {
     fileTooLarge: "Les fichiers PDF ne doivent pas dépasser 512 MiB.",
     invalidFile: "Choisissez un PDF, une image ou un document Word.",
     openFailed: "Ce fichier n’a pas pu être ouvert.",
+    notAPdf:
+      "Ce fichier n’est pas un PDF que TFolio peut lire. Si votre organisation chiffre ses documents, demandez à votre administrateur d’autoriser TFolio à les ouvrir.",
     copyFailed:
       "Impossible de copier le texte. Le presse-papiers est peut-être utilisé par un autre programme ou bloqué par votre organisation.",
     wordUnavailable:

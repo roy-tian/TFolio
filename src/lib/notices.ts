@@ -155,6 +155,7 @@ export const noticeCatalogue = {
     textKey: "annotate.noteFontMissing",
     tone: "warning",
   },
+  notAPdf: { life: "transient", textKey: "viewer.notAPdf", tone: "warning" },
   openFailed: { life: "transient", textKey: "viewer.openFailed", tone: "danger" },
   // A layer undo or redo, standing while it rebuilds the pages it covers.
   pageNumbersRebuilding: {
@@ -430,6 +431,7 @@ export const transientDocumentRefusals = documentRefusals.filter(
 export const openRefusals = [
   "fileTooLarge",
   "invalidFile",
+  "notAPdf",
   "openFailed",
   "tabMoveBusy",
   "tabMoveFailed",

@@ -50,6 +50,17 @@ describe("TFolio notices", () => {
     await expect($("[data-notice='invalidFile']")).toBeDisplayed()
   })
 
+  // What a process an endpoint agent does not decrypt for reads of a PDF it
+  // keeps encrypted: the extension is right, the bytes are not a PDF.
+  it("names a .pdf that holds no PDF, pointing at document encryption", async () => {
+    await openPdfFromDisk("encrypted.pdf", new Uint8Array([0x62, 0x14, 0x23, 0x65, 0x00, 0x7f]))
+
+    await expect($("[data-notice='notAPdf']")).toHaveText(
+      expect.stringContaining("ask your administrator to let TFolio open them"),
+    )
+    await expect($("[data-notice='openFailed']")).not.toExist()
+  })
+
   it("holds a document's notice until its own tab is back in front", async () => {
     await openPdfFromDisk("held.pdf", bandedPdf(4))
     await $(`${activeSidebar} button[data-thumbnail-page='2']`).waitForDisplayed()

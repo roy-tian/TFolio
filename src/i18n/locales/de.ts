@@ -493,6 +493,8 @@ const de = {
     fileTooLarge: "PDF-Dateien dürfen höchstens 512\u00A0MiB groß sein.",
     invalidFile: "Bitte wählen Sie ein PDF, ein Bild oder ein Word-Dokument.",
     openFailed: "Diese Datei konnte nicht geöffnet werden.",
+    notAPdf:
+      "Diese Datei ist kein PDF, das TFolio lesen kann. Wenn Ihre Organisation Dokumente verschlüsselt, bitten Sie Ihren Administrator, TFolio das Öffnen zu erlauben.",
     copyFailed:
       "Der Text konnte nicht kopiert werden. Die Zwischenablage wird möglicherweise von einem anderen Programm verwendet oder ist von Ihrer Organisation gesperrt.",
     wordUnavailable:

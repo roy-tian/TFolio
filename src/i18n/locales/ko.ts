@@ -491,6 +491,8 @@ const ko = {
     fileTooLarge: "PDF 파일은 512 MiB 이하여야 합니다.",
     invalidFile: "PDF, 이미지 또는 Word 문서를 선택하세요.",
     openFailed: "이 파일을 열지 못했습니다.",
+    notAPdf:
+      "이 파일은 TFolio에서 읽을 수 있는 PDF가 아닙니다. 조직에서 문서를 암호화하고 있다면 TFolio에서 열 수 있도록 관리자에게 요청하세요.",
     copyFailed:
       "텍스트를 복사할 수 없습니다. 다른 프로그램이 클립보드를 사용 중이거나 관리자가 차단했을 수 있습니다.",
     wordUnavailable:

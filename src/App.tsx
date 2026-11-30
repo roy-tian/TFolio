@@ -73,6 +73,7 @@ import { pagesStanding } from "@/lib/pageClipboard"
 import {
   fileNameFromPath,
   fileStem,
+  NOT_A_PDF,
   type PdfDocumentInfo,
 } from "@/lib/pdf"
 import { isMacOS, isWindows } from "@/lib/platform"
@@ -195,9 +196,16 @@ const TAB_ARRIVED_EVENT = "workspace://tab-arrived"
 const TAB_HOVER_EVENT = "workspace://tab-hover"
 
 /** The notice an open refusal becomes, whichever door the file came through:
- * the size ceiling words its own refusal, and every other failure is one. */
+ * the size ceiling and bytes that are no PDF word their own refusals, and
+ * every other failure is one. */
 function noticeForOpenError(error: unknown): NoticeKind {
-  return String(error).includes("MiB limit") ? "fileTooLarge" : "openFailed"
+  const message = String(error)
+
+  if (message.includes("MiB limit")) {
+    return "fileTooLarge"
+  }
+
+  return message.includes(NOT_A_PDF) ? "notAPdf" : "openFailed"
 }
 
 function hasUsableFocus() {

@@ -625,11 +625,12 @@ impl PdfiumEngine {
         // Before PDFium is touched, not just around the insert: reading the new
         // document's pages and bookmarks is PDFium work like any other.
         let bytes_len = bytes.len() as u64;
+        let had_header = io::has_pdf_header(&bytes);
         let mut documents = self.lock_documents()?;
         let document = self
             .pdfium
             .load_pdf_from_byte_vec(bytes, None)
-            .map_err(|error| format!("PDFium could not open the document: {error}"))?;
+            .map_err(|error| io::open_error(had_header, error))?;
         let DocumentLayout {
             num_pages,
             mut pages,

@@ -153,6 +153,11 @@ export type A4Fitted = {
   layersScaled: boolean
 }
 
+/** Bytes PDFium refused with no PDF header near their start, often a file a
+    document-control agent keeps encrypted; kept in step with `NOT_A_PDF_ERROR`
+    in `src-tauri/engine/src/pdfium/engine/io.rs`. */
+export const NOT_A_PDF = "tfolio:not-a-pdf"
+
 /** The backend's refusal to write over a file another tab holds, kept in step
     with `EXPORT_TARGET_OPEN_ERROR` in `src-tauri/engine/src/pdfium/engine/io.rs`. */
 export const EXPORT_TARGET_OPEN = "tfolio:export-target-open"

@@ -490,6 +490,8 @@ const en = {
     fileTooLarge: "PDF files must be no larger than 512 MiB.",
     invalidFile: "Please choose a PDF, image, or Word document.",
     openFailed: "This file could not be opened.",
+    notAPdf:
+      "This file is not a PDF TFolio can read. If your organization encrypts documents, ask your administrator to let TFolio open them.",
     copyFailed:
       "The text could not be copied. The clipboard may be in use by another program or blocked by your organization.",
     wordUnavailable:

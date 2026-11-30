@@ -488,6 +488,8 @@ const zhTW = {
     fileTooLarge: "PDF 檔案不得超過 512 MiB。",
     invalidFile: "請選擇 PDF、圖片或 Word 文件。",
     openFailed: "無法開啟此檔案。",
+    notAPdf:
+      "此檔案不是 TFolio 能讀取的 PDF。如果所在單位對文件做了加密，請聯絡管理員允許 TFolio 開啟。",
     copyFailed:
       "無法複製文字。剪貼簿可能正被其他程式占用，或已被管理員禁止。",
     wordUnavailable:

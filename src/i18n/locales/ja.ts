@@ -492,6 +492,8 @@ const ja = {
     fileTooLarge: "512 MiB を超える PDF ファイルは開けません。",
     invalidFile: "PDF、画像、または Word 文書を選んでください。",
     openFailed: "このファイルを開けませんでした。",
+    notAPdf:
+      "このファイルは TFolio で読み取れる PDF ではありません。組織で文書が暗号化されている場合は、TFolio で開けるよう管理者に依頼してください。",
     copyFailed:
       "テキストをコピーできませんでした。クリップボードが他のアプリで使用中か、管理者によって禁止されている可能性があります。",
     wordUnavailable:

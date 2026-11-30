@@ -473,6 +473,8 @@ const zhCN = {
     fileTooLarge: "PDF 文件不能超过 512 MiB。",
     invalidFile: "请选择 PDF、图片或 Word 文档。",
     openFailed: "无法打开此文件。",
+    notAPdf:
+      "此文件不是 TFolio 能读取的 PDF。如果所在单位对文档做了加密，请联系管理员为 TFolio 放行。",
     copyFailed:
       "无法复制文字。剪贴板可能正被其他程序占用，或已被管理员禁止。",
     wordUnavailable: "打开 Word 文档需要安装 Word、WPS 或 LibreOffice。",

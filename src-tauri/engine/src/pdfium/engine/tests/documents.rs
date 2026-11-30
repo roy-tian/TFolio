@@ -246,3 +246,41 @@ fn image_import_embeds_jpegs_and_photos_as_dct_while_keeping_crisp_pngs_lossless
 
     let _ = std::fs::remove_dir_all(directory);
 }
+
+#[test]
+fn a_pdf_header_is_looked_for_past_leading_junk() {
+    assert!(io::has_pdf_header(b"%PDF-1.7\n"));
+    assert!(io::has_pdf_header(
+        &[b"junk ".repeat(100), b"%PDF-1.4".to_vec()].concat()
+    ));
+    assert!(io::has_pdf_header(
+        &[vec![b'x'; 1023], b"%PDF-1.4".to_vec()].concat()
+    ));
+    assert!(!io::has_pdf_header(
+        &[vec![b'x'; 1024], b"%PDF-1.4".to_vec()].concat()
+    ));
+    assert!(!io::has_pdf_header(b"\x00\x01ENCRYPTED"));
+}
+
+// A file an endpoint agent keeps encrypted reaches a process it does not
+// decrypt for as bytes with no header; one that is a PDF keeps PDFium's words.
+#[test]
+#[ignore = "requires `bun run pdfium:download`"]
+fn names_bytes_with_no_pdf_header_as_not_a_pdf() {
+    let engine = test_engine();
+
+    assert_eq!(
+        engine
+            .open(b"\x62\x14\x23\x65 ciphertext, not a document".to_vec())
+            .expect_err("PDFium should refuse bytes that are not a PDF"),
+        io::NOT_A_PDF_ERROR
+    );
+
+    let broken = engine
+        .open(b"%PDF-1.7\nthis is no document body".to_vec())
+        .expect_err("PDFium should refuse a header with nothing behind it");
+    assert!(
+        broken.starts_with("PDFium could not open the document"),
+        "{broken}"
+    );
+}

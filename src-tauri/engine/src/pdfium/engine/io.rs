@@ -286,6 +286,31 @@ pub(super) const EXPORT_TARGET_MISSING_ERROR: &str = "tfolio:export-target-missi
 /// written. Matched as `EXPORT_DOCUMENT_CHANGED` in `src/lib/pdf.ts`.
 pub(super) const EXPORT_DOCUMENT_CHANGED_ERROR: &str = "tfolio:export-document-changed";
 
+/// Bytes PDFium refused with no PDF header near their start: most often a file
+/// a document-control agent keeps encrypted, read by a process it does not
+/// decrypt for. Matched as `NOT_A_PDF` in `src/lib/pdf.ts`.
+pub(super) const NOT_A_PDF_ERROR: &str = "tfolio:not-a-pdf";
+
+/// How far in a reader looks for the header past leading junk: PDFium accepts
+/// one starting at any of the first 1024 offsets.
+const PDF_HEADER_WINDOW: usize = 1024;
+
+pub(super) fn has_pdf_header(bytes: &[u8]) -> bool {
+    bytes[..bytes.len().min(PDF_HEADER_WINDOW + 3)]
+        .windows(4)
+        .any(|window| window == b"%PDF")
+}
+
+/// Words PDFium's refusal only after it: PDFium may open what a header search
+/// would not, so the search never refuses a file on its own.
+pub(super) fn open_error(had_header: bool, error: impl std::fmt::Display) -> String {
+    if had_header {
+        format!("PDFium could not open the document: {error}")
+    } else {
+        NOT_A_PDF_ERROR.into()
+    }
+}
+
 /// A refusal the reader can act on travels as a code the frontend words;
 /// anything else keeps its message for the log.
 pub(super) fn write_error(error: &std::io::Error, message: String) -> String {
@@ -382,9 +407,13 @@ pub(super) fn load_merge_source<'a>(
         SourceFile::Image(image) => image_page_document(pdfium, &image, path),
         // The error wording matches `open`'s, so an encrypted file is refused
         // the same way whichever door it comes through.
-        SourceFile::Pdf(bytes) => pdfium
-            .load_pdf_from_byte_vec(bytes, None)
-            .map_err(|error| format!("PDFium could not open the document: {error}")),
+        SourceFile::Pdf(bytes) => {
+            let had_header = has_pdf_header(&bytes);
+
+            pdfium
+                .load_pdf_from_byte_vec(bytes, None)
+                .map_err(|error| open_error(had_header, error))
+        }
     }
 }
 

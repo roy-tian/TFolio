@@ -492,6 +492,8 @@ const es = {
     fileTooLarge: "Los archivos PDF no pueden superar los 512 MiB.",
     invalidFile: "Elige un PDF, una imagen o un documento de Word.",
     openFailed: "No se pudo abrir este archivo.",
+    notAPdf:
+      "Este archivo no es un PDF que TFolio pueda leer. Si tu organización cifra los documentos, pide a tu administrador que permita a TFolio abrirlos.",
     copyFailed:
       "No se pudo copiar el texto. Puede que otro programa esté usando el portapapeles o que tu organización lo haya bloqueado.",
     wordUnavailable:
