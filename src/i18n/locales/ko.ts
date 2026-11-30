@@ -496,7 +496,7 @@ const ko = {
     copyFailed:
       "텍스트를 복사할 수 없습니다. 다른 프로그램이 클립보드를 사용 중이거나 관리자가 차단했을 수 있습니다.",
     wordUnavailable:
-      "Word 문서를 열려면 Word, WPS 또는 LibreOffice가 설치되어 있어야 합니다.",
+      "Word 문서를 열려면 Word 또는 LibreOffice가 설치되어 있어야 합니다.",
     wordConverting: "{{name}} 파일을 PDF로 변환하는 중…",
     wordConvertStop: "중지",
     wordConvertStopping: "중지하는 중…",
@@ -565,7 +565,7 @@ const ko = {
     adding: "파일을 읽는 중…",
     unreadable_one: "파일 {{count}}개를 읽지 못했습니다: {{names}}",
     unreadable_other: "파일 {{count}}개를 읽지 못했습니다: {{names}}",
-    converterMissing: "Word 문서를 추가하려면 Word, WPS 또는 LibreOffice가 설치되어 있어야 합니다.",
+    converterMissing: "Word 문서를 추가하려면 Word 또는 LibreOffice가 설치되어 있어야 합니다.",
     tooManyFiles: "한 번에 최대 256개의 파일, 합계 512 MiB까지 추가할 수 있습니다.",
     merging: "[{{current}}/{{total}}] {{name}}",
     limitTitle: "한 번에 처리할 수 있는 한도를 넘었습니다",

@@ -498,7 +498,7 @@ const pt = {
     copyFailed:
       "Não foi possível copiar o texto. A área de transferência pode estar em uso por outro programa ou bloqueada pela sua organização.",
     wordUnavailable:
-      "Para abrir documentos do Word, é preciso ter o Word, o WPS ou o LibreOffice instalado.",
+      "Para abrir documentos do Word, é preciso ter o Word ou o LibreOffice instalado.",
     wordConverting: "Convertendo {{name}} em PDF…",
     wordConvertStop: "Parar",
     wordConvertStopping: "Parando…",
@@ -567,7 +567,7 @@ const pt = {
     adding: "Lendo os arquivos…",
     unreadable_one: "Não foi possível ler {{names}}.",
     unreadable_other: "Não foi possível ler {{count}} arquivos: {{names}}.",
-    converterMissing: "Para adicionar documentos do Word, é preciso ter o Word, o WPS ou o LibreOffice instalado.",
+    converterMissing: "Para adicionar documentos do Word, é preciso ter o Word ou o LibreOffice instalado.",
     tooManyFiles: "É possível adicionar no máximo 256 arquivos de uma vez, 512 MiB no total.",
     merging: "[{{current}}/{{total}}] {{name}}",
     limitTitle: "Arquivos demais de uma vez",

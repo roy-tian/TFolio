@@ -493,7 +493,7 @@ const zhTW = {
     copyFailed:
       "無法複製文字。剪貼簿可能正被其他程式占用，或已被管理員禁止。",
     wordUnavailable:
-      "開啟 Word 文件需要安裝 Word、WPS 或 LibreOffice。",
+      "開啟 Word 文件需要安裝 Word 或 LibreOffice。",
     wordConverting: "正在將 {{name}} 轉換為 PDF…",
     wordConvertStop: "停止",
     wordConvertStopping: "正在停止…",
@@ -560,7 +560,7 @@ const zhTW = {
     adding: "正在讀取檔案…",
     unreadable_one: "無法讀取：{{names}}",
     unreadable_other: "無法讀取 {{count}} 個檔案：{{names}}",
-    converterMissing: "加入 Word 文件需要安裝 Word、WPS 或 LibreOffice。",
+    converterMissing: "加入 Word 文件需要安裝 Word 或 LibreOffice。",
     tooManyFiles: "一次最多只能加入 256 個檔案，合計不超過 512 MiB。",
     merging: "[{{current}}/{{total}}] {{name}}",
     limitTitle: "超出單次處理上限",

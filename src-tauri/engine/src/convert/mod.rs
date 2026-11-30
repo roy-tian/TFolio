@@ -1,5 +1,5 @@
 //! Word-to-PDF conversion through the machine's own office software, in
-//! fidelity order — Word, WPS, LibreOffice; on Windows, Word and WPS alone.
+//! fidelity order — Word, then LibreOffice; on Windows, Word alone.
 
 pub(crate) mod libreoffice;
 
@@ -41,8 +41,6 @@ const RUN_DIR_PREFIX: &str = "word-import-";
 pub(crate) enum EngineKind {
     #[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
     Word,
-    #[cfg_attr(not(windows), allow(dead_code))]
-    Wps,
     #[cfg_attr(windows, allow(dead_code))]
     LibreOffice,
 }
@@ -51,7 +49,6 @@ impl EngineKind {
     pub(crate) fn label(self) -> &'static str {
         match self {
             EngineKind::Word => "Microsoft Word",
-            EngineKind::Wps => "WPS Office",
             EngineKind::LibreOffice => "LibreOffice",
         }
     }
@@ -139,17 +136,14 @@ fn probe() -> Detected {
     }
 
     #[cfg(windows)]
-    {
-        if word_com::prog_id_installed(word_com::WORD_PROG_ID) {
-            engines.push(EngineKind::Word);
-        }
-        if word_com::prog_id_installed(word_com::WPS_PROG_ID) {
-            engines.push(EngineKind::Wps);
-        }
+    if word_com::word_installed() {
+        engines.push(EngineKind::Word);
     }
 
-    // Windows stops at Word and WPS: LibreOffice is too rare there to chase,
-    // and soffice.exe answers before the PDF lands (only its .com twin waits).
+    // Windows stops at Word: LibreOffice is too rare there to chase, and
+    // soffice.exe answers before the PDF lands (only its .com twin waits).
+    // WPS is not offered anywhere: a document-control agent that lets Word
+    // through need not let it.
     #[cfg(not(windows))]
     let soffice = libreoffice::find_soffice();
     #[cfg(windows)]
@@ -659,25 +653,25 @@ fn open_session(
     run_dir: &Path,
 ) -> Result<Box<dyn ConvertSession>, String> {
     match kind {
-        EngineKind::Word | EngineKind::Wps => {
+        EngineKind::Word => {
+            let _ = detected;
+
             #[cfg(windows)]
             {
-                let _ = (detected, run_dir);
-                word_com::open_session(kind).map(box_session)
-            }
-            #[cfg(not(windows))]
-            {
-                let _ = detected;
-
-                // Word on macOS is driven over AppleScript. WPS exposes no
-                // automation there, and on Linux neither does Word.
-                #[cfg(target_os = "macos")]
-                if kind == EngineKind::Word {
-                    return word_applescript::open_session(run_dir).map(box_session);
-                }
-
                 let _ = run_dir;
+                Ok(box_session(word_com::Session))
+            }
 
+            // Word on macOS is driven over AppleScript; on Linux it is not
+            // automatable at all.
+            #[cfg(target_os = "macos")]
+            {
+                word_applescript::open_session(run_dir).map(box_session)
+            }
+
+            #[cfg(not(any(windows, target_os = "macos")))]
+            {
+                let _ = run_dir;
                 Err(format!(
                     "{} is not automatable on this platform",
                     kind.label()

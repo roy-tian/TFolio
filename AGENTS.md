@@ -293,9 +293,10 @@
 - Images and Word files open as converted, sourceless in-memory PDFs, recorded as
   `DocumentFile::Converted` so opening the source again finds their tab until Save As binds a PDF.
   `openSources.ts` mirrors the engine's `MERGE_IMAGE_EXTENSIONS`.
-- Convert only through installed suites (Word, WPS, LibreOffice; Windows stops at WPS), detected
-  without starting one; e2e passes `WordSuites::Absent`.
-- Windows drives Word and WPS over COM from this process (`word_com.rs`), never through a script:
+- Convert only through installed suites (Word, then LibreOffice; Windows has Word alone), detected
+  without starting one; e2e passes `WordSuites::Absent`. WPS is never offered: a document-control
+  agent that lets Word through need not let it.
+- Windows drives Word over COM from this process (`word_com.rs`), never through a script:
   script policies, constrained language mode and document-control agents stop PowerShell. A call
   past its time is cancelled (`CoCancelCall`); the suite, which this run did not spawn, is never
   killed.

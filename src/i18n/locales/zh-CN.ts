@@ -477,7 +477,7 @@ const zhCN = {
       "此文件不是 TFolio 能读取的 PDF。如果所在单位对文档做了加密，请联系管理员为 TFolio 放行。",
     copyFailed:
       "无法复制文字。剪贴板可能正被其他程序占用，或已被管理员禁止。",
-    wordUnavailable: "打开 Word 文档需要安装 Word、WPS 或 LibreOffice。",
+    wordUnavailable: "打开 Word 文档需要安装 Word 或 LibreOffice。",
     wordConverting: "正在将 {{name}} 转换为 PDF…",
     wordConvertStop: "停止",
     wordConvertStopping: "正在停止…",
@@ -543,7 +543,7 @@ const zhCN = {
     adding: "正在读取文件…",
     unreadable_one: "无法读取：{{names}}",
     unreadable_other: "无法读取 {{count}} 个文件：{{names}}",
-    converterMissing: "添加 Word 文档需要安装 Word、WPS 或 LibreOffice。",
+    converterMissing: "添加 Word 文档需要安装 Word 或 LibreOffice。",
     tooManyFiles: "一次最多只能添加 256 个文件，合计不超过 512 MiB。",
     merging: "[{{current}}/{{total}}] {{name}}",
     limitTitle: "超出单次处理上限",

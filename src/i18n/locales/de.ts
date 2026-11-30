@@ -498,7 +498,7 @@ const de = {
     copyFailed:
       "Der Text konnte nicht kopiert werden. Die Zwischenablage wird möglicherweise von einem anderen Programm verwendet oder ist von Ihrer Organisation gesperrt.",
     wordUnavailable:
-      "Zum Öffnen von Word-Dokumenten muss Word, WPS oder LibreOffice installiert sein.",
+      "Zum Öffnen von Word-Dokumenten muss Word oder LibreOffice installiert sein.",
     wordConverting: "{{name}} wird in PDF konvertiert…",
     wordConvertStop: "Stoppen",
     wordConvertStopping: "Wird gestoppt…",
@@ -566,7 +566,7 @@ const de = {
     adding: "Dateien werden gelesen…",
     unreadable_one: "{{names}} konnte nicht gelesen werden.",
     unreadable_other: "{{count}} Dateien konnten nicht gelesen werden: {{names}}.",
-    converterMissing: "Zum Hinzufügen von Word-Dokumenten muss Word, WPS oder LibreOffice installiert sein.",
+    converterMissing: "Zum Hinzufügen von Word-Dokumenten muss Word oder LibreOffice installiert sein.",
     tooManyFiles: "Es lassen sich höchstens 256 Dateien mit zusammen 512 MiB auf einmal hinzufügen.",
     merging: "[{{current}}/{{total}}] {{name}}",
     limitTitle: "Zu viele Dateien auf einmal",

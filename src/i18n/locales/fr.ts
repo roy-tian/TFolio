@@ -497,7 +497,7 @@ const fr = {
     copyFailed:
       "Impossible de copier le texte. Le presse-papiers est peut-être utilisé par un autre programme ou bloqué par votre organisation.",
     wordUnavailable:
-      "Pour ouvrir des documents Word, installez Word, WPS ou LibreOffice.",
+      "Pour ouvrir des documents Word, installez Word ou LibreOffice.",
     wordConverting: "Conversion de {{name}} en PDF…",
     wordConvertStop: "Arrêter",
     wordConvertStopping: "Arrêt…",
@@ -566,7 +566,7 @@ const fr = {
     adding: "Lecture des fichiers…",
     unreadable_one: "Impossible de lire {{names}}.",
     unreadable_other: "Impossible de lire {{count}} fichiers : {{names}}.",
-    converterMissing: "Pour ajouter des documents Word, installez Word, WPS ou LibreOffice.",
+    converterMissing: "Pour ajouter des documents Word, installez Word ou LibreOffice.",
     tooManyFiles: "256 fichiers au plus, 512 MiB en tout, peuvent être ajoutés à la fois.",
     merging: "[{{current}}/{{total}}] {{name}}",
     limitTitle: "Trop de fichiers à la fois",

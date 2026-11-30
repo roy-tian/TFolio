@@ -496,7 +496,7 @@ const it = {
     copyFailed:
       "Impossibile copiare il testo. Gli appunti potrebbero essere in uso da un altro programma o bloccati dalla tua organizzazione.",
     wordUnavailable:
-      "Per aprire documenti Word occorre avere installato Word, WPS o LibreOffice.",
+      "Per aprire documenti Word occorre avere installato Word o LibreOffice.",
     wordConverting: "Conversione di {{name}} in PDF…",
     wordConvertStop: "Interrompi",
     wordConvertStopping: "Interruzione…",
@@ -564,7 +564,7 @@ const it = {
     adding: "Lettura dei file…",
     unreadable_one: "Impossibile leggere {{names}}.",
     unreadable_other: "Impossibile leggere {{count}} file: {{names}}.",
-    converterMissing: "Per aggiungere documenti Word occorre avere installato Word, WPS o LibreOffice.",
+    converterMissing: "Per aggiungere documenti Word occorre avere installato Word o LibreOffice.",
     tooManyFiles: "Si possono aggiungere al massimo 256 file alla volta, 512 MiB in tutto.",
     merging: "[{{current}}/{{total}}] {{name}}",
     limitTitle: "Troppi file in una volta",

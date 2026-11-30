@@ -495,7 +495,7 @@ const en = {
     copyFailed:
       "The text could not be copied. The clipboard may be in use by another program or blocked by your organization.",
     wordUnavailable:
-      "Opening Word documents needs Word, WPS, or LibreOffice installed.",
+      "Opening Word documents needs Word or LibreOffice installed.",
     wordConverting: "Converting {{name}} to PDF…",
     wordConvertStop: "Stop",
     wordConvertStopping: "Stopping…",
@@ -563,7 +563,7 @@ const en = {
     adding: "Reading the files…",
     unreadable_one: "{{names}} could not be read.",
     unreadable_other: "{{count}} files could not be read: {{names}}.",
-    converterMissing: "Adding Word documents needs Word, WPS, or LibreOffice installed.",
+    converterMissing: "Adding Word documents needs Word or LibreOffice installed.",
     tooManyFiles: "At most 256 files, 512 MiB in all, can be added at once.",
     merging: "[{{current}}/{{total}}] {{name}}",
     limitTitle: "Too many files for one go",

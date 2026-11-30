@@ -497,7 +497,7 @@ const es = {
     copyFailed:
       "No se pudo copiar el texto. Puede que otro programa esté usando el portapapeles o que tu organización lo haya bloqueado.",
     wordUnavailable:
-      "Para abrir documentos de Word necesitas tener instalado Word, WPS o LibreOffice.",
+      "Para abrir documentos de Word necesitas tener instalado Word o LibreOffice.",
     wordConverting: "Convirtiendo {{name}} a PDF…",
     wordConvertStop: "Detener",
     wordConvertStopping: "Deteniendo…",
@@ -565,7 +565,7 @@ const es = {
     adding: "Leyendo los archivos…",
     unreadable_one: "No se pudo leer {{names}}.",
     unreadable_other: "No se pudieron leer {{count}} archivos: {{names}}.",
-    converterMissing: "Para añadir documentos de Word necesitas tener instalado Word, WPS o LibreOffice.",
+    converterMissing: "Para añadir documentos de Word necesitas tener instalado Word o LibreOffice.",
     tooManyFiles: "Se pueden añadir como máximo 256 archivos a la vez, 512 MiB en total.",
     merging: "[{{current}}/{{total}}] {{name}}",
     limitTitle: "Demasiados archivos a la vez",

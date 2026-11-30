@@ -496,7 +496,7 @@ const th = {
     copyFailed:
       "คัดลอกข้อความไม่ได้ คลิปบอร์ดอาจถูกโปรแกรมอื่นใช้งานอยู่ หรือถูกองค์กรของคุณบล็อกไว้",
     wordUnavailable:
-      "การเปิดเอกสาร Word ต้องติดตั้ง Word, WPS หรือ LibreOffice",
+      "การเปิดเอกสาร Word ต้องติดตั้ง Word หรือ LibreOffice",
     wordConverting: "กำลังแปลง {{name}} เป็น PDF…",
     wordConvertStop: "หยุด",
     wordConvertStopping: "กำลังหยุด…",
@@ -563,7 +563,7 @@ const th = {
     adding: "กำลังอ่านไฟล์…",
     unreadable_one: "อ่านไม่ได้ {{count}} ไฟล์: {{names}}",
     unreadable_other: "อ่านไม่ได้ {{count}} ไฟล์: {{names}}",
-    converterMissing: "การเพิ่มเอกสาร Word ต้องติดตั้ง Word, WPS หรือ LibreOffice",
+    converterMissing: "การเพิ่มเอกสาร Word ต้องติดตั้ง Word หรือ LibreOffice",
     tooManyFiles: "เพิ่มได้สูงสุดครั้งละ 256 ไฟล์ รวมไม่เกิน 512 MiB",
     merging: "[{{current}}/{{total}}] {{name}}",
     limitTitle: "ไฟล์มากเกินกว่าที่ทำได้ในครั้งเดียว",

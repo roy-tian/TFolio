@@ -1,7 +1,7 @@
-//! Word and WPS automation over COM, from this process: no script and no
-//! shell, so no script policy, constrained language mode or document-control
-//! agent holding a `.ps1` can stop it. Late-bound through `IDispatch`, the one
-//! surface both suites share.
+//! Word automation over COM, from this process: no script and no shell, so no
+//! script policy, constrained language mode or document-control agent holding
+//! a `.ps1` can stop it. Late-bound through `IDispatch`, which needs no type
+//! library of any one Word version.
 
 use std::{
     mem::ManuallyDrop,
@@ -34,10 +34,9 @@ use windows::{
     },
 };
 
-use super::{BatchOutcome, ConvertJob, ConvertSession, EngineKind, CONVERT_TIMEOUT, START_TIMEOUT};
+use super::{BatchOutcome, ConvertJob, ConvertSession, CONVERT_TIMEOUT, START_TIMEOUT};
 
-pub(crate) const WORD_PROG_ID: &str = "Word.Application";
-pub(crate) const WPS_PROG_ID: &str = "KWPS.Application";
+const WORD_PROG_ID: &str = "Word.Application";
 
 /// `ExportAsFixedFormat`'s `wdExportFormatPDF`.
 const EXPORT_FORMAT_PDF: i32 = 17;
@@ -47,42 +46,48 @@ const DO_NOT_SAVE: i32 = 0;
 const NO_ALERTS: i32 = 0;
 /// `msoAutomationSecurityForceDisable`: no macro in a staged copy runs.
 const MACROS_OFF: i32 = 3;
-/// Given as Word's password for every open: a protected document then fails
-/// to open rather than waiting on a prompt nobody can see. Word ignores it on
-/// an unprotected one; WPS is not known to, so it is opened as it always was.
+/// Given as every open's password: a protected document then fails to open
+/// rather than waiting on a prompt nobody can see. Word ignores it on an
+/// unprotected one.
 const NO_PASSWORD: &str = "tfolio-no-password";
-/// `LOCALE_USER_DEFAULT`: the names below are the suites' English ones, which
-/// every locale's `GetIDsOfNames` answers.
+/// `LOCALE_USER_DEFAULT`: the names below are Word's English ones, which every
+/// locale's `GetIDsOfNames` answers.
 const LOCALE: u32 = 0x0400;
 
 /// How often a batch looks up from its wait to hear a Stop.
 const POLL: Duration = Duration::from_millis(50);
 /// What a run past its time is given to answer once its call is cancelled.
 const CANCEL_GRACE: Duration = Duration::from_secs(5);
-/// A suite still starting, or busy, rejects calls instead of queueing them;
+/// Word still starting, or busy, rejects calls instead of queueing them;
 /// a rejected call never ran, so it is asked again for this long.
 const BUSY_RETRIES: u32 = 50;
 const BUSY_RETRY: Duration = Duration::from_millis(200);
 
 /// HKCR is the merged view of per-user (Click-to-Run) and per-machine (MSI)
-/// registration; looking activates nothing.
-pub(crate) fn prog_id_installed(prog_id: &str) -> bool {
-    windows_registry::CLASSES_ROOT.open(prog_id).is_ok()
-}
-
-pub(crate) struct Session {
-    prog_id: &'static str,
-}
-
-pub(crate) fn open_session(kind: EngineKind) -> Result<Session, String> {
-    let prog_id = match kind {
-        EngineKind::Word => WORD_PROG_ID,
-        EngineKind::Wps => WPS_PROG_ID,
-        EngineKind::LibreOffice => return Err("LibreOffice is not driven over COM".into()),
+/// registration; looking activates nothing. WPS's "compatible with Microsoft
+/// Office" option registers `Word.Application` for itself, so a server that
+/// is not WINWORD.EXE is not Word. One neither view shows is taken on trust.
+pub(crate) fn word_installed() -> bool {
+    let classes = &windows_registry::CLASSES_ROOT;
+    let Ok(class) = classes
+        .open(format!(r"{WORD_PROG_ID}\CLSID"))
+        .and_then(|key| key.get_string(""))
+    else {
+        return false;
     };
 
-    Ok(Session { prog_id })
+    [r"CLSID", r"WOW6432Node\CLSID"]
+        .iter()
+        .find_map(|root| {
+            classes
+                .open(format!(r"{root}\{class}\LocalServer32"))
+                .and_then(|key| key.get_string(""))
+                .ok()
+        })
+        .is_none_or(|server| server.to_ascii_lowercase().contains("winword.exe"))
 }
+
+pub(crate) struct Session;
 
 enum Report {
     /// The automating thread, which a call past its time is cancelled on.
@@ -101,7 +106,6 @@ impl ConvertSession for Session {
 
         let (reports, heard) = mpsc::channel();
         let stop = Arc::new(AtomicBool::new(false));
-        let prog_id = self.prog_id;
         let worker_jobs = jobs.to_vec();
         let worker_stop = Arc::clone(&stop);
 
@@ -109,7 +113,7 @@ impl ConvertSession for Session {
         // as the suite lives, and the batch does not wait on it.
         let spawned = thread::Builder::new()
             .name("word-import".into())
-            .spawn(move || automate(prog_id, &worker_jobs, &worker_stop, &reports));
+            .spawn(move || automate(&worker_jobs, &worker_stop, &reports));
 
         if let Err(error) = spawned {
             return BatchOutcome::Engine(format!("could not be started: {error}"));
@@ -218,7 +222,7 @@ fn unanswered(mut results: Vec<Result<(), String>>, jobs: usize, reason: &str) -
 
 /// The whole batch on a thread of its own, in the single-threaded apartment
 /// Office's automation expects.
-fn automate(prog_id: &str, jobs: &[ConvertJob], stop: &AtomicBool, reports: &mpsc::Sender<Report>) {
+fn automate(jobs: &[ConvertJob], stop: &AtomicBool, reports: &mpsc::Sender<Report>) {
     // SAFETY: this thread's own apartment, left with `CoUninitialize` below
     // once every interface it holds is released.
     let entered = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
@@ -239,7 +243,7 @@ fn automate(prog_id: &str, jobs: &[ConvertJob], stop: &AtomicBool, reports: &mps
     }
 
     // Scoped, so the suite is released before the apartment closes.
-    match Suite::start(prog_id) {
+    match Suite::start() {
         Err(error) => {
             let _ = reports.send(Report::Refused(error));
         }
@@ -264,12 +268,11 @@ fn automate(prog_id: &str, jobs: &[ConvertJob], stop: &AtomicBool, reports: &mps
 
 struct Suite {
     application: IDispatch,
-    word: bool,
 }
 
 impl Suite {
-    fn start(prog_id: &str) -> Result<Self, String> {
-        let name = HSTRING::from(prog_id);
+    fn start() -> Result<Self, String> {
+        let name = HSTRING::from(WORD_PROG_ID);
 
         // SAFETY: COM calls on this thread's initialized apartment.
         let application: IDispatch = unsafe {
@@ -280,13 +283,10 @@ impl Suite {
                 .map_err(|error| format!("could not be started: {}", error.message()))?
         };
 
-        let suite = Self {
-            application,
-            word: prog_id == WORD_PROG_ID,
-        };
+        let suite = Self { application };
 
-        // A suite that refuses its setup runs all the same: quit here, or it
-        // stays behind hidden with nothing left to quit it.
+        // Word refusing its setup runs all the same: quit here, or it stays
+        // behind hidden with nothing left to quit it.
         if let Err(error) = suite.prepare() {
             suite.quit();
             return Err(error);
@@ -298,7 +298,7 @@ impl Suite {
     fn prepare(&self) -> Result<(), String> {
         put(&self.application, "Visible", Variant::bool(false))?;
         put(&self.application, "DisplayAlerts", Variant::int(NO_ALERTS))?;
-        // WPS may not know it; a refusal leaves its own default.
+        // A policy-locked install may refuse it; its own setting then stands.
         let _ = put(
             &self.application,
             "AutomationSecurity",
@@ -318,17 +318,13 @@ impl Suite {
         .dispatch("Documents")?;
 
         // FileName, ConfirmConversions, ReadOnly, AddToRecentFiles, PasswordDocument.
-        let mut open = vec![
+        let open = vec![
             Variant::text(&job.staged.to_string_lossy()),
             Variant::bool(false),
             Variant::bool(true),
             Variant::bool(false),
+            Variant::text(NO_PASSWORD),
         ];
-
-        if self.word {
-            open.push(Variant::text(NO_PASSWORD));
-        }
-
         let document = invoke(&documents, "Open", DISPATCH_METHOD, open)?.dispatch("Open")?;
 
         // OutputFileName, ExportFormat, OpenAfterExport.

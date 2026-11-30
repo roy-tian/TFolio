@@ -497,7 +497,7 @@ const ja = {
     copyFailed:
       "テキストをコピーできませんでした。クリップボードが他のアプリで使用中か、管理者によって禁止されている可能性があります。",
     wordUnavailable:
-      "Word 文書を開くには、Word、WPS、または LibreOffice がインストールされている必要があります。",
+      "Word 文書を開くには、Word または LibreOffice がインストールされている必要があります。",
     wordConverting: "{{name}} を PDF に変換中…",
     wordConvertStop: "中止",
     wordConvertStopping: "中止しています…",
@@ -566,7 +566,7 @@ const ja = {
     unreadable_one: "{{count}} 個のファイルを読み込めませんでした: {{names}}",
     unreadable_other: "{{count}} 個のファイルを読み込めませんでした: {{names}}",
     converterMissing:
-      "Word 文書を追加するには、Word、WPS、または LibreOffice がインストールされている必要があります。",
+      "Word 文書を追加するには、Word または LibreOffice がインストールされている必要があります。",
     tooManyFiles: "一度に追加できるファイルは 256 個、合計 512 MiB までです。",
     merging: "[{{current}}/{{total}}] {{name}}",
     limitTitle: "一度に扱える上限を超えています",
