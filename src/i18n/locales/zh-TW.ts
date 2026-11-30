@@ -486,6 +486,8 @@ const zhTW = {
     fileTooLarge: "PDF 檔案不得超過 512 MiB。",
     invalidFile: "請選擇 PDF、圖片或 Word 文件。",
     openFailed: "無法開啟此檔案。",
+    copyFailed:
+      "無法複製文字。剪貼簿可能正被其他程式占用，或已被管理員禁止。",
     wordUnavailable:
       "開啟 Word 文件需要安裝 Word、WPS 或 LibreOffice。",
     wordConverting: "正在將 {{name}} 轉換為 PDF…",

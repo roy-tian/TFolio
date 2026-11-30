@@ -44,6 +44,7 @@ import { PageCarryContext, usePageCarry } from "@/hooks/usePageCarry"
 import { SidebarDropContext, setSidebarDropPoint, type SidebarDrop } from "@/hooks/useSidebarDrop"
 import { SidebarContext, SidebarWidthContext, useSidebarState } from "@/hooks/useSidebar"
 import { OPEN_FILES_AT_ONCE } from "@/lib/batchLimits"
+import { reportCopyFailures } from "@/lib/clipboard"
 import { hasLayerOverWorkspace, isTypingTarget } from "@/lib/contextMenu"
 import { e2eOverride, isE2eBuild } from "@/lib/e2e"
 import { createSingleFlightGate } from "@/lib/fileDialogGate"
@@ -239,6 +240,16 @@ export default function App() {
   // decides, gone the moment the drag does.
   const [tabHover, setTabHover] = useState<{ name: string } | null>(null)
   const { channel: notices, notices: raisedNotices } = useNotices()
+
+  // A copy refused after its key or menu has gone still owes the reader a word.
+  useEffect(() => {
+    reportCopyFailures(() =>
+      notices.raise({ kind: "copyFailed", owner: workspaceOwner }),
+    )
+
+    return () => reportCopyFailures(undefined)
+  }, [notices])
+
   const tabsRef = useRef<OpenTab[]>([])
   const sessionRefs = useRef(new Map<number, DocumentSessionHandle>())
   const openChainRef = useRef<Promise<void>>(Promise.resolve())

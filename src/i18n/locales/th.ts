@@ -489,6 +489,8 @@ const th = {
     fileTooLarge: "ไฟล์ PDF ต้องมีขนาดไม่เกิน 512 MiB",
     invalidFile: "โปรดเลือก PDF รูปภาพ หรือเอกสาร Word",
     openFailed: "ไม่สามารถเปิดไฟล์นี้ได้",
+    copyFailed:
+      "คัดลอกข้อความไม่ได้ คลิปบอร์ดอาจถูกโปรแกรมอื่นใช้งานอยู่ หรือถูกองค์กรของคุณบล็อกไว้",
     wordUnavailable:
       "การเปิดเอกสาร Word ต้องติดตั้ง Word, WPS หรือ LibreOffice",
     wordConverting: "กำลังแปลง {{name}} เป็น PDF…",

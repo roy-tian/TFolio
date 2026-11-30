@@ -471,6 +471,8 @@ const zhCN = {
     fileTooLarge: "PDF 文件不能超过 512 MiB。",
     invalidFile: "请选择 PDF、图片或 Word 文档。",
     openFailed: "无法打开此文件。",
+    copyFailed:
+      "无法复制文字。剪贴板可能正被其他程序占用，或已被管理员禁止。",
     wordUnavailable: "打开 Word 文档需要安装 Word、WPS 或 LibreOffice。",
     wordConverting: "正在将 {{name}} 转换为 PDF…",
     wordConvertStop: "停止",

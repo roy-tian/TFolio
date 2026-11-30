@@ -1,3 +1,6 @@
+#[cfg(target_os = "windows")]
+mod browser_keys;
+mod clipboard;
 mod handoff;
 mod launch;
 mod native_menu;
@@ -84,6 +87,10 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build());
 
+    // Debug builds keep F12 for DevTools.
+    #[cfg(all(target_os = "windows", not(debug_assertions)))]
+    let builder = builder.plugin(browser_keys::init());
+
     // Cmd+Q must reach the unsaved check; the Dock's Quit and a logout still
     // end the app unasked, since tao gives no hook to refuse them.
     #[cfg(target_os = "macos")]
@@ -158,7 +165,7 @@ pub fn run() {
             window_background::set_workspace_background,
             native_menu::sync_macos_menu,
             native_menu::popup_context_menu,
-            native_menu::write_clipboard_text,
+            clipboard::write_clipboard_text,
             create_pdf,
             open_pdf,
             open_pdf_from_path,

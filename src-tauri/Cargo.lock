@@ -5258,7 +5258,10 @@ dependencies = [
  "tauri-plugin-wdio-webdriver",
  "tfolio-engine",
  "toml 1.2.1+spec-1.1.0",
+ "webview2-com",
  "window-vibrancy",
+ "windows-core",
+ "windows-sys 0.61.2",
  "windows-version",
 ]
 

@@ -489,6 +489,8 @@ const it = {
     fileTooLarge: "I file PDF non possono superare i 512 MiB.",
     invalidFile: "Scegli un PDF, un’immagine o un documento Word.",
     openFailed: "Impossibile aprire questo file.",
+    copyFailed:
+      "Impossibile copiare il testo. Gli appunti potrebbero essere in uso da un altro programma o bloccati dalla tua organizzazione.",
     wordUnavailable:
       "Per aprire documenti Word occorre avere installato Word, WPS o LibreOffice.",
     wordConverting: "Conversione di {{name}} in PDF…",

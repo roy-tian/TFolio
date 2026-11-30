@@ -490,6 +490,8 @@ const es = {
     fileTooLarge: "Los archivos PDF no pueden superar los 512 MiB.",
     invalidFile: "Elige un PDF, una imagen o un documento de Word.",
     openFailed: "No se pudo abrir este archivo.",
+    copyFailed:
+      "No se pudo copiar el texto. Puede que otro programa esté usando el portapapeles o que tu organización lo haya bloqueado.",
     wordUnavailable:
       "Para abrir documentos de Word necesitas tener instalado Word, WPS o LibreOffice.",
     wordConverting: "Convirtiendo {{name}} a PDF…",

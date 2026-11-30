@@ -145,6 +145,10 @@
   a language, never a country, and each language is named in itself.
 - Fetch what a copy writes when the selection is made: WebKit refuses a clipboard write that
   awaits IPC long after the keypress.
+- WebView2 acts from msedgewebview2.exe, beyond a document-control agent's hold on TFolio: on
+  Windows every copy is written by Rust (`write_clipboard_text`), a refused one reported and
+  never retried in the WebView, and release builds turn its browser keys off (`browser_keys.rs`),
+  its print preview able to save the pages on screen as a PDF.
 - A menu entry that starts an edit in place unmounts its menu content on close (no fade) and
   answers `finalFocus` false: a Base UI menu still fading holds focus, and takes it back from
   the field, whose blur ends the edit.

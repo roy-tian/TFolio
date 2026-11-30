@@ -1426,42 +1426,6 @@ pub async fn popup_context_menu(
     }
 }
 
-#[tauri::command]
-pub async fn write_clipboard_text(window: WebviewWindow, text: String) -> Result<bool, String> {
-    #[cfg(target_os = "macos")]
-    {
-        if text.is_empty() {
-            return Ok(true);
-        }
-
-        let (sender, mut receiver) = tauri::async_runtime::channel(1);
-        window
-            .run_on_main_thread(move || {
-                use objc2_app_kit::{NSPasteboard, NSPasteboardTypeString};
-                use objc2_foundation::NSString;
-
-                let pasteboard = NSPasteboard::generalPasteboard();
-                pasteboard.clearContents();
-                let ns_text = NSString::from_str(&text);
-                // SAFETY: `NSPasteboardTypeString` is AppKit's static UTType constant.
-                let ok = pasteboard.setString_forType(&ns_text, unsafe { NSPasteboardTypeString });
-                let _ = sender.try_send(ok);
-            })
-            .map_err(|error| error.to_string())?;
-
-        receiver
-            .recv()
-            .await
-            .ok_or_else(|| "window closed before clipboard write completed".to_string())
-    }
-
-    #[cfg(not(target_os = "macos"))]
-    {
-        let _ = (window, text);
-        Ok(false)
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

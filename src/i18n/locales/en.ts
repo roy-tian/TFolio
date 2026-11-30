@@ -488,6 +488,8 @@ const en = {
     fileTooLarge: "PDF files must be no larger than 512 MiB.",
     invalidFile: "Please choose a PDF, image, or Word document.",
     openFailed: "This file could not be opened.",
+    copyFailed:
+      "The text could not be copied. The clipboard may be in use by another program or blocked by your organization.",
     wordUnavailable:
       "Opening Word documents needs Word, WPS, or LibreOffice installed.",
     wordConverting: "Converting {{name}} to PDF…",

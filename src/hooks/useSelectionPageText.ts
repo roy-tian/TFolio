@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from "react"
 
 import type { RenderEpochs } from "@/lib/annotations"
-import { copyPlainText } from "@/lib/clipboard"
+import { copiesThroughApp, copyPlainText } from "@/lib/clipboard"
 import { pagePlainText } from "@/lib/documentText"
 import { isAbortError } from "@/lib/pageWork"
 import {
@@ -177,7 +177,7 @@ export function useSelectionPageText({ active, documentId, textEpochs, viewerRef
         : selectedPagesText(document.getSelection(), viewer)
 
       // Nothing to write: the WebView's own copy is no worse than emptying
-      // the clipboard.
+      // the clipboard (on Windows, `routeLeftoverCopies` writes it).
       if (text === null || text === "") {
         return
       }
@@ -186,13 +186,14 @@ export function useSelectionPageText({ active, documentId, textEpochs, viewerRef
       // own way, not in PDFium's form.
       event.preventDefault()
 
-      if (typeof text === "string" && event.clipboardData) {
+      if (typeof text === "string" && event.clipboardData && !copiesThroughApp()) {
         event.clipboardData.setData("text/plain", text)
 
         return
       }
 
-      // A page still being read: the event's clipboard closes with this handler.
+      // A page still being read, or a copy the app writes itself: the event's
+      // clipboard closes with this handler.
       void Promise.resolve(text).then(copyPlainText)
     }
 

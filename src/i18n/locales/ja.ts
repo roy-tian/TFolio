@@ -490,6 +490,8 @@ const ja = {
     fileTooLarge: "512 MiB を超える PDF ファイルは開けません。",
     invalidFile: "PDF、画像、または Word 文書を選んでください。",
     openFailed: "このファイルを開けませんでした。",
+    copyFailed:
+      "テキストをコピーできませんでした。クリップボードが他のアプリで使用中か、管理者によって禁止されている可能性があります。",
     wordUnavailable:
       "Word 文書を開くには、Word、WPS、または LibreOffice がインストールされている必要があります。",
     wordConverting: "{{name}} を PDF に変換中…",

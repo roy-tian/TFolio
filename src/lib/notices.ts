@@ -63,6 +63,7 @@ export const noticeCatalogue = {
     textKey: "annotate.failed",
     tone: "danger",
   },
+  copyFailed: { life: "transient", textKey: "viewer.copyFailed", tone: "danger" },
   createFailed: { life: "transient", textKey: "menu.newFailed", tone: "danger" },
   extractFailed: { life: "transient", textKey: "tabs.extractFailed", tone: "danger" },
   exportCopyOnly: {

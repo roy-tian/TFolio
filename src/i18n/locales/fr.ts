@@ -490,6 +490,8 @@ const fr = {
     fileTooLarge: "Les fichiers PDF ne doivent pas dépasser 512 MiB.",
     invalidFile: "Choisissez un PDF, une image ou un document Word.",
     openFailed: "Ce fichier n’a pas pu être ouvert.",
+    copyFailed:
+      "Impossible de copier le texte. Le presse-papiers est peut-être utilisé par un autre programme ou bloqué par votre organisation.",
     wordUnavailable:
       "Pour ouvrir des documents Word, installez Word, WPS ou LibreOffice.",
     wordConverting: "Conversion de {{name}} en PDF…",

@@ -489,6 +489,8 @@ const ko = {
     fileTooLarge: "PDF 파일은 512 MiB 이하여야 합니다.",
     invalidFile: "PDF, 이미지 또는 Word 문서를 선택하세요.",
     openFailed: "이 파일을 열지 못했습니다.",
+    copyFailed:
+      "텍스트를 복사할 수 없습니다. 다른 프로그램이 클립보드를 사용 중이거나 관리자가 차단했을 수 있습니다.",
     wordUnavailable:
       "Word 문서를 열려면 Word, WPS 또는 LibreOffice가 설치되어 있어야 합니다.",
     wordConverting: "{{name}} 파일을 PDF로 변환하는 중…",
