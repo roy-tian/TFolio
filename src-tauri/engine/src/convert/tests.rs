@@ -637,11 +637,12 @@ fn the_same_path_twice_in_one_batch_is_one_conversion() {
     assert_eq!(log.lock().unwrap().conversions, 1);
 }
 
-// The PowerShell engine's whole result protocol rides the child's stdout, and
-// `wait_with_output` reads nothing when nothing was piped — this pins that.
+// The AppleScript and LibreOffice engines read why a run failed from its
+// captured output, and `wait_with_output` reads nothing when nothing was
+// piped — this pins that.
 #[test]
 fn a_child_answers_on_captured_stdout() {
-    // `cmd` on Windows, where the engine lives; `sh` everywhere tests run.
+    // `cmd` on Windows, `sh` everywhere else tests run.
     let mut command = if cfg!(windows) {
         let mut command = std::process::Command::new("cmd");
         command.args(["/c", "echo probe-answer"]);
@@ -812,54 +813,4 @@ fn versioned_opt_installs_are_listed_newest_first() {
         versions,
         ["libreoffice26.2", "libreoffice24.8", "libreoffice7.6"]
     );
-}
-
-#[test]
-fn a_script_that_never_answered_names_why_on_stderr() {
-    fn output(stderr: Vec<u8>) -> std::process::Output {
-        std::process::Output {
-            status: std::process::ExitStatus::default(),
-            stdout: Vec::new(),
-            stderr,
-        }
-    }
-
-    // A quiet, successful silence is nobody's note.
-    assert_eq!(super::unanswered_note(&output(Vec::new()), false), "");
-
-    let refused = output(b"New-Object : COM class factory failed\r\n".to_vec());
-    assert_eq!(
-        super::unanswered_note(&refused, false),
-        ": New-Object : COM class factory failed"
-    );
-
-    // A wall of red is trimmed to the first readable stretch.
-    let wall = output(vec![b'x'; 500]);
-    assert_eq!(super::unanswered_note(&wall, false).chars().count(), 202);
-}
-
-#[test]
-fn a_killed_run_names_no_exit_status_of_its_own() {
-    fn failure() -> std::process::ExitStatus {
-        #[cfg(unix)]
-        {
-            std::os::unix::process::ExitStatusExt::from_raw(1 << 8)
-        }
-
-        #[cfg(windows)]
-        {
-            std::os::windows::process::ExitStatusExt::from_raw(1)
-        }
-    }
-
-    let killed = std::process::Output {
-        status: failure(),
-        stdout: Vec::new(),
-        stderr: Vec::new(),
-    };
-
-    // The status a kill leaves behind is this app's doing, not the script's
-    // reason; a run that died on its own still gets to name its exit status.
-    assert_eq!(super::unanswered_note(&killed, true), "");
-    assert_eq!(super::unanswered_note(&killed, false), ": exit status 1");
 }

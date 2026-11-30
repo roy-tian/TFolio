@@ -6,7 +6,7 @@ pub(crate) mod libreoffice;
 #[cfg(target_os = "macos")]
 pub(crate) mod word_applescript;
 #[cfg(windows)]
-pub(crate) mod word_powershell;
+pub(crate) mod word_com;
 
 use std::{
     collections::HashMap,
@@ -103,8 +103,8 @@ pub(crate) enum BatchOutcome {
 pub(crate) type SessionOpener<'a> =
     dyn Fn(&Detected, EngineKind, &Path) -> Result<Box<dyn ConvertSession>, String> + 'a;
 
-/// One batch long; what holding means is the engine's — one script run, or a
-/// process per file.
+/// One batch long; what holding means is the engine's — one suite driven over
+/// COM, or a process per file.
 pub(crate) trait ConvertSession {
     /// Poll `cancelled` between files: a stop costs the rest of the batch as
     /// per-file errors, which the chain turns into its own stop answer.
@@ -140,10 +140,10 @@ fn probe() -> Detected {
 
     #[cfg(windows)]
     {
-        if word_powershell::prog_id_installed(word_powershell::WORD_PROG_ID) {
+        if word_com::prog_id_installed(word_com::WORD_PROG_ID) {
             engines.push(EngineKind::Word);
         }
-        if word_powershell::prog_id_installed(word_powershell::WPS_PROG_ID) {
+        if word_com::prog_id_installed(word_com::WPS_PROG_ID) {
             engines.push(EngineKind::Wps);
         }
     }
@@ -662,8 +662,8 @@ fn open_session(
         EngineKind::Word | EngineKind::Wps => {
             #[cfg(windows)]
             {
-                let _ = detected;
-                word_powershell::open_session(kind, run_dir).map(box_session)
+                let _ = (detected, run_dir);
+                word_com::open_session(kind).map(box_session)
             }
             #[cfg(not(windows))]
             {
@@ -700,29 +700,6 @@ pub(crate) struct Ran {
     pub(crate) timed_out: bool,
     /// Killed because the reader stopped the run, not for time.
     pub(crate) stopped: bool,
-}
-
-/// `: <stderr>` for a script that answered fewer files than it was given —
-/// the red text says why it died; without it the refusal blames a stop.
-/// A run this code killed has no reason of its own to add: its status is the
-/// kill's, so `timed_out` keeps even a failure status out of the note.
-#[cfg_attr(not(windows), allow(dead_code))]
-pub(crate) fn unanswered_note(output: &Output, timed_out: bool) -> String {
-    let stderr = String::from_utf8_lossy(&output.stderr);
-    let stderr = stderr.trim();
-
-    // A refusal worth reading is short; a PowerShell error wall is not.
-    let mut note: String = stderr.chars().take(200).collect();
-
-    if note.is_empty() && !timed_out && !output.status.success() {
-        note = format!("exit status {}", output.status.code().unwrap_or(0));
-    }
-
-    if note.is_empty() {
-        String::new()
-    } else {
-        format!(": {note}")
-    }
 }
 
 /// Kills only what this process spawned, never a process by name: a reader's

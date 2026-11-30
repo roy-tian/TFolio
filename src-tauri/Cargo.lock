@@ -5282,6 +5282,7 @@ dependencies = [
  "same-file",
  "serde",
  "sha2 0.11.1",
+ "windows",
  "windows-registry",
  "windows-sys 0.61.2",
  "zip",

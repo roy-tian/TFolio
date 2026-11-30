@@ -295,6 +295,10 @@
   `openSources.ts` mirrors the engine's `MERGE_IMAGE_EXTENSIONS`.
 - Convert only through installed suites (Word, WPS, LibreOffice; Windows stops at WPS), detected
   without starting one; e2e passes `WordSuites::Absent`.
+- Windows drives Word and WPS over COM from this process (`word_com.rs`), never through a script:
+  script policies, constrained language mode and document-control agents stop PowerShell. A call
+  past its time is cancelled (`CoCancelCall`); the suite, which this run did not spawn, is never
+  killed.
 - Suites read a staged copy, never the reader's file. Kill only processes this run spawned, never
   by name; a non-PDF output refuses that file.
 

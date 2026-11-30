@@ -53,6 +53,9 @@ libc = "0.2"
 # Linux and macOS builds nothing.
 [target.'cfg(windows)'.dependencies]
 windows-registry = "0.6"
+# Word and WPS driven over COM from this process, late-bound through
+# `IDispatch`. Already in the app's tree under wry, at this version.
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_System_Com", "Win32_System_Ole", "Win32_System_Threading", "Win32_System_Variant"] }
 # Whether two paths name one file, by volume serial and file index — what an
 # alias, a short name or a hard link of an open document shares with it.
 # Already in the app's tree: Tauri's build reaches it through walkdir.
