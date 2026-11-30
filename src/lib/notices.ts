@@ -144,6 +144,11 @@ export const noticeCatalogue = {
     textKey: "annotate.noteFontFailed",
     tone: "danger",
   },
+  noteFontBlocked: {
+    life: "transient",
+    textKey: "annotate.noteFontBlocked",
+    tone: "warning",
+  },
   noteFontMissing: {
     life: "standing",
     slot: "noteFont",
@@ -409,6 +414,7 @@ export const documentRefusals = [
   "exportSignedChanged",
   "exportTargetMissing",
   "exportTargetOpen",
+  "noteFontBlocked",
   "noteFontFailed",
   "noteFontMissing",
   "saveFailed",

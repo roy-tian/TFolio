@@ -13,11 +13,17 @@ import {
 export function AboutUpdate() {
   const { t } = useTranslation()
   const update = useContext(AppUpdateContext)
-  const [checking, setChecking] = useState(true)
+  const managed = update?.status.state === "managed"
+  const [checking, setChecking] = useState(!managed)
   const [checkFailed, setCheckFailed] = useState(false)
   const [checkError, setCheckError] = useState<string | null>(null)
 
   useEffect(() => {
+    // Rust skips the check too; this only spares the "checking" flash.
+    if (managed) {
+      return
+    }
+
     let live = true
     void checkUpdates()
       .catch((error: unknown) => {
@@ -32,11 +38,19 @@ export function AboutUpdate() {
       })
 
     return () => { live = false }
-  }, [])
+  }, [managed])
 
   if (!update) return null
 
   const { status } = update
+
+  if (status.state === "managed") {
+    return (
+      <span aria-live="polite" data-slot="about-update">
+        {t("about.updatesManaged")}
+      </span>
+    )
+  }
   const failedError =
     status.state === "failed" ? formatUpdateError(status.error) : null
   const errorDetail = checkError ?? failedError ?? update.installError

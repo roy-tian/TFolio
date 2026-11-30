@@ -5261,6 +5261,7 @@ dependencies = [
  "webview2-com",
  "window-vibrancy",
  "windows-core",
+ "windows-registry",
  "windows-sys 0.61.2",
  "windows-version",
 ]

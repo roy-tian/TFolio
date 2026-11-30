@@ -332,6 +332,8 @@ const ko = {
     noteFontFetch: "다운로드",
     noteFontFetching: "다운로드 중…",
     noteFontFailed: "글꼴을 다운로드하지 못했습니다. 연결을 확인한 뒤 다시 시도하세요.",
+    noteFontBlocked:
+      "이 텍스트를 표시할 수 있는 글꼴이 설치되어 있지 않으며, 관리자가 글꼴 다운로드를 사용 중지했습니다.",
     textNote: "메모 추가",
     textNoteInput: "메모 내용",
     textNoteColor: "글자 색",
@@ -674,6 +676,7 @@ const ko = {
     downloading: "다운로드 중…",
     checking: "업데이트 확인 중…",
     checkFailed: "업데이트를 확인하지 못했습니다.",
+    updatesManaged: "업데이트는 관리자가 관리합니다.",
     openReleases: "수동 다운로드",
     copyright: "Copyright © 2026 Roy Tian",
   },

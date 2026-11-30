@@ -321,6 +321,8 @@ const zhCN = {
     noteFontFetch: "下载",
     noteFontFetching: "下载中…",
     noteFontFailed: "字体下载失败。请检查网络后重试。",
+    noteFontBlocked:
+      "系统里没有能绘制这段文字的字体，而管理员已禁止下载字体。",
     textNote: "添加文字注释",
     textNoteInput: "注释文字",
     textNoteColor: "文字颜色",
@@ -644,6 +646,7 @@ const zhCN = {
     downloading: "正在下载…",
     checking: "正在检查更新…",
     checkFailed: "检查更新失败。",
+    updatesManaged: "更新由管理员管理。",
     openReleases: "手动下载",
     copyright: "版权所有 © 2026 Roy Tian",
   },

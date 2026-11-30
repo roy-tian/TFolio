@@ -8,6 +8,8 @@ import { e2eOverride } from "@/lib/e2e"
  */
 export type AppUpdateStatus =
   | { state: "idle" }
+  /** The administrator's `DisableUpdates` policy (`src-tauri/src/policy.rs`). */
+  | { state: "managed" }
   | { state: "available"; version: string }
   | {
       state: "downloading"
@@ -36,6 +38,7 @@ export function isAppUpdateStatus(value: unknown): value is AppUpdateStatus {
 
   switch (value.state) {
     case "idle":
+    case "managed":
       return true
     case "available":
     case "ready":
@@ -62,7 +65,11 @@ export function shouldShowUpdate(
   status: AppUpdateStatus,
   dismissedState: AppUpdateStatus["state"] | null,
 ): boolean {
-  return status.state !== "idle" && status.state !== dismissedState
+  return (
+    status.state !== "idle" &&
+    status.state !== "managed" &&
+    status.state !== dismissedState
+  )
 }
 
 /** What this window has missed: the check runs before there is a page to hear

@@ -330,6 +330,8 @@ const zhTW = {
     noteFontFetch: "下載",
     noteFontFetching: "正在下載…",
     noteFontFailed: "無法下載字型。請檢查網路連線後再試一次。",
+    noteFontBlocked:
+      "系統中沒有能繪製這段文字的字型，而管理員已禁止下載字型。",
     textNote: "新增文字註解",
     textNoteInput: "註解文字",
     textNoteColor: "文字色彩",
@@ -661,6 +663,7 @@ const zhTW = {
     downloading: "正在下載…",
     checking: "正在檢查更新…",
     checkFailed: "無法檢查更新。",
+    updatesManaged: "更新由管理員管理。",
     openReleases: "手動下載",
     copyright: "著作權所有 © 2026 Roy Tian",
   },

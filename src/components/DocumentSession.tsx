@@ -70,6 +70,7 @@ import {
   defaultRectStyle,
   defaultTextNoteStyle,
   HIGHLIGHT_OPACITY,
+  isNoteFontManaged,
   isNoteFontMissing,
   readStoredHighlightColor,
   readStoredRectStyle,
@@ -88,6 +89,7 @@ import {
   type RectStyle,
   type TextNoteStyle,
 } from "@/lib/annotations"
+import { readAdminPolicy } from "@/lib/adminPolicy"
 import type { AskBatchLimit } from "@/lib/batchLimits"
 import { copyPlainText } from "@/lib/clipboard"
 import { hasLayerOverWorkspace } from "@/lib/contextMenu"
@@ -916,8 +918,21 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
           // The one refusal with a way out: nothing installed can draw this text,
           // and the reader can fetch something that will.
           if (isNoteFontMissing(error)) {
-            setUnfontedEdit(command ?? null)
-            setNoteFontOffer("noteFontMissing")
+            // No offer to fetch what the administrator has turned off. A
+            // structure edit while the policy is read has let the note go.
+            const offer = noteFontOfferRef.current
+            void readAdminPolicy().then((policy) => {
+              if (offer !== noteFontOfferRef.current) {
+                return
+              }
+
+              if (policy.disableDownloads) {
+                notice.raise("noteFontBlocked")
+              } else {
+                setUnfontedEdit(command ?? null)
+                setNoteFontOffer("noteFontMissing")
+              }
+            })
             return
           }
 
@@ -2066,11 +2081,17 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
       // `onAnnotateError`, not as a download failure to blame a connection for.
       try {
         await invoke("download_pdf_note_font")
-      } catch {
+      } catch (error) {
         // Silent where the offer is gone: it took the held edit with it, so
         // saying the fetch failed would put back an offer with nothing to retry.
         if (offer === noteFontOfferRef.current) {
-          setNoteFontOffer("noteFontFailed")
+          if (isNoteFontManaged(error)) {
+            // No retry to offer: the policy outlasts any connection.
+            clearNoteFontOffer()
+            notice.raise("noteFontBlocked")
+          } else {
+            setNoteFontOffer("noteFontFailed")
+          }
         }
 
         return
@@ -2090,7 +2111,7 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
         setUnfontedEdit(null)
         await annotations.commit(unfontedEdit)
       }
-    }, [annotations, unfontedEdit])
+    }, [annotations, clearNoteFontOffer, notice, unfontedEdit])
 
     // Owned page content (watermark, numbers) and copies of it leave a document
     // export-only; one opened from bytes has no file to write back to at all.

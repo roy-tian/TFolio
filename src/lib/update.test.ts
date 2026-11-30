@@ -10,6 +10,7 @@ import {
 describe("isAppUpdateStatus", () => {
   test("accepts every state the backend publishes", () => {
     expect(isAppUpdateStatus({ state: "idle" })).toBe(true)
+    expect(isAppUpdateStatus({ state: "managed" })).toBe(true)
     expect(isAppUpdateStatus({ state: "available", version: "1.2.3" })).toBe(
       true,
     )
@@ -69,6 +70,10 @@ describe("shouldShowUpdate", () => {
 
   test("says nothing about an app that is already current", () => {
     expect(shouldShowUpdate({ state: "idle" }, null)).toBe(false)
+  })
+
+  test("says nothing where the administrator manages updates", () => {
+    expect(shouldShowUpdate({ state: "managed" }, null)).toBe(false)
   })
 
   test("shows an update nobody has answered yet", () => {

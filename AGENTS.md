@@ -109,6 +109,9 @@
 - Path-based opens and file sources require `ensure_approved` except in e2e.
   Approval must come from Rust-observed OS paths, dialogs, or the separate recent-files store.
 - Editable settings must never approve paths: an approved open also binds a later save destination.
+- Administrator policies (`HKLM\SOFTWARE\Policies\TFolio`, `policy.rs`, read once per launch)
+  only turn features off, refused in the Rust commands concerned: none approves a path or names
+  an address.
 - `export_pdf` reduces suggested names with `Path::file_name()`; `save_pdf` uses only the
   recorded source.
 
@@ -304,9 +307,9 @@
 
 ## Updates
 
-- Check updates at startup and whenever About opens, in Rust and never in e2e; no command takes a
-  URL. Keep the endpoint and verifying key in `tauri.conf.json`; exclude updater commands from
-  WebView capabilities.
+- Check updates at startup and whenever About opens, in Rust, never in e2e or under the
+  administrator's `DisableUpdates` policy; no command takes a URL. Keep the endpoint and verifying
+  key in `tauri.conf.json`; exclude updater commands from WebView capabilities.
 - Installing an update restarts the process and discards unsaved work in every window. Confirm if
   any window has unsaved work or cannot answer. Refuse in debug builds: without a bundle type under
   `target/`, the plugin falls back to replacing the running binary itself.

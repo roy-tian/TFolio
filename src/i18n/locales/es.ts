@@ -333,6 +333,8 @@ const es = {
     noteFontFetch: "Descargar",
     noteFontFetching: "Descargando…",
     noteFontFailed: "No se pudo descargar la fuente. Comprueba la conexión y vuelve a intentarlo.",
+    noteFontBlocked:
+      "Ninguna fuente instalada puede mostrar este texto, y tu administrador ha desactivado la descarga de fuentes.",
     textNote: "Añadir una nota",
     textNoteInput: "Texto de la nota",
     textNoteColor: "Color del texto",
@@ -674,6 +676,7 @@ const es = {
     downloading: "Descargando…",
     checking: "Buscando actualizaciones…",
     checkFailed: "No se pudo comprobar si hay actualizaciones.",
+    updatesManaged: "Las actualizaciones las gestiona tu administrador.",
     openReleases: "Descargar manualmente",
     copyright: "Copyright © 2026 Roy Tian",
   },

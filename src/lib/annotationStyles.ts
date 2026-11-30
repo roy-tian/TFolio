@@ -144,6 +144,18 @@ export function isNoteFontMissing(error: unknown): boolean {
   )
 }
 
+/** The backend's refusal under the administrator's `DisableDownloads` policy,
+    kept in step with `DOWNLOADS_MANAGED_ERROR` in
+    `src-tauri/src/pdfium/commands.rs`. */
+export const NOTE_FONT_MANAGED = "tfolio:downloads-managed"
+
+export function isNoteFontManaged(error: unknown): boolean {
+  return (
+    error === NOTE_FONT_MANAGED ||
+    (error instanceof Error && error.message === NOTE_FONT_MANAGED)
+  )
+}
+
 /** The same guard `isRectStyle` applies: a style outside the controls' ranges
     is tampered or an older schema, and the backend would refuse it. */
 export function isTextNoteStyle(value: unknown): value is TextNoteStyle {

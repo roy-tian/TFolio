@@ -77,6 +77,8 @@ windows-version = "0.1.7"
 # tree under wry, at these versions.
 webview2-com = "0.39"
 windows-core = "0.62"
+# The administrator's policies, under HKLM. Already in the tree.
+windows-registry = "0.6"
 # Win32 clipboard writes from this process. Already in the tree.
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_DataExchange", "Win32_System_Memory", "Win32_System_Ole"] }
 

@@ -333,6 +333,8 @@ const fr = {
     noteFontFetch: "Télécharger",
     noteFontFetching: "Téléchargement…",
     noteFontFailed: "La police n’a pas pu être téléchargée. Vérifiez la connexion et réessayez.",
+    noteFontBlocked:
+      "Aucune police installée ne peut afficher ce texte, et votre administrateur a désactivé le téléchargement de polices.",
     textNote: "Ajouter une note",
     textNoteInput: "Texte de la note",
     textNoteColor: "Couleur du texte",
@@ -675,6 +677,7 @@ const fr = {
     downloading: "Téléchargement…",
     checking: "Recherche de mises à jour…",
     checkFailed: "Impossible de rechercher les mises à jour.",
+    updatesManaged: "Les mises à jour sont gérées par votre administrateur.",
     openReleases: "Télécharger manuellement",
     copyright: "Copyright © 2026 Roy Tian",
   },

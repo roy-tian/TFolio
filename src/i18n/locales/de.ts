@@ -334,6 +334,8 @@ const de = {
     noteFontFetch: "Herunterladen",
     noteFontFetching: "Wird heruntergeladen…",
     noteFontFailed: "Die Schriftart konnte nicht heruntergeladen werden. Überprüfen Sie die Verbindung, und versuchen Sie es erneut.",
+    noteFontBlocked:
+      "Keine installierte Schrift kann diesen Text darstellen, und Ihr Administrator hat Schriftdownloads deaktiviert.",
     textNote: "Notiz hinzufügen",
     textNoteInput: "Notiztext",
     textNoteColor: "Textfarbe",
@@ -675,6 +677,7 @@ const de = {
     downloading: "Wird heruntergeladen…",
     checking: "Suche nach Updates…",
     checkFailed: "Es konnte nicht nach Updates gesucht werden.",
+    updatesManaged: "Updates werden von Ihrem Administrator verwaltet.",
     openReleases: "Manuell herunterladen",
     copyright: "Copyright © 2026 Roy Tian",
   },

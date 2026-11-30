@@ -5,6 +5,7 @@ mod handoff;
 mod launch;
 mod native_menu;
 mod pdfium;
+mod policy;
 mod quit;
 mod recent;
 mod settings;
@@ -119,6 +120,7 @@ pub fn run() {
             app.manage(DocumentOwners::default());
             app.manage(native_menu::NativeMenuState::default());
             app.manage(UpdateState::default());
+            app.manage(policy::AdminPolicy::load());
             app.manage(WindowState::load(app.handle()));
             // Not in the GUI suite: a spec may not reach the network, and
             // nothing a spec drives may install anything over this build.
@@ -166,6 +168,7 @@ pub fn run() {
             native_menu::sync_macos_menu,
             native_menu::popup_context_menu,
             clipboard::write_clipboard_text,
+            policy::admin_policy,
             create_pdf,
             open_pdf,
             open_pdf_from_path,

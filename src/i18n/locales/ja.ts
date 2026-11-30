@@ -333,6 +333,8 @@ const ja = {
     noteFontFetch: "ダウンロード",
     noteFontFetching: "ダウンロード中…",
     noteFontFailed: "フォントをダウンロードできませんでした。接続を確認して、もう一度お試しください。",
+    noteFontBlocked:
+      "このテキストを描画できるフォントがインストールされていません。管理者によってフォントのダウンロードが無効にされています。",
     textNote: "テキスト注釈を追加",
     textNoteInput: "注釈のテキスト",
     textNoteColor: "文字の色",
@@ -678,6 +680,7 @@ const ja = {
     downloading: "ダウンロード中…",
     checking: "アップデートを確認中…",
     checkFailed: "アップデートを確認できませんでした。",
+    updatesManaged: "アップデートは管理者によって管理されています。",
     openReleases: "手動でダウンロード",
     copyright: "Copyright © 2026 Roy Tian",
   },

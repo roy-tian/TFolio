@@ -15,6 +15,7 @@ use tfolio_engine::{
     WORD_EXTENSIONS,
 };
 
+use crate::policy::AdminPolicy;
 use crate::recent::RecentFiles;
 use crate::windows::{page_generation, record_document, DocumentFile, DocumentOwners};
 
@@ -297,10 +298,18 @@ pub async fn add_pdf_text_note_annotation(
     .map_err(|error| format!("PDFium note task failed: {error}"))?
 }
 
+/// The administrator's `DisableDownloads` policy; matched verbatim as
+/// `NOTE_FONT_MANAGED` in `src/lib/annotationStyles.ts`.
+const DOWNLOADS_MANAGED_ERROR: &str = "tfolio:downloads-managed";
+
 /// Takes nothing the WebView could shape: host, commit, digest and destination
 /// are fixed in `font.rs`, so a URL argument would be an open request forwarder.
 #[tauri::command]
 pub async fn download_pdf_note_font(app: AppHandle) -> Result<(), String> {
+    if app.state::<AdminPolicy>().disable_downloads {
+        return Err(DOWNLOADS_MANAGED_ERROR.into());
+    }
+
     let destination = fallback_font_destination(&app)
         .ok_or_else(|| "this machine has nowhere to keep a downloaded font".to_string())?;
 

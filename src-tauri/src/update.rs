@@ -15,6 +15,8 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_updater::{Update, UpdaterExt};
 
+use crate::policy::AdminPolicy;
+
 /// Named on both sides of the boundary; the two have to be changed together.
 pub const UPDATE_CHANGED_EVENT: &str = "update://changed";
 
@@ -22,6 +24,7 @@ const NOT_READY_ERROR: &str = "tfolio:update-not-ready";
 const DEBUG_BUILD_ERROR: &str = "tfolio:update-not-installable";
 const NO_CACHE_ERROR: &str = "tfolio:update-no-cache-directory";
 const UNVERIFIED_ERROR: &str = "tfolio:update-package-unverified";
+const MANAGED_ERROR: &str = "tfolio:update-managed";
 
 /// Read whole to be verified; nothing on disk is to be trusted about its length.
 const MAX_PACKAGE_BYTES: u64 = 512 << 20;
@@ -56,6 +59,8 @@ const RELEASES_URL: &str = "https://github.com/roy-tian/TFolio/releases/latest";
 pub enum UpdateStatus {
     #[default]
     Idle,
+    /// The administrator's `DisableUpdates` policy: nothing is checked for.
+    Managed,
     Available {
         version: String,
     },
@@ -251,6 +256,10 @@ fn read_package(app: &AppHandle, package: &Package) -> Result<Vec<u8>, String> {
 /// in the GUI build, which makes no request of its own.
 #[cfg_attr(feature = "e2e", allow(dead_code))]
 pub fn check_in_background(app: &AppHandle) {
+    if updates_managed(app) {
+        return;
+    }
+
     let app = app.clone();
 
     tauri::async_runtime::spawn(async move {
@@ -262,12 +271,25 @@ pub fn check_in_background(app: &AppHandle) {
 /// shared; opening About while downloading/installing keeps that operation.
 #[tauri::command]
 pub async fn check_updates(app: AppHandle) -> Result<(), String> {
-    if cfg!(feature = "e2e") {
+    if cfg!(feature = "e2e") || updates_managed(&app) {
         return Ok(());
     }
 
     let state = app.state::<UpdateState>();
     state.run_check(check_release(&app, &state)).await
+}
+
+fn updates_managed(app: &AppHandle) -> bool {
+    app.try_state::<AdminPolicy>()
+        .is_some_and(|policy| policy.disable_updates)
+}
+
+fn refuse_if_managed(app: &AppHandle) -> Result<(), String> {
+    if updates_managed(app) {
+        Err(MANAGED_ERROR.into())
+    } else {
+        Ok(())
+    }
 }
 
 fn is_retryable_error(error: &tauri_plugin_updater::Error) -> bool {
@@ -403,7 +425,14 @@ async fn check_release(app: &AppHandle, state: &UpdateState) -> Result<(), Strin
 /// The check runs before there is a page to hear it, so a window asks once on
 /// load and then follows [`UPDATE_CHANGED_EVENT`].
 #[tauri::command]
-pub async fn update_status(state: State<'_, UpdateState>) -> Result<UpdateStatus, String> {
+pub async fn update_status(
+    state: State<'_, UpdateState>,
+    policy: State<'_, AdminPolicy>,
+) -> Result<UpdateStatus, String> {
+    if policy.disable_updates {
+        return Ok(UpdateStatus::Managed);
+    }
+
     Ok(state.snapshot())
 }
 
@@ -411,6 +440,8 @@ pub async fn update_status(state: State<'_, UpdateState>) -> Result<UpdateStatus
 /// does not throw the download away.
 #[tauri::command]
 pub async fn download_update(app: AppHandle) -> Result<(), String> {
+    refuse_if_managed(&app)?;
+
     let state = app.state::<UpdateState>();
 
     // Wait for an in-flight check before choosing the release to download.
@@ -529,10 +560,12 @@ pub async fn download_update(app: AppHandle) -> Result<(), String> {
 /// Opens the compiled-in releases page in the OS browser as a manual fallback
 /// when checking or downloading an update fails.
 #[tauri::command]
-pub async fn open_update_releases() -> Result<(), String> {
+pub async fn open_update_releases(app: AppHandle) -> Result<(), String> {
     if cfg!(feature = "e2e") {
         return Ok(());
     }
+
+    refuse_if_managed(&app)?;
 
     tauri::async_runtime::spawn_blocking(|| {
         tauri_plugin_opener::open_url(RELEASES_URL, None::<&str>).map_err(|error| error.to_string())
@@ -550,6 +583,8 @@ pub async fn install_update(app: AppHandle) -> Result<(), String> {
     if cfg!(debug_assertions) {
         return Err(DEBUG_BUILD_ERROR.into());
     }
+
+    refuse_if_managed(&app)?;
 
     let state = app.state::<UpdateState>();
 
@@ -687,6 +722,14 @@ mod tests {
         assert_eq!(
             wire(UpdateStatus::default()),
             serde_json::json!({"state": "idle"})
+        );
+    }
+
+    #[test]
+    fn a_managed_machine_says_only_that() {
+        assert_eq!(
+            wire(UpdateStatus::Managed),
+            serde_json::json!({"state": "managed"})
         );
     }
 

@@ -331,6 +331,8 @@ const en = {
     noteFontFetch: "Download",
     noteFontFetching: "Downloading…",
     noteFontFailed: "The font could not be downloaded. Check the connection and try again.",
+    noteFontBlocked:
+      "No installed font can draw this text, and your administrator has turned off font downloads.",
     textNote: "Add a note",
     textNoteInput: "Note text",
     textNoteColor: "Text color",
@@ -672,6 +674,7 @@ const en = {
     downloading: "Downloading…",
     checking: "Checking for updates…",
     checkFailed: "Could not check for updates.",
+    updatesManaged: "Updates are managed by your administrator.",
     openReleases: "Download manually",
     copyright: "Copyright © 2026 Roy Tian",
   },
