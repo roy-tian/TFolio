@@ -57,3 +57,6 @@ windows-registry = "0.6"
 # alias, a short name or a hard link of an open document shares with it.
 # Already in the app's tree: Tauri's build reaches it through walkdir.
 same-file = "1"
+# A staged save's hidden attribute, cleared through its handle before the
+# rename that would carry it onto the reader's file. Already in the app's tree.
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Storage_FileSystem"] }

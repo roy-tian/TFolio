@@ -100,6 +100,28 @@ jobs:
       - name: Run Rust tests, including PDFium integration tests
         run: cargo test --manifest-path src-tauri/Cargo.toml --locked -- --include-ignored
 
+  # Code under `cfg(windows)` compiles in no other job.
+  rust-windows:
+    name: Rust (Windows)
+    runs-on: windows-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Cache Rust build artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ./src-tauri -> target
+
+      # All targets: no other job compiles the Windows-only test code.
+      - name: Run Clippy
+        run: cargo clippy --manifest-path src-tauri/Cargo.toml --locked --all-targets -- -D warnings
+
   e2e:
     name: GUI E2E
     needs: [frontend, rust]

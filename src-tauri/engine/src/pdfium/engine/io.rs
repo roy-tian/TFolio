@@ -1,5 +1,8 @@
 use std::time::SystemTime;
 
+#[cfg(windows)]
+use windows_sys::Win32::Storage::FileSystem::FILE_ATTRIBUTE_HIDDEN;
+
 use super::*;
 
 // One add or merge reads at most this many files, and at most this many
@@ -33,25 +36,21 @@ impl StagedFile {
         // symlink, and a launch-reset counter would hit a crash's leftover forever.
         let suffix = getrandom::u64()
             .map_err(|error| format!("could not name a temporary file: {error}"))?;
-        let temporary = directory.join(format!(
-            ".{}.{suffix:016x}.tfolio-save",
-            bounded_file_name(
-                path.file_name()
-                    .and_then(|name| name.to_str())
-                    .unwrap_or("document.pdf")
-            ),
-        ));
+        let temporary = directory.join(staged_name(&path, suffix));
 
-        let file = fs::OpenOptions::new()
-            .create_new(true)
-            .write(true)
-            .open(&temporary)
-            .map_err(|error| {
-                write_error(
-                    &error,
-                    format!("could not write beside {}: {error}", path.display()),
-                )
-            })?;
+        let mut options = fs::OpenOptions::new();
+        options.create_new(true).write(true);
+        // A leading dot hides nothing on Windows, and a crash's leftover there
+        // now ends in `.pdf` like the reader's own files.
+        #[cfg(windows)]
+        std::os::windows::fs::OpenOptionsExt::attributes(&mut options, FILE_ATTRIBUTE_HIDDEN);
+
+        let file = options.open(&temporary).map_err(|error| {
+            write_error(
+                &error,
+                format!("could not write beside {}: {error}", path.display()),
+            )
+        })?;
 
         Ok(Self {
             path,
@@ -86,6 +85,12 @@ impl StagedFile {
             .take()
             .expect("a staged file keeps its handle until it is committed");
 
+        // A rename keeps attributes: the file would land hidden. Before the
+        // flush, so the change is on disk with the bytes.
+        #[cfg(windows)]
+        unhide(&file).map_err(|error| {
+            write_error(&error, format!("could not write the document: {error}"))
+        })?;
         // The rename only orders the replacement; a crash between an unsynced
         // rename and the writeback would leave a hollow file behind the name.
         file.sync_all().map_err(|error| {
@@ -151,8 +156,75 @@ pub(super) fn write_file_atomically(
     staged.commit().map(|()| true)
 }
 
+/// Longer extensions are dropped from a temporary's name, keeping it in NAME_MAX.
+const MAX_STAGED_EXTENSION: usize = 16;
+
+/// The destination's extension goes last: a document-control agent that
+/// encrypts by extension does so when the file is created, and may not follow
+/// a rename from another extension onto `.pdf` or `.zip`.
+pub(super) fn staged_name(path: &Path, suffix: u64) -> String {
+    fn text(part: Option<&std::ffi::OsStr>) -> Option<&str> {
+        part.and_then(|part| part.to_str())
+    }
+
+    // An empty extension (`report.`) would end the name in a dot, which Windows strips.
+    match text(path.extension())
+        .filter(|extension| !extension.is_empty() && extension.len() <= MAX_STAGED_EXTENSION)
+    {
+        Some(extension) => format!(
+            ".{}.{suffix:016x}.tfolio-save.{extension}",
+            bounded_file_name(text(path.file_stem()).unwrap_or("document")),
+        ),
+        None => format!(
+            ".{}.{suffix:016x}.tfolio-save",
+            bounded_file_name(text(path.file_name()).unwrap_or("document.pdf")),
+        ),
+    }
+}
+
+/// Through the handle, as everything after `create_new` is.
+#[cfg(windows)]
+fn unhide(file: &fs::File) -> std::io::Result<()> {
+    use std::os::windows::{fs::MetadataExt, io::AsRawHandle};
+    use windows_sys::Win32::Storage::FileSystem::{
+        FileBasicInfo, SetFileInformationByHandle, FILE_ATTRIBUTE_NORMAL, FILE_BASIC_INFO,
+    };
+
+    let attributes = file.metadata()?.file_attributes() & !FILE_ATTRIBUTE_HIDDEN;
+    // Zero times leave each time as it is; zero attributes would too.
+    let info = FILE_BASIC_INFO {
+        CreationTime: 0,
+        LastAccessTime: 0,
+        LastWriteTime: 0,
+        ChangeTime: 0,
+        FileAttributes: if attributes == 0 {
+            FILE_ATTRIBUTE_NORMAL
+        } else {
+            attributes
+        },
+    };
+
+    // SAFETY: the handle is the open file's own, and `info` outlives the call,
+    // which reads exactly `size_of::<FILE_BASIC_INFO>()` bytes from it.
+    let set = unsafe {
+        SetFileInformationByHandle(
+            file.as_raw_handle(),
+            FileBasicInfo,
+            std::ptr::from_ref(&info).cast(),
+            std::mem::size_of::<FILE_BASIC_INFO>() as u32,
+        )
+    };
+
+    if set == 0 {
+        Err(std::io::Error::last_os_error())
+    } else {
+        Ok(())
+    }
+}
+
 /// At most 200 bytes, cut on a character boundary: the temporary adds a dot,
-/// sixteen hex digits and `.tfolio-save`, all within the 255-byte NAME_MAX.
+/// sixteen hex digits, `.tfolio-save` and at most a 16-byte extension, all
+/// within the 255-byte NAME_MAX.
 pub(super) fn bounded_file_name(name: &str) -> &str {
     const BUDGET: usize = 200;
 
