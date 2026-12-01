@@ -53,6 +53,9 @@ struct Log {
     opened: Vec<&'static str>,
     conversions: usize,
     finished: usize,
+    /// Every job each engine was handed, in order.
+    staged: Vec<PathBuf>,
+    outputs: Vec<PathBuf>,
 }
 
 #[derive(Clone)]
@@ -80,6 +83,12 @@ impl ConvertSession for FakeSession {
         let mut results = Vec::with_capacity(jobs.len());
 
         for job in jobs {
+            {
+                let mut log = self.log.lock().unwrap();
+                log.staged.push(job.staged.clone());
+                log.outputs.push(job.output.clone());
+            }
+
             if cancelled() {
                 results.push(Err("stopped by the reader".into()));
                 continue;
@@ -813,4 +822,54 @@ fn versioned_opt_installs_are_listed_newest_first() {
         versions,
         ["libreoffice26.2", "libreoffice24.8", "libreoffice7.6"]
     );
+}
+
+#[test]
+fn each_engine_and_each_batch_writes_names_of_its_own() {
+    let scratch = Scratch::new("names");
+    let converter = WordConverter::at_directory(scratch.path().to_path_buf());
+    let refusing = EnginePlan {
+        refuses: vec!["late"],
+        ..word_engine()
+    };
+    let libreoffice = EnginePlan {
+        name: "libreoffice",
+        ..word_engine()
+    };
+
+    let source = scratch.document("late.docx", "late");
+    let (entries, log) = run(
+        &converter,
+        &[EngineKind::Word, EngineKind::LibreOffice],
+        slice::from_ref(&source),
+        &[refusing.clone(), libreoffice],
+    );
+    let outputs = log.lock().unwrap().outputs.clone();
+
+    // A Word still writing after its call was cancelled must not land on the
+    // PDF the next engine wrote.
+    assert_eq!(outputs.len(), 2);
+    assert_ne!(outputs[0], outputs[1]);
+    assert_eq!(
+        converted(&entries.expect("LibreOffice converts it")),
+        vec![Some(outputs[1].clone())]
+    );
+
+    // Refused everywhere, so nothing is cached and the next batch stages again,
+    // under a name an earlier batch's Word cannot still be holding open.
+    let refused = scratch.document("refused.docx", "late");
+    let (_, earlier) = run(
+        &converter,
+        &[EngineKind::Word],
+        slice::from_ref(&refused),
+        slice::from_ref(&refusing),
+    );
+    let (_, later) = run(
+        &converter,
+        &[EngineKind::Word],
+        slice::from_ref(&refused),
+        slice::from_ref(&refusing),
+    );
+
+    assert_ne!(earlier.lock().unwrap().staged, later.lock().unwrap().staged);
 }

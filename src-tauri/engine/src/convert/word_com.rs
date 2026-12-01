@@ -8,7 +8,7 @@ use std::{
     sync::{
         atomic::{AtomicBool, Ordering},
         mpsc::{self, RecvTimeoutError},
-        Arc,
+        Arc, Mutex, PoisonError,
     },
     thread,
     time::{Duration, Instant},
@@ -34,13 +34,16 @@ use windows::{
     },
 };
 
-use super::{BatchOutcome, ConvertJob, ConvertSession, CONVERT_TIMEOUT, START_TIMEOUT};
+use super::{
+    watch::{unanswered, watch, Limits, Report, STOPPED},
+    BatchOutcome, ConvertJob, ConvertSession, CONVERT_TIMEOUT, START_TIMEOUT,
+};
 
 const WORD_PROG_ID: &str = "Word.Application";
 
 /// `ExportAsFixedFormat`'s `wdExportFormatPDF`.
 const EXPORT_FORMAT_PDF: i32 = 17;
-/// `Close`'s `wdDoNotSaveChanges`.
+/// `Close`'s and `Quit`'s `wdDoNotSaveChanges`.
 const DO_NOT_SAVE: i32 = 0;
 /// `wdAlertsNone`.
 const NO_ALERTS: i32 = 0;
@@ -56,8 +59,18 @@ const LOCALE: u32 = 0x0400;
 
 /// How often a batch looks up from its wait to hear a Stop.
 const POLL: Duration = Duration::from_millis(50);
-/// What a run past its time is given to answer once its call is cancelled.
+/// What a call cancelled for a Stop or an overrun is given to answer.
 const CANCEL_GRACE: Duration = Duration::from_secs(5);
+/// What quitting Word is waited on once every file has answered: its PDFs are
+/// written by then, and Word is left to finish quitting on its own.
+const QUIT_TIMEOUT: Duration = Duration::from_secs(10);
+const LIMITS: Limits = Limits {
+    start: START_TIMEOUT,
+    file: CONVERT_TIMEOUT,
+    grace: CANCEL_GRACE,
+    quit: QUIT_TIMEOUT,
+    poll: POLL,
+};
 /// Word still starting, or busy, rejects calls instead of queueing them;
 /// a rejected call never ran, so it is asked again for this long.
 const BUSY_RETRIES: u32 = 50;
@@ -89,99 +102,67 @@ pub(crate) fn word_installed() -> bool {
 
 pub(crate) struct Session;
 
-enum Report {
-    /// The automating thread, which a call past its time is cancelled on.
-    Ready(u32),
-    /// The suite could not be started: the batch moves on untried.
-    Refused(String),
-    File(Result<(), String>),
-    Finished,
+/// The last batch's worker, which a Stop or a slow quit may have left behind
+/// still quitting Word: the next batch waits on it a while rather than start a
+/// second Word beside it, or reach the one on its way out.
+static PREVIOUS: Mutex<Option<mpsc::Receiver<()>>> = Mutex::new(None);
+/// Past this a worker is taken as stuck with a Word that will not quit.
+const PREVIOUS_WAIT: Duration = Duration::from_secs(15);
+
+/// Polled, so a Stop is heard while waiting.
+fn wait_for_previous(cancelled: &dyn Fn() -> bool) {
+    let previous = PREVIOUS
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .take();
+    let Some(previous) = previous else {
+        return;
+    };
+    let until = Instant::now() + PREVIOUS_WAIT;
+
+    while Instant::now() < until && !cancelled() {
+        match previous.recv_timeout(POLL) {
+            Err(RecvTimeoutError::Timeout) => {}
+            // Never sent on: the worker's end drops its half.
+            Ok(()) | Err(RecvTimeoutError::Disconnected) => return,
+        }
+    }
 }
 
 impl ConvertSession for Session {
     fn convert(&mut self, jobs: &[ConvertJob], cancelled: &dyn Fn() -> bool) -> BatchOutcome {
+        wait_for_previous(cancelled);
+
         if cancelled() {
-            return unanswered(Vec::new(), jobs.len(), "stopped by the reader");
+            return unanswered(Vec::new(), jobs.len(), STOPPED);
         }
 
         let (reports, heard) = mpsc::channel();
+        let (gone, going) = mpsc::channel::<()>();
         let stop = Arc::new(AtomicBool::new(false));
         let worker_jobs = jobs.to_vec();
         let worker_stop = Arc::clone(&stop);
 
-        // Never joined: a suite stuck in a dialog holds its thread for as long
-        // as the suite lives, and the batch does not wait on it.
+        // Never joined: Word stuck in a dialog holds its thread for as long as
+        // Word lives, and the batch does not wait on it.
         let spawned = thread::Builder::new()
             .name("word-import".into())
-            .spawn(move || automate(&worker_jobs, &worker_stop, &reports));
+            .spawn(move || {
+                automate(&worker_jobs, &worker_stop, &reports);
+                drop(gone);
+            });
 
         if let Err(error) = spawned {
             return BatchOutcome::Engine(format!("could not be started: {error}"));
         }
 
-        let mut results = Vec::with_capacity(jobs.len());
-        let mut worker = None;
-        // The suite's start is owed once, with the first file.
-        let mut deadline = Instant::now() + START_TIMEOUT + CONVERT_TIMEOUT;
-        let mut timed_out = false;
+        *PREVIOUS.lock().unwrap_or_else(PoisonError::into_inner) = Some(going);
 
-        loop {
-            if cancelled() {
-                stop.store(true, Ordering::Relaxed);
-            }
-
-            let left = deadline.saturating_duration_since(Instant::now());
-
-            // What already arrived is read before the deadline is judged: an
-            // answer queued at it would otherwise see the next file's call, or
-            // an exited thread's reused id, cancelled.
-            match heard.recv_timeout(left.min(POLL)) {
-                Ok(Report::Ready(thread)) => worker = Some(thread),
-                Ok(Report::Refused(error)) => return BatchOutcome::Engine(error),
-                Ok(Report::File(result)) => {
-                    results.push(result);
-                    deadline = Instant::now() + CONVERT_TIMEOUT;
-                }
-                Ok(Report::Finished) | Err(RecvTimeoutError::Disconnected) => break,
-                Err(RecvTimeoutError::Timeout) if Instant::now() >= deadline => {
-                    timed_out = true;
-                    stop.store(true, Ordering::Relaxed);
-
-                    if let Some(worker) = worker {
-                        cancel_call(worker);
-                    }
-
-                    break;
-                }
-                Err(RecvTimeoutError::Timeout) => {}
-            }
-        }
-
-        if timed_out {
-            // The cancelled call's own answer, if the suite gives one back.
-            let grace = Instant::now() + CANCEL_GRACE;
-
-            while let Ok(Report::File(result)) =
-                heard.recv_timeout(grace.saturating_duration_since(Instant::now()))
-            {
-                results.push(result);
-            }
-        }
-
-        // Unset `stop` with files unanswered is a worker that died on its own.
-        let reason = if timed_out {
-            "did not finish in time"
-        } else if stop.load(Ordering::Relaxed) {
-            "stopped by the reader"
-        } else {
-            "the automating thread ended before answering"
-        };
-
-        unanswered(results, jobs.len(), reason)
+        watch(&heard, jobs.len(), &LIMITS, cancelled, &stop, &cancel_call)
     }
 
     fn finish(&mut self) {
-        // The automating thread quits the suite as its batch ends.
+        // The automating thread quits Word as its batch ends.
     }
 }
 
@@ -209,17 +190,6 @@ fn cancel_call(worker: u32) {
     }
 }
 
-/// Files a run never answered become refusals for the next engine, in order.
-fn unanswered(mut results: Vec<Result<(), String>>, jobs: usize, reason: &str) -> BatchOutcome {
-    results.truncate(jobs);
-
-    while results.len() < jobs {
-        results.push(Err(reason.into()));
-    }
-
-    BatchOutcome::Done(results)
-}
-
 /// The whole batch on a thread of its own, in the single-threaded apartment
 /// Office's automation expects.
 fn automate(jobs: &[ConvertJob], stop: &AtomicBool, reports: &mpsc::Sender<Report>) {
@@ -243,7 +213,7 @@ fn automate(jobs: &[ConvertJob], stop: &AtomicBool, reports: &mpsc::Sender<Repor
     }
 
     // Scoped, so the suite is released before the apartment closes.
-    match Suite::start() {
+    match Suite::start(stop) {
         Err(error) => {
             let _ = reports.send(Report::Refused(error));
         }
@@ -253,7 +223,7 @@ fn automate(jobs: &[ConvertJob], stop: &AtomicBool, reports: &mpsc::Sender<Repor
                     break;
                 }
 
-                let _ = reports.send(Report::File(suite.convert(job)));
+                let _ = reports.send(Report::File(suite.convert(job, stop)));
             }
 
             suite.quit();
@@ -271,7 +241,13 @@ struct Suite {
 }
 
 impl Suite {
-    fn start() -> Result<Self, String> {
+    fn start(stop: &AtomicBool) -> Result<Self, String> {
+        // A cancel cannot reach a start not yet begun: a Stop heard first
+        // starts no Word at all.
+        if stop.load(Ordering::Relaxed) {
+            return Err(STOPPED.into());
+        }
+
         let name = HSTRING::from(WORD_PROG_ID);
 
         // SAFETY: COM calls on this thread's initialized apartment.
@@ -287,7 +263,7 @@ impl Suite {
 
         // Word refusing its setup runs all the same: quit here, or it stays
         // behind hidden with nothing left to quit it.
-        if let Err(error) = suite.prepare() {
+        if let Err(error) = suite.prepare(stop) {
             suite.quit();
             return Err(error);
         }
@@ -295,25 +271,36 @@ impl Suite {
         Ok(suite)
     }
 
-    fn prepare(&self) -> Result<(), String> {
-        put(&self.application, "Visible", Variant::bool(false))?;
-        put(&self.application, "DisplayAlerts", Variant::int(NO_ALERTS))?;
+    fn prepare(&self, stop: &AtomicBool) -> Result<(), String> {
+        let stop = Some(stop);
+
+        put(&self.application, "Visible", Variant::bool(false), stop)?;
+        put(
+            &self.application,
+            "DisplayAlerts",
+            Variant::int(NO_ALERTS),
+            stop,
+        )?;
         // A policy-locked install may refuse it; its own setting then stands.
         let _ = put(
             &self.application,
             "AutomationSecurity",
             Variant::int(MACROS_OFF),
+            stop,
         );
 
         Ok(())
     }
 
-    fn convert(&self, job: &ConvertJob) -> Result<(), String> {
+    /// Closing is not given `stop`: a document left open holds its staged copy.
+    fn convert(&self, job: &ConvertJob, stop: &AtomicBool) -> Result<(), String> {
+        let stop = Some(stop);
         let documents = invoke(
             &self.application,
             "Documents",
             DISPATCH_METHOD | DISPATCH_PROPERTYGET,
             Vec::new(),
+            stop,
         )?
         .dispatch("Documents")?;
 
@@ -325,7 +312,7 @@ impl Suite {
             Variant::bool(false),
             Variant::text(NO_PASSWORD),
         ];
-        let document = invoke(&documents, "Open", DISPATCH_METHOD, open)?.dispatch("Open")?;
+        let document = invoke(&documents, "Open", DISPATCH_METHOD, open, stop)?.dispatch("Open")?;
 
         // OutputFileName, ExportFormat, OpenAfterExport.
         let exported = invoke(
@@ -337,41 +324,64 @@ impl Suite {
                 Variant::int(EXPORT_FORMAT_PDF),
                 Variant::bool(false),
             ],
+            stop,
         );
         let _ = invoke(
             &document,
             "Close",
             DISPATCH_METHOD,
             vec![Variant::int(DO_NOT_SAVE)],
+            None,
         );
 
         exported.map(drop)
     }
 
+    /// A document a cancelled call left open must not hold the quit on a
+    /// save prompt nobody can see.
     fn quit(self) {
-        let _ = invoke(&self.application, "Quit", DISPATCH_METHOD, Vec::new());
+        let _ = invoke(
+            &self.application,
+            "Quit",
+            DISPATCH_METHOD,
+            vec![Variant::int(DO_NOT_SAVE)],
+            None,
+        );
     }
 }
 
-fn put(object: &IDispatch, name: &str, value: Variant) -> Result<(), String> {
-    invoke(object, name, DISPATCH_PROPERTYPUT, vec![value]).map(drop)
+fn put(
+    object: &IDispatch,
+    name: &str,
+    value: Variant,
+    stop: Option<&AtomicBool>,
+) -> Result<(), String> {
+    invoke(object, name, DISPATCH_PROPERTYPUT, vec![value], stop).map(drop)
 }
 
+/// `stop`, where given, refuses the call once raised, retries included: a
+/// cancel reaches only a call in flight, so one that landed between calls
+/// would otherwise leave the next to run its full length.
 fn invoke(
     object: &IDispatch,
     name: &str,
     flags: DISPATCH_FLAGS,
     mut arguments: Vec<Variant>,
+    stop: Option<&AtomicBool>,
 ) -> Result<Variant, String> {
     let mut attempt = 0;
 
     loop {
+        if stop.is_some_and(|stop| stop.load(Ordering::Relaxed)) {
+            return Err(format!("{name}: not called, the batch had ended"));
+        }
+
         match invoke_once(object, name, flags, &mut arguments) {
             Err(Failure::Busy) if attempt < BUSY_RETRIES => {
                 attempt += 1;
                 thread::sleep(BUSY_RETRY);
             }
-            Err(Failure::Busy) => return Err(format!("{name}: the application stayed busy")),
+            Err(Failure::Busy) => return Err(format!("{name}: Word stayed busy")),
             Err(Failure::Said(message)) => return Err(message),
             Ok(result) => return Ok(result),
         }

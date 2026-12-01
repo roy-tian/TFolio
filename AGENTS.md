@@ -298,8 +298,9 @@
   agent that lets Word through need not let it.
 - Windows drives Word over COM from this process (`word_com.rs`), never through a script:
   script policies, constrained language mode and document-control agents stop PowerShell. A call
-  past its time is cancelled (`CoCancelCall`); the suite, which this run did not spawn, is never
-  killed.
+  past its time, or one the reader stops, is cancelled (`CoCancelCall`, the wait in `watch.rs`);
+  Word, which this run did not spawn, is never killed, and may still write after a cancel, so
+  each batch and engine names its files apart.
 - Suites read a staged copy, never the reader's file. Kill only processes this run spawned, never
   by name; a non-PDF output refuses that file.
 

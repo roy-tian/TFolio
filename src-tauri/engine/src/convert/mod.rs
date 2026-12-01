@@ -5,6 +5,9 @@ pub(crate) mod libreoffice;
 
 #[cfg(target_os = "macos")]
 pub(crate) mod word_applescript;
+// What a Windows batch waits on Word with, built everywhere tests run.
+#[cfg(any(windows, test))]
+pub(crate) mod watch;
 #[cfg(windows)]
 pub(crate) mod word_com;
 
@@ -14,7 +17,10 @@ use std::{
     io::Read,
     path::{Path, PathBuf},
     process::{Command, Output, Stdio},
-    sync::{Mutex, OnceLock, TryLockError},
+    sync::{
+        atomic::{AtomicU64, Ordering},
+        Mutex, OnceLock, TryLockError,
+    },
     time::{Duration, Instant, SystemTime},
 };
 
@@ -52,6 +58,13 @@ impl EngineKind {
             EngineKind::LibreOffice => "LibreOffice",
         }
     }
+
+    fn tag(self) -> &'static str {
+        match self {
+            EngineKind::Word => "word",
+            EngineKind::LibreOffice => "libreoffice",
+        }
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -86,6 +99,25 @@ pub(crate) struct Cancelled;
 pub(crate) struct ConvertJob {
     pub(crate) staged: PathBuf,
     pub(crate) output: PathBuf,
+}
+
+impl ConvertJob {
+    /// Each engine writes a PDF of its own name: one whose call was cancelled
+    /// may still be writing after the next engine has answered.
+    fn for_engine(&self, kind: EngineKind) -> Self {
+        let stem = self
+            .output
+            .file_stem()
+            .map(|stem| stem.to_string_lossy().into_owned())
+            .unwrap_or_default();
+
+        Self {
+            staged: self.staged.clone(),
+            output: self
+                .output
+                .with_file_name(format!("{stem}-{}.pdf", kind.tag())),
+        }
+    }
 }
 
 pub(crate) enum BatchOutcome {
@@ -196,9 +228,12 @@ fn source_facts(path: &Path) -> Option<SourceFacts> {
 pub struct WordConverter {
     run_dir: Option<PathBuf>,
     cache: Mutex<HashMap<PathBuf, CachedPdf>>,
-    /// Held for a whole batch: two windows importing at once would overwrite
-    /// each other's staged copies and share one LibreOffice profile.
+    /// Held for a whole batch: two windows importing at once would share one
+    /// LibreOffice profile.
     gate: Mutex<()>,
+    /// Names each batch's files apart: Word, its call cancelled, may still be
+    /// holding or writing an earlier batch's.
+    batches: AtomicU64,
     detected: OnceLock<Detected>,
 }
 
@@ -244,6 +279,7 @@ impl WordConverter {
             run_dir,
             cache: Mutex::new(HashMap::new()),
             gate: Mutex::new(()),
+            batches: AtomicU64::new(0),
             detected,
         }
     }
@@ -255,6 +291,7 @@ impl WordConverter {
             run_dir: Some(run_dir),
             cache: Mutex::new(HashMap::new()),
             gate: Mutex::new(()),
+            batches: AtomicU64::new(0),
             detected: OnceLock::new(),
         }
     }
@@ -265,6 +302,7 @@ impl WordConverter {
             run_dir: None,
             cache: Mutex::new(HashMap::new()),
             gate: Mutex::new(()),
+            batches: AtomicU64::new(0),
             detected: OnceLock::new(),
         }
     }
@@ -317,8 +355,9 @@ impl WordConverter {
                 }
             }
         };
-        // Declared after the gate, so dropped before it opens: the next batch
-        // may stage the same file under the same name.
+        let batch = self.batches.fetch_add(1, Ordering::Relaxed);
+        // Declared after the gate, so dropped before it opens: a batch's
+        // copies are gone before the next one starts.
         let mut staged = StagedCopies(Vec::new());
 
         let mut entries: Vec<Entry> = vec![Entry::NotWord; paths.len()];
@@ -362,7 +401,7 @@ impl WordConverter {
             } else {
                 // Staging is the chain's, not an engine's: a staging failure
                 // is final, because no engine fixes an unread copy.
-                match stage(run_dir, &facts) {
+                match stage(run_dir, &facts, batch) {
                     Ok(job) => {
                         staged.0.push(job.staged.clone());
                         pending.push((index, facts, job));
@@ -400,7 +439,10 @@ impl WordConverter {
                 }
             };
 
-            let jobs: Vec<ConvertJob> = pending.iter().map(|(_, _, job)| job.clone()).collect();
+            let jobs: Vec<ConvertJob> = pending
+                .iter()
+                .map(|(_, _, job)| job.for_engine(kind))
+                .collect();
 
             let outcome = session.convert(&jobs, cancelled);
             session.finish();
@@ -414,12 +456,14 @@ impl WordConverter {
                 BatchOutcome::Done(results) => {
                     let mut leftover = Vec::new();
 
-                    for ((index, facts, job), result) in pending.iter().zip(results) {
-                        let conversion = result.and_then(|()| validate_pdf(&job.output));
+                    for (((index, facts, job), written), result) in
+                        pending.iter().zip(&jobs).zip(results)
+                    {
+                        let conversion = result.and_then(|()| validate_pdf(&written.output));
 
                         match conversion {
                             Ok(()) => {
-                                entries[*index] = Entry::Converted(job.output.clone());
+                                entries[*index] = Entry::Converted(written.output.clone());
                                 on_converted();
 
                                 if let Ok(mut cache) = self.cache.lock() {
@@ -428,13 +472,13 @@ impl WordConverter {
                                         CachedPdf {
                                             mtime: facts.mtime,
                                             size: facts.size,
-                                            pdf: job.output.clone(),
+                                            pdf: written.output.clone(),
                                         },
                                     );
                                 }
                             }
                             Err(detail) => {
-                                let _ = fs::remove_file(&job.output);
+                                let _ = fs::remove_file(&written.output);
                                 note(*index, kind, &detail);
                                 leftover.push((*index, facts.clone(), job.clone()));
                             }
@@ -513,9 +557,9 @@ fn cached_pdf(cache: &Mutex<HashMap<PathBuf, CachedPdf>>, facts: &SourceFacts) -
 
 /// The copy keeps the suite away from the reader's own file (Word writes
 /// owner files, refuses read-only folders) and carries no mark-of-the-web.
-fn stage(run_dir: &Path, facts: &SourceFacts) -> Result<ConvertJob, String> {
+fn stage(run_dir: &Path, facts: &SourceFacts, batch: u64) -> Result<ConvertJob, String> {
     let hash = source_hash(facts);
-    let staged = run_dir.join(format!("staged-{hash}.{}", facts.extension));
+    let staged = run_dir.join(format!("staged-{hash}-{batch}.{}", facts.extension));
 
     let copied = fs::copy(&facts.canonical, &staged)
         .map_err(|error| format!("could not stage the file: {error}"))?;
@@ -528,7 +572,7 @@ fn stage(run_dir: &Path, facts: &SourceFacts) -> Result<ConvertJob, String> {
 
     Ok(ConvertJob {
         staged,
-        output: run_dir.join(format!("{hash}.pdf")),
+        output: run_dir.join(format!("{hash}-{batch}.pdf")),
     })
 }
 
