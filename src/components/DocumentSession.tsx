@@ -91,7 +91,7 @@ import {
 } from "@/lib/annotations"
 import { readAdminPolicy } from "@/lib/adminPolicy"
 import type { AskBatchLimit } from "@/lib/batchLimits"
-import { copyPlainText } from "@/lib/clipboard"
+import { copyWhenRead } from "@/lib/clipboard"
 import { hasLayerOverWorkspace } from "@/lib/contextMenu"
 import { panelElementId, tabElementId } from "@/lib/documentTabs"
 import { documentPlainText } from "@/lib/documentText"
@@ -739,7 +739,7 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
       const read = readDocumentText()
 
       read.copying = true
-      void read.text.then(copyPlainText).catch(() => undefined)
+      copyWhenRead(read.text)
     }, [readDocumentText])
     // The page views' half of a select-all; the previews' half is the page
     // selection above, and focus decides which of the two answers.

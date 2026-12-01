@@ -79,6 +79,18 @@ export function routeLeftoverCopies() {
   window.addEventListener("cut", route)
 }
 
+/** A copy still waiting on page text: one whose document closes under it
+    writes nothing, as a select-all's does, rather than what was read. */
+export function copyWhenRead(text: string | Promise<string>) {
+  if (typeof text === "string") {
+    copyPlainText(text)
+
+    return
+  }
+
+  void text.then(copyPlainText).catch(() => undefined)
+}
+
 function fallbackCopyPlainText(text: string) {
   if (navigator.clipboard) {
     void navigator.clipboard.writeText(text).catch(() => copyViaCarrier(text))
