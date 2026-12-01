@@ -114,6 +114,9 @@
   an address.
 - `export_pdf` reduces suggested names with `Path::file_name()`; `save_pdf` uses only the
   recorded source.
+- Export dialogs return only their own extension, added to any other name typed, and ask again
+  where that name is taken (`export_dialog.rs`): a document-control agent encrypts by extension,
+  so a PDF saved as `.txt` would be written in the clear.
 
 ## WebView UI
 

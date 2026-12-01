@@ -4,8 +4,8 @@ use tauri::{ipc::Channel, State, WebviewWindow};
 use tfolio_engine::{CompressionEstimate, CompressionOptions, OperationTarget};
 
 use super::{
-    commands::{channel_progress, pick_export_path},
-    DialogOutcome, PdfProgress, PdfiumState, FILE_DIALOG_BUSY,
+    commands::channel_progress, export_dialog::pick_export_path, DialogOutcome, PdfProgress,
+    PdfiumState, FILE_DIALOG_BUSY,
 };
 
 #[tauri::command]
@@ -72,7 +72,7 @@ pub async fn export_compressed_pdf(
         &window,
         Some(document_id),
         filter_label,
-        &["pdf"],
+        "pdf",
         suggested_name,
     )
     .await?

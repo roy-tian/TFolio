@@ -20,6 +20,7 @@ use crate::recent::RecentFiles;
 use crate::windows::{page_generation, record_document, DocumentFile, DocumentOwners};
 
 use super::encode::{encode_png, encode_webp};
+use super::export_dialog::pick_export_path;
 use super::paths::fallback_font_destination;
 use super::{DialogOutcome, PdfProgress, PdfiumState};
 
@@ -881,56 +882,6 @@ pub async fn save_pdf(document_id: u64, state: State<'_, PdfiumState>) -> Result
         .map_err(|error| format!("PDFium save task failed: {error}"))?
 }
 
-/// A suggestion carrying directories would start the reader in a place of the
-/// page's choosing.
-fn suggested_file_name(suggested: &str) -> String {
-    Path::new(suggested)
-        .file_name()
-        .and_then(|name| name.to_str())
-        .unwrap_or("document.pdf")
-        .to_string()
-}
-
-/// Every export's save dialog, named and placed by Rust, never by the WebView:
-/// in the document's own folder for a file it came from, the last opened PDF's
-/// for one that has never been saved or does not exist yet.
-pub(super) async fn pick_export_path(
-    state: &PdfiumState,
-    window: &WebviewWindow,
-    document_id: Option<u64>,
-    filter_label: String,
-    extensions: &'static [&'static str],
-    suggested_name: String,
-) -> Result<DialogOutcome<PathBuf>, String> {
-    let engine = Arc::clone(&state.engine);
-    let app = window.app_handle().clone();
-
-    match state
-        .run_file_dialog(window, move |dialog| {
-            let dialog = dialog
-                .add_filter(filter_label, extensions)
-                .set_file_name(suggested_file_name(&suggested_name));
-            let dialog = match document_id
-                .and_then(|id| engine.document_source_dir(id))
-                .or_else(|| app.state::<RecentFiles>().last_opened_dir())
-            {
-                Some(directory) => dialog.set_directory(directory),
-                None => dialog,
-            };
-
-            dialog.blocking_save_file()
-        })
-        .await?
-    {
-        DialogOutcome::Picked(picked) => picked
-            .into_path()
-            .map(DialogOutcome::Picked)
-            .map_err(|error| format!("the chosen destination is unusable: {error}")),
-        DialogOutcome::Cancelled => Ok(DialogOutcome::Cancelled),
-        DialogOutcome::Busy => Ok(DialogOutcome::Busy),
-    }
-}
-
 /// The dialog is this command's own: Tauri's ACL does not cover custom commands,
 /// so a path argument would be an arbitrary-file write for any page code.
 #[tauri::command]
@@ -947,7 +898,7 @@ pub async fn export_pdf(
         &window,
         Some(document_id),
         filter_label,
-        &["pdf"],
+        "pdf",
         suggested_name,
     )
     .await?
