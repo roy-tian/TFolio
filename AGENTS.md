@@ -154,7 +154,9 @@
 - WebView2 acts from msedgewebview2.exe, beyond a document-control agent's hold on TFolio: on
   Windows every copy is written by Rust (`write_clipboard_text`), a refused one reported and
   never retried in the WebView, and release builds turn its browser keys off (`browser_keys.rs`),
-  its print preview able to save the pages on screen as a PDF.
+  its print preview able to save the pages on screen as a PDF. Release builds also drop every
+  `WEBVIEW2_*` variable and refuse to start with `edge-webview-switches` in any argument
+  (`webview_overrides.rs`): a debugging port or another runtime hands the page to any process.
 - A menu entry that starts an edit in place unmounts its menu content on close (no fade) and
   answers `finalFocus` false: a Base UI menu still fading holds focus, and takes it back from
   the field, whose blur ends the edit.

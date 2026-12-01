@@ -11,6 +11,8 @@ mod recent;
 mod settings;
 mod store;
 mod update;
+#[cfg(any(target_os = "windows", test))]
+mod webview_overrides;
 mod window_background;
 mod window_state;
 mod windows;
@@ -53,6 +55,10 @@ use windows::{find_open_file, open_new_window, AppWindows, DocumentOwners};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // Debug builds keep them for debugging the page.
+    #[cfg(all(target_os = "windows", not(debug_assertions)))]
+    webview_overrides::refuse();
+
     let builder = tauri::Builder::default();
 
     // Registered first: a second instance just hands its file over and exits.
