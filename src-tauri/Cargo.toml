@@ -12,6 +12,12 @@ authors = ["Roy Tian"]
 license = "MIT"
 edition = "2021"
 
+# Version-info names a document-control agent may know tfolio.exe by, standing
+# through a rename as its signature would; tauri-build sets neither.
+[package.metadata.tauri-winres]
+OriginalFilename = "tfolio.exe"
+InternalName = "tfolio"
+
 [lib]
 name = "tfolio_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
