@@ -327,6 +327,11 @@ export const noticeCatalogue = {
     textKey: "files.tooManyFiles",
     tone: "warning",
   },
+  filesNotPdf: {
+    life: "transient",
+    textKey: "files.notPdf",
+    tone: "warning",
+  },
   filesUnreadable: {
     life: "transient",
     textKey: "files.unreadable",

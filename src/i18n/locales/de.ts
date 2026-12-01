@@ -566,6 +566,10 @@ const de = {
     adding: "Dateien werden gelesen…",
     unreadable_one: "{{names}} konnte nicht gelesen werden.",
     unreadable_other: "{{count}} Dateien konnten nicht gelesen werden: {{names}}.",
+    notPdf_one:
+      "{{names}} ist kein PDF, das TFolio lesen kann. Wenn Ihre Organisation Dokumente verschlüsselt, bitten Sie Ihren Administrator, TFolio das Öffnen zu erlauben.",
+    notPdf_other:
+      "{{count}} Dateien sind keine PDFs, die TFolio lesen kann: {{names}}. Wenn Ihre Organisation Dokumente verschlüsselt, bitten Sie Ihren Administrator, TFolio das Öffnen zu erlauben.",
     converterMissing: "Zum Hinzufügen von Word-Dokumenten muss Word oder LibreOffice installiert sein.",
     tooManyFiles: "Es lassen sich höchstens 256 Dateien mit zusammen 512 MiB auf einmal hinzufügen.",
     merging: "[{{current}}/{{total}}] {{name}}",

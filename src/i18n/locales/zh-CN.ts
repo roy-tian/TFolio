@@ -543,6 +543,10 @@ const zhCN = {
     adding: "正在读取文件…",
     unreadable_one: "无法读取：{{names}}",
     unreadable_other: "无法读取 {{count}} 个文件：{{names}}",
+    notPdf_one:
+      "{{names}} 不是 TFolio 能读取的 PDF。如果所在单位对文档做了加密，请联系管理员为 TFolio 放行。",
+    notPdf_other:
+      "{{count}} 个文件不是 TFolio 能读取的 PDF：{{names}}。如果所在单位对文档做了加密，请联系管理员为 TFolio 放行。",
     converterMissing: "添加 Word 文档需要安装 Word 或 LibreOffice。",
     tooManyFiles: "一次最多只能添加 256 个文件，合计不超过 512 MiB。",
     merging: "[{{current}}/{{total}}] {{name}}",

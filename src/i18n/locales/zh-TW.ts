@@ -560,6 +560,10 @@ const zhTW = {
     adding: "正在讀取檔案…",
     unreadable_one: "無法讀取：{{names}}",
     unreadable_other: "無法讀取 {{count}} 個檔案：{{names}}",
+    notPdf_one:
+      "{{names}} 不是 TFolio 能讀取的 PDF。如果所在單位對文件做了加密，請聯絡管理員允許 TFolio 開啟。",
+    notPdf_other:
+      "{{count}} 個檔案不是 TFolio 能讀取的 PDF：{{names}}。如果所在單位對文件做了加密，請聯絡管理員允許 TFolio 開啟。",
     converterMissing: "加入 Word 文件需要安裝 Word 或 LibreOffice。",
     tooManyFiles: "一次最多只能加入 256 個檔案，合計不超過 512 MiB。",
     merging: "[{{current}}/{{total}}] {{name}}",

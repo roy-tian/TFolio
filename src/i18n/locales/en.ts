@@ -563,6 +563,10 @@ const en = {
     adding: "Reading the files…",
     unreadable_one: "{{names}} could not be read.",
     unreadable_other: "{{count}} files could not be read: {{names}}.",
+    notPdf_one:
+      "{{names}} is not a PDF TFolio can read. If your organization encrypts documents, ask your administrator to let TFolio open them.",
+    notPdf_other:
+      "{{count}} files are not PDFs TFolio can read: {{names}}. If your organization encrypts documents, ask your administrator to let TFolio open them.",
     converterMissing: "Adding Word documents needs Word or LibreOffice installed.",
     tooManyFiles: "At most 256 files, 512 MiB in all, can be added at once.",
     merging: "[{{current}}/{{total}}] {{name}}",

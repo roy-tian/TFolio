@@ -565,6 +565,10 @@ const ko = {
     adding: "파일을 읽는 중…",
     unreadable_one: "파일 {{count}}개를 읽지 못했습니다: {{names}}",
     unreadable_other: "파일 {{count}}개를 읽지 못했습니다: {{names}}",
+    notPdf_one:
+      "{{names}}은(는) TFolio에서 읽을 수 있는 PDF가 아닙니다. 조직에서 문서를 암호화하고 있다면 TFolio에서 열 수 있도록 관리자에게 요청하세요.",
+    notPdf_other:
+      "파일 {{count}}개가 TFolio에서 읽을 수 있는 PDF가 아닙니다: {{names}}. 조직에서 문서를 암호화하고 있다면 TFolio에서 열 수 있도록 관리자에게 요청하세요.",
     converterMissing: "Word 문서를 추가하려면 Word 또는 LibreOffice가 설치되어 있어야 합니다.",
     tooManyFiles: "한 번에 최대 256개의 파일, 합계 512 MiB까지 추가할 수 있습니다.",
     merging: "[{{current}}/{{total}}] {{name}}",

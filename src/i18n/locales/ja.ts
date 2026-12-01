@@ -565,6 +565,10 @@ const ja = {
     adding: "ファイルを読み込み中…",
     unreadable_one: "{{count}} 個のファイルを読み込めませんでした: {{names}}",
     unreadable_other: "{{count}} 個のファイルを読み込めませんでした: {{names}}",
+    notPdf_one:
+      "{{names}} は TFolio で読み取れる PDF ではありません。組織で文書が暗号化されている場合は、TFolio で開けるよう管理者に依頼してください。",
+    notPdf_other:
+      "{{count}} 個のファイルは TFolio で読み取れる PDF ではありません: {{names}}。組織で文書が暗号化されている場合は、TFolio で開けるよう管理者に依頼してください。",
     converterMissing:
       "Word 文書を追加するには、Word または LibreOffice がインストールされている必要があります。",
     tooManyFiles: "一度に追加できるファイルは 256 個、合計 512 MiB までです。",

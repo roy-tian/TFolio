@@ -563,6 +563,10 @@ const th = {
     adding: "กำลังอ่านไฟล์…",
     unreadable_one: "อ่านไม่ได้ {{count}} ไฟล์: {{names}}",
     unreadable_other: "อ่านไม่ได้ {{count}} ไฟล์: {{names}}",
+    notPdf_one:
+      "{{names}} ไม่ใช่ PDF ที่ TFolio อ่านได้ หากองค์กรของคุณเข้ารหัสเอกสาร โปรดขอให้ผู้ดูแลระบบอนุญาตให้ TFolio เปิดไฟล์",
+    notPdf_other:
+      "{{count}} ไฟล์ไม่ใช่ PDF ที่ TFolio อ่านได้: {{names}} หากองค์กรของคุณเข้ารหัสเอกสาร โปรดขอให้ผู้ดูแลระบบอนุญาตให้ TFolio เปิดไฟล์",
     converterMissing: "การเพิ่มเอกสาร Word ต้องติดตั้ง Word หรือ LibreOffice",
     tooManyFiles: "เพิ่มได้สูงสุดครั้งละ 256 ไฟล์ รวมไม่เกิน 512 MiB",
     merging: "[{{current}}/{{total}}] {{name}}",
