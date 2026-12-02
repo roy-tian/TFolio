@@ -20,8 +20,8 @@ use super::{
         EMBEDDED_FACE_PROBE, FONT_MISSING_ERROR, PAGE_NUMBER_GLYPHS,
     },
     geometry::{
-        a4_placement, annotation_color, annotation_covers, page_rect_to_pdfium,
-        page_rotation_degrees, quad_points_from_rect, union_rect, unrotated_page_height,
+        a4_placement, annotation_color, annotation_covers, page_point_to_pdfium,
+        page_rect_to_pdfium, page_rotation_degrees, quad_points_from_rect, union_rect,
         unrotated_page_size, visible_unrotated_box, within_page_range, A4_LONG_POINTS,
         A4_SHORT_POINTS, MAX_RECT_EFFECT_STRENGTH, MAX_TEXT_NOTE_CHARS, MAX_TEXT_NOTE_FONT_SIZE,
         MAX_TEXT_NOTE_LINES, MIN_RECT_EFFECT_STRENGTH, MIN_RECT_OPACITY, MIN_TEXT_NOTE_FONT_SIZE,
@@ -293,6 +293,9 @@ fn open_entry_mut(
 #[derive(Clone, PartialEq, Eq)]
 pub enum OperationTarget {
     Document(u64),
+    /// A save or Save As writing to disk, stopped only by the document's
+    /// close: a Stop meant for a rebuild queued behind it must not reach it.
+    Save(u64),
     Archive(u64),
     Search(u64),
     /// A compressed copy being written, whose page loop must stop when the
@@ -489,6 +492,7 @@ impl PdfiumEngine {
     /// Cancel first so closing a document does not wait for its entire rebuild.
     pub fn cancel_document_work(&self, document_id: u64) {
         self.cancel_operation(OperationTarget::Document(document_id));
+        self.cancel_operation(OperationTarget::Save(document_id));
         self.cancel_operation(OperationTarget::Search(document_id));
         self.cancel_operation(OperationTarget::Archive(document_id));
         self.cancel_operation(OperationTarget::Compress(document_id));
@@ -888,7 +892,7 @@ impl PdfiumEngine {
                     .map_err(|error| {
                         format!("PDFium could not load page {page_number} for search: {error}")
                     })?;
-                let unrotated_height = unrotated_page_height(&page);
+                let (origin_x, origin_y, _, visible_height) = visible_unrotated_box(&page);
                 let text = page.text().map_err(|error| {
                     format!("PDFium could not read text on page {page_number}: {error}")
                 })?;
@@ -907,8 +911,8 @@ impl PdfiumEngine {
                             let height = top - bounds.bottom().value;
 
                             (width > 0.0 && height > 0.0).then_some(PagePointsRect {
-                                left,
-                                top: unrotated_height - top,
+                                left: left - origin_x,
+                                top: (origin_y + visible_height) - top,
                                 width,
                                 height,
                             })
@@ -983,7 +987,7 @@ impl PdfiumEngine {
             .pages()
             .get(page_number - 1)
             .map_err(|error| format!("PDFium could not load page {page_number}: {error}"))?;
-        let unrotated_height = unrotated_page_height(&page);
+        let (origin_x, origin_y, _, visible_height) = visible_unrotated_box(&page);
         let runs = text_runs::page_runs(self.pdfium.bindings(), &page).map_err(|error| {
             format!("PDFium could not read text on page {page_number}: {error}")
         })?;
@@ -1004,9 +1008,9 @@ impl PdfiumEngine {
 
             spans.push(PdfTextSpan {
                 text: run.text,
-                left: bounds.left,
+                left: bounds.left - origin_x,
                 // PDFium uses a bottom-left origin; flip to top-left for the DOM.
-                top: unrotated_height - bounds.top,
+                top: (origin_y + visible_height) - bounds.top,
                 width,
                 height,
             });
