@@ -11,6 +11,7 @@ import {
   overflowNotices,
   raiseNotice,
   retractNotices,
+  transientDocumentRefusals,
   updateNotice,
   visibleNotices,
   workspaceOwner,
@@ -342,6 +343,28 @@ describe("overflowNotices", () => {
 
     expect(overflowNotices(list, 1).map((notice) => notice.kind)).toEqual([
       "openFailed",
+    ])
+  })
+
+  test("tracks saving and saved notifications in the shared save slot without being retracted by edit refusals", () => {
+    expect(noticeCatalogue.saving.life).toBe("standing")
+    expect(noticeCatalogue.saving.running).toBe(true)
+    expect(noticeCatalogue.saving.slot).toBe("save")
+    expect(noticeCatalogue.saved.life).toBe("transient")
+    expect(noticeCatalogue.saved.slot).toBe("save")
+    expect("slot" in noticeCatalogue.saveFailed).toBe(false)
+
+    const owner = documentOwner(1)
+    const during = raiseNotice([], { kind: "saving", owner, values: { name: "doc.pdf" } }, 1)
+    expect(during.map((notice) => notice.kind)).toEqual(["saving"])
+    expect(retractNotices(during, owner, transientDocumentRefusals).map((n) => n.kind)).toEqual([
+      "saving",
+    ])
+
+    const finished = raiseNotice(during, { kind: "saved", owner, values: { name: "doc.pdf" } }, 2)
+    expect(finished.map((notice) => notice.kind)).toEqual(["saved"])
+    expect(retractNotices(finished, owner, transientDocumentRefusals).map((n) => n.kind)).toEqual([
+      "saved",
     ])
   })
 })

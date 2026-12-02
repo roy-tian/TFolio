@@ -186,4 +186,140 @@ describe("closing and quitting with unsaved work", () => {
     })
     await expect($("[data-notice='openFailed']")).not.toBeDisplayed()
   })
+
+  it("shows feedback on slow save and prompts before quitting while saving finishes", async () => {
+    await openPdfFromDisk("slow-save.pdf", minimalPdf(2))
+    await deleteFirstPage()
+    await stubQuit()
+
+    await browser.execute(() => {
+      const app = window as Window & {
+        __tfolioE2E?: E2eOverrides
+        __resolveSlowSave?: () => void
+      }
+
+      app.__tfolioE2E = {
+        ...app.__tfolioE2E,
+        savePdf: () =>
+          new Promise<void>((resolve) => {
+            app.__resolveSlowSave = resolve
+          }),
+      }
+    })
+
+    await $("[data-slot='pdf-save-trigger']").click()
+
+    await $("[data-slot='pdf-save-trigger'][data-saving]").waitForExist({
+      timeoutMsg: "toolbar save button never showed saving spinner",
+    })
+    await $("[data-tab-saving]").waitForExist({
+      timeoutMsg: "tab never showed saving spinner",
+    })
+    await $("[data-notice='saving']").waitForDisplayed({
+      timeout: 5_000,
+      timeoutMsg: "slow save never showed saving notice",
+    })
+
+    await clickAppMenuItem("exit")
+    await expect(prompt()).toBeDisplayed()
+    await expect(prompt()).toHaveText(expect.stringContaining("Quit before saving finishes?"))
+    await expect(prompt().$("button=Wait for save")).toBeDisplayed()
+    await expect(prompt().$("button=Quit anyway")).toBeDisplayed()
+    await expect(prompt().$("button=Save")).not.toExist()
+
+    await prompt().$("button=Wait for save").click()
+    await expect(prompt()).not.toBeDisplayed()
+    expect(await quitRequested()).toBe(false)
+
+    await browser.execute(() => {
+      const app = window as Window & { __resolveSlowSave?: () => void }
+      app.__resolveSlowSave?.()
+    })
+
+    await $("[data-notice='saved']").waitForDisplayed({
+      timeout: 5_000,
+      timeoutMsg: "completed slow save never showed saved notice",
+    })
+    await $("[data-slot='pdf-save-trigger'][data-saving]").waitForExist({ reverse: true })
+    await $("[data-tab-saving]").waitForExist({ reverse: true })
+
+    await clickAppMenuItem("exit")
+    await browser.waitUntil(quitRequested, {
+      timeoutMsg: "clean workspace after save did not quit immediately",
+    })
+    await expect(prompt()).not.toBeDisplayed()
+  })
+
+  it("allows quitting anyway during an in-flight slow save", async () => {
+    await openPdfFromDisk("slow-save-abort.pdf", minimalPdf(2))
+    await deleteFirstPage()
+    await stubQuit()
+
+    await browser.execute(() => {
+      const app = window as Window & { __tfolioE2E?: E2eOverrides }
+
+      app.__tfolioE2E = {
+        ...app.__tfolioE2E,
+        savePdf: () => new Promise<void>(() => undefined),
+      }
+    })
+
+    await $("[data-slot='pdf-save-trigger']").click()
+    await $("[data-notice='saving']").waitForDisplayed({ timeout: 5_000 })
+
+    await clickAppMenuItem("exit")
+    await expect(prompt()).toBeDisplayed()
+    await prompt().$("button=Quit anyway").click()
+
+    await browser.waitUntil(quitRequested, {
+      timeoutMsg: "Quit anyway did not trigger quitApp",
+    })
+  })
+
+  it("keeps fast saves quiet, with no notice and no spinner", async () => {
+    await openPdfFromDisk("fast-save.pdf", minimalPdf(2))
+    await deleteFirstPage()
+
+    await browser.execute(() => {
+      const app = window as Window & {
+        __tfolioE2E?: E2eOverrides
+        __spinnerShown?: boolean
+        __spinnerProbe?: MutationObserver
+      }
+
+      // Long enough for a render to land mid-save, as an IPC round trip is.
+      app.__tfolioE2E = {
+        ...app.__tfolioE2E,
+        savePdf: () => new Promise<void>((resolve) => setTimeout(resolve, 50)),
+      }
+      app.__spinnerShown = false
+      app.__spinnerProbe = new MutationObserver(() => {
+        if (document.querySelector("[data-saving], [data-tab-saving]")) {
+          app.__spinnerShown = true
+        }
+      })
+      app.__spinnerProbe.observe(document.body, {
+        attributes: true,
+        childList: true,
+        subtree: true,
+      })
+    })
+
+    await $("[data-slot='pdf-save-trigger']").click()
+    await browser.pause(500)
+    await expect($("[data-notice='saving']")).not.toExist()
+    await expect($("[data-notice='saved']")).not.toExist()
+
+    const spinnerShown = await browser.execute(() => {
+      const app = window as Window & {
+        __spinnerShown?: boolean
+        __spinnerProbe?: MutationObserver
+      }
+
+      app.__spinnerProbe?.disconnect()
+      return app.__spinnerShown
+    })
+
+    expect(spinnerShown).toBe(false)
+  })
 })

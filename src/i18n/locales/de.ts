@@ -81,6 +81,29 @@ const de = {
       "Für ein geöffnetes Dokument läuft noch eine Bearbeitung oder ein Export. Beim Beenden wird der Vorgang gestoppt.",
     stopAndClose: "Stoppen und schließen",
     stopAndQuit: "Stoppen und beenden",
+    saving: "Wird gespeichert",
+    savingCloseTitle: "Schließen, bevor das Speichern abgeschlossen ist?",
+    savingQuitTitle: "Beenden, bevor das Speichern abgeschlossen ist?",
+    savingTabDescription:
+      "Dieses Dokument wird noch gespeichert. Wenn Sie diesen Tab jetzt schließen, wird das Speichern unterbrochen und aktuelle Änderungen gehen möglicherweise verloren.",
+    savingTabsDescription:
+      "Eines oder mehrere dieser Dokumente werden noch gespeichert. Wenn Sie diese Tabs jetzt schließen, wird das Speichern unterbrochen und aktuelle Änderungen gehen möglicherweise verloren.",
+    savingAllDescription:
+      "Eines oder mehrere geöffnete Dokumente werden noch gespeichert. Wenn Sie sie jetzt schließen, wird das Speichern unterbrochen und aktuelle Änderungen gehen möglicherweise verloren.",
+    savingWindowDescription:
+      "Eines oder mehrere geöffnete Dokumente werden noch gespeichert. Wenn Sie das Fenster jetzt schließen, wird das Speichern unterbrochen und aktuelle Änderungen gehen möglicherweise verloren.",
+    savingQuitDescription:
+      "Eines oder mehrere geöffnete Dokumente werden noch gespeichert. Wenn Sie jetzt beenden, wird das Speichern unterbrochen und aktuelle Änderungen gehen möglicherweise verloren.",
+    savingQuitElsewhereDescription:
+      "Ein anderes Fenster speichert noch ein Dokument. Wenn Sie jetzt beenden, wird das Speichern unterbrochen und aktuelle Änderungen gehen möglicherweise verloren.",
+    savingAndUnsavedQuitDescription:
+      "Ein Dokument wird noch gespeichert und weitere Änderungen sind noch nicht gesichert. Wenn Sie jetzt beenden, wird das Speichern unterbrochen und ungesicherte Änderungen gehen verloren.",
+    waitForSave: "Auf Speichern warten",
+    closeTabWhileSaving: "Tab trotzdem schließen",
+    closeTabsWhileSaving: "Tabs trotzdem schließen",
+    closeAllWhileSaving: "Alle trotzdem schließen",
+    closeWindowWhileSaving: "Fenster trotzdem schließen",
+    quitWhileSaving: "Trotzdem beenden",
     moveToNewWindow: "In neues Fenster verschieben",
     hoverTitle: "Ablegen, um „{{name}}“ hierher zu verschieben",
     hoverHint: "Seiten, Bearbeitungen und Verlauf werden mitgenommen",
@@ -350,6 +373,9 @@ const de = {
     saveOwnedContent:
       "Ein Dokument, dem in dieser Sitzung ein Wasserzeichen oder Seitenzahlen hinzugefügt wurden, kann nur als Kopie exportiert werden – nach dem Schließen der Datei lassen sie sich nicht mehr entfernen",
     saveFailed: "Dieses PDF konnte nicht gespeichert werden.",
+    saving: "{{name}} wird gespeichert…",
+    saved: "{{name}} gespeichert",
+    savingHint: "Wird gespeichert…",
     exportFilter: "PDF-Datei",
     exportFailed: "Dieses PDF konnte nicht exportiert werden.",
     exportTargetOpen:

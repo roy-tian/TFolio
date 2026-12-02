@@ -826,4 +826,43 @@ describe("TFolio sidebar pages", () => {
       await browser.waitUntil(async () => (await pageCount()) === 5)
     })
   }
+
+  it("keeps the viewer steady without jumping when deleting earlier or last pages from the sidebar", async () => {
+    await openPdfFromDisk("steady-delete.pdf", bandedPdf(6))
+    await $(preview(6)).waitForExist({ timeout: 30_000 })
+    await $(preview(4)).click()
+    await browser.waitUntil(async () => (await pageStatus()) === "Page 4 of 6")
+    await browser.pause(350)
+
+    const beforeDelete = await viewerPage(4)
+    await sidebarPageAction(1, "delete-pages")
+    await browser.waitUntil(async () => (await pageCount()) === 5)
+    await browser.pause(300)
+
+    expect(await pageStatus()).toBe("Page 3 of 5")
+    expect(await viewerPage(3)).toEqual(beforeDelete)
+
+    // Scroll to the end (page 5) and delete it: the preceding page 4 stays visible cleanly.
+    await $(preview(5)).click()
+    await browser.waitUntil(async () => (await pageStatus()) === "Page 5 of 5")
+    await browser.pause(350)
+    const precedingBefore = await viewerPage(4)
+
+    await sidebarPageAction(5, "delete-pages")
+    await browser.waitUntil(async () => (await pageCount()) === 4)
+    await browser.pause(300)
+
+    expect(await pageStatus()).toBe("Page 4 of 4")
+    const page4Visible = await browser.execute((scope: string) => {
+      const root = document.querySelector<HTMLElement>(`${scope} [data-pdf-scroll-root]`)!
+      const page = root.querySelector<HTMLElement>("[data-page-number='4']")!
+      const viewport = root.getBoundingClientRect()
+      const box = page.getBoundingClientRect()
+      return {
+        visible: box.bottom > viewport.top && box.top < viewport.bottom,
+        width: Math.round(box.width),
+      }
+    }, session)
+    expect(page4Visible).toEqual({ visible: true, width: precedingBefore.width })
+  })
 })

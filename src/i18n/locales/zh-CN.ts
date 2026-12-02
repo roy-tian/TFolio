@@ -76,6 +76,29 @@ const zhCN = {
     busyQuitDescription: "已打开文档仍有编辑或导出在进行，退出将停止它。",
     stopAndClose: "停止并关闭",
     stopAndQuit: "停止并退出",
+    saving: "正在保存",
+    savingCloseTitle: "尚未完成保存，是否关闭？",
+    savingQuitTitle: "尚未完成保存，是否退出？",
+    savingTabDescription:
+      "此文档仍在保存中。现在关闭标签页会中断保存，最近的更改可能不会写入文件。",
+    savingTabsDescription:
+      "这些文档中有一个或多个仍在保存中。现在关闭这些标签页会中断保存，最近的更改可能不会写入文件。",
+    savingAllDescription:
+      "一个或多个打开的文档仍在保存中。现在全部关闭会中断保存，最近的更改可能不会写入文件。",
+    savingWindowDescription:
+      "一个或多个打开的文档仍在保存中。现在关闭窗口会中断保存，最近的更改可能不会写入文件。",
+    savingQuitDescription:
+      "一个或多个打开的文档仍在保存中。现在退出会中断保存，最近的更改可能不会写入文件。",
+    savingQuitElsewhereDescription:
+      "另一个窗口仍在保存文档。现在退出会中断保存，最近的更改可能不会写入文件。",
+    savingAndUnsavedQuitDescription:
+      "有文档仍在保存中，且还有其他未保存的更改。现在退出会中断保存并丢弃未保存的更改。",
+    waitForSave: "等待保存完成",
+    closeTabWhileSaving: "仍然关闭标签页",
+    closeTabsWhileSaving: "仍然关闭标签页",
+    closeAllWhileSaving: "仍然全部关闭",
+    closeWindowWhileSaving: "仍然关闭窗口",
+    quitWhileSaving: "仍然退出",
     moveToNewWindow: "移到新窗口",
     hoverTitle: "松开将“{{name}}”移到此窗口",
     hoverHint: "页面、编辑和撤销历史都会一并跟随",
@@ -337,6 +360,9 @@ const zhCN = {
     saveOwnedContent:
       "本次会话添加了水印或页码的文档只能导出副本——文件一旦关闭，它们便无法再由本应用移除",
     saveFailed: "无法保存此 PDF。",
+    saving: "正在保存 {{name}}…",
+    saved: "已保存 {{name}}",
+    savingHint: "正在保存…",
     exportFilter: "PDF 文件",
     exportFailed: "无法导出此 PDF。",
     exportTargetOpen: "该文件已在另一个标签页中打开。请先在那里关闭它，或换个文件名保存。",

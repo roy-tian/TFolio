@@ -225,10 +225,23 @@ export const noticeCatalogue = {
     textKey: "home.revealFailed",
     tone: "danger",
   },
+  saved: {
+    life: "transient",
+    slot: "save",
+    textKey: "annotate.saved",
+    tone: "success",
+  },
   saveFailed: {
     life: "transient",
     textKey: "annotate.saveFailed",
     tone: "danger",
+  },
+  saving: {
+    life: "standing",
+    running: true,
+    slot: "save",
+    textKey: "annotate.saving",
+    tone: "info",
   },
   // A remembered answer given in the reader's place: said every time, since
   // nothing else shows the signatures were just let go.

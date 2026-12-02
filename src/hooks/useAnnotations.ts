@@ -128,7 +128,9 @@ type UseAnnotationsOptions = {
   onLayerProgress?: (layer: PdfOwnedLayer, progress: PdfProgress | null) => void
   /** Updated virtual padding blanks after an owned-layer rebuild. */
   onPaddingChange?: PaddingChangeHandler
+  onSaveEnd?: (outcome: "saved" | "failed" | "cancelled", targetName?: string) => void
   onSaveError: () => void
+  onSaveStart?: (targetName?: string) => void
   /** Stashes the history can no longer restore, already being discarded. */
   onStashesDropped?: (stashIds: number[]) => void
   onStructureChange: StructureChangeHandler
@@ -622,7 +624,9 @@ export function useAnnotations({
   onExported,
   onLayerProgress,
   onPaddingChange,
+  onSaveEnd,
   onSaveError,
+  onSaveStart,
   onStashesDropped,
   onStructureChange,
   onSuccess,
@@ -635,6 +639,10 @@ export function useAnnotations({
   const renderEpochsRef = useRef<RenderEpochs>({})
   const [textEpochs, setTextEpochs] = useState<RenderEpochs>({})
   const [pending, setPending] = useState(0)
+  const [saving, setSaving] = useState(false)
+  const savingRef = useRef(false)
+  const mutationSeqRef = useRef(0)
+  const saveStartSeqRef = useRef(0)
   // The synchronous counterpart to `pending`: guards cannot wait for React to
   // render before deciding whether a tab may be discarded.
   const pendingRef = useRef(0)
@@ -663,12 +671,36 @@ export function useAnnotations({
   const beforeSignedChangeRef = useRef(beforeSignedChange)
   const beforeCopyFromRef = useRef(beforeCopyFrom)
   const getPageCountRef = useRef(getPageCount)
+  const onSaveStartRef = useRef(onSaveStart)
+  const onSaveEndRef = useRef(onSaveEnd)
 
   useLayoutEffect(() => {
     beforeSignedChangeRef.current = beforeSignedChange
     beforeCopyFromRef.current = beforeCopyFrom
     getPageCountRef.current = getPageCount
-  }, [beforeCopyFrom, beforeSignedChange, getPageCount])
+    onSaveStartRef.current = onSaveStart
+    onSaveEndRef.current = onSaveEnd
+  }, [beforeCopyFrom, beforeSignedChange, getPageCount, onSaveEnd, onSaveStart])
+
+  const noteMutation = useCallback(() => {
+    mutationSeqRef.current += 1
+  }, [])
+
+  const beginSaving = useCallback((targetName?: string, startSeq = mutationSeqRef.current) => {
+    savingRef.current = true
+    saveStartSeqRef.current = startSeq
+    setSaving(true)
+    onSaveStartRef.current?.(targetName)
+  }, [])
+
+  const endSaving = useCallback(
+    (outcome: "saved" | "failed" | "cancelled", targetName?: string) => {
+      savingRef.current = false
+      setSaving(false)
+      onSaveEndRef.current?.(outcome, targetName)
+    },
+    [],
+  )
 
   // Awaited by callers only where an answer is owed: elsewhere an edit still
   // enqueues in the same turn, as the drops that need an idle queue rely on.
@@ -821,6 +853,7 @@ export function useAnnotations({
         }
       }
 
+      noteMutation()
       let applied = false
       await enqueue(
         (current) => ({
@@ -877,6 +910,7 @@ export function useAnnotations({
       // Counted from the ask, not the enqueue: an edit waiting on a flatten
       // still names the pages as they stand, and one asked for meanwhile would
       // queue behind it with numbers it is about to move.
+      noteMutation()
       structurePendingRef.current += 1
 
       try {
@@ -956,6 +990,7 @@ export function useAnnotations({
       let landed = false
 
       // From the ask, as `commitStructure` counts.
+      noteMutation()
       structurePendingRef.current += 1
 
       try {
@@ -1033,6 +1068,7 @@ export function useAnnotations({
       let moved = false
 
       // From the ask, as `commitStructure` counts.
+      noteMutation()
       structurePendingRef.current += 1
 
       try {
@@ -1145,6 +1181,7 @@ export function useAnnotations({
       let landed: boolean | "changed" = false
 
       // From the ask, as `commitStructure` counts.
+      noteMutation()
       structurePendingRef.current += 1
 
       try {
@@ -1216,6 +1253,7 @@ export function useAnnotations({
         current: AnnotationHistory,
       ) => { command: AnnotationCommand; history: AnnotationHistory } | null,
     ) => {
+      noteMutation()
       let landed = false
 
       await enqueue((current) => {
@@ -1351,6 +1389,7 @@ export function useAnnotations({
       never written over and nothing of this session's own is there to undo. */
   const flattenSignatures = useCallback(
     async (pageCount: number) => {
+      noteMutation()
       const pages = Array.from({ length: pageCount }, (_, index) => index + 1)
       let flattened = false
 
@@ -1405,6 +1444,7 @@ export function useAnnotations({
         return
       }
 
+      noteMutation()
       const target = markId
 
       await enqueue((current) => {
@@ -1456,6 +1496,7 @@ export function useAnnotations({
       pageCount: number,
       onProgress?: ProgressHandler,
     ): Promise<PdfLayerOutcome> => {
+      noteMutation()
       const ready = signedChangeReady("edit")
 
       if (ready !== true && !(await ready)) {
@@ -1522,6 +1563,7 @@ export function useAnnotations({
       pageCount: number,
       onProgress?: ProgressHandler,
     ): Promise<PdfLayerOutcome> => {
+      noteMutation()
       const ready = signedChangeReady("edit")
 
       if (ready !== true && !(await ready)) {
@@ -1683,6 +1725,7 @@ export function useAnnotations({
   )
 
   const undoCommand = useCallback(async () => {
+    noteMutation()
     await runHistoryStep(
       undo,
       (entry, onProgress) =>
@@ -1700,6 +1743,7 @@ export function useAnnotations({
   }, [documentId, mayShiftPages, onPaddingChange, onStructureChange, runHistoryStep])
 
   const redoCommand = useCallback(async () => {
+    noteMutation()
     await runHistoryStep(
       redo,
       (entry, onProgress) =>
@@ -1720,6 +1764,10 @@ export function useAnnotations({
       was saved; marked saved only when the document is now bound to that file. */
   const exportCopy = useCallback(
     async (suggestedName: string, filterLabel: string) => {
+      if (savingRef.current) {
+        return "cancelled" as const
+      }
+
       const releaseDialog = exportGate.acquire()
 
       if (!releaseDialog) {
@@ -1727,6 +1775,23 @@ export function useAnnotations({
       }
 
       let result: "saved" | "cancelled" | "failed" = "cancelled"
+      // Edits asked for from here on queue behind the export, so its file
+      // holds none of them, however long the dialog stays open.
+      const startSeq = mutationSeqRef.current
+      let started = false
+      let settled = false
+      let targetName: string | undefined
+      const markStarted = (name: string) => {
+        // A channel's message can trail its command's answer: a start landing
+        // after the end would leave the document saving for good.
+        if (started || settled) {
+          return
+        }
+
+        started = true
+        targetName = name || suggestedName
+        beginSaving(targetName, startSeq)
+      }
 
       try {
         await enqueue(
@@ -1738,18 +1803,39 @@ export function useAnnotations({
               try {
                 const args = { documentId, filterLabel, suggestedName }
                 const override = e2eOverride("exportPdf")
-                const outcome = override
-                  ? await override(args)
-                  : await invoke<PdfExportOutcome | null>("export_pdf", args)
+                let outcome: PdfExportOutcome | null
+
+                if (override) {
+                  outcome = await override(args, markStarted)
+                } else {
+                  const onStart = new Channel<string>()
+                  onStart.onmessage = markStarted
+                  outcome = await invoke<PdfExportOutcome | null>("export_pdf", {
+                    ...args,
+                    onStart,
+                  })
+                }
 
                 if (!outcome) {
+                  if (started) {
+                    endSaving("cancelled", targetName)
+                  }
                   return false
                 }
 
                 result = "saved"
                 onExported(documentId, outcome)
+                if (started) {
+                  endSaving("saved", targetName)
+                }
                 return outcome.savedToSource
+              } catch (error) {
+                if (started) {
+                  endSaving("failed", targetName)
+                }
+                throw error
               } finally {
+                settled = true
                 // Released before the queue settles so a close waiting on it
                 // can still prompt if this Save As was cancelled. Token-owned,
                 // so the outer `finally` cannot drop a follow-up dialog's lock.
@@ -1768,7 +1854,7 @@ export function useAnnotations({
 
       return result as "saved" | "cancelled" | "failed"
     },
-    [documentId, enqueue, exportGate, onExported, onExportError],
+    [beginSaving, documentId, endSaving, enqueue, exportGate, onExported, onExportError],
   )
 
   const exportArchive = useCallback(
@@ -1952,6 +2038,11 @@ export function useAnnotations({
   /** Writes the document back over its own file. A clean history is a no-op —
       judged inside the queue, against the history it has actually reached. */
   const save = useCallback(async () => {
+    if (savingRef.current) {
+      return false
+    }
+
+    const startSeq = mutationSeqRef.current
     let saved = true
 
     await enqueue(
@@ -1962,8 +2053,18 @@ export function useAnnotations({
               pages: [],
               textPages: [],
               work: async () => {
-                await invoke("save_pdf", { documentId })
-                return true
+                beginSaving(undefined, startSeq)
+                try {
+                  const override = e2eOverride("savePdf")
+                  await (override
+                    ? override({ documentId })
+                    : invoke("save_pdf", { documentId }))
+                  endSaving("saved")
+                  return true
+                } catch (error) {
+                  endSaving("failed")
+                  throw error
+                }
               },
             }
           : null,
@@ -1974,7 +2075,7 @@ export function useAnnotations({
     )
 
     return saved
-  }, [documentId, enqueue, onSaveError])
+  }, [beginSaving, documentId, endSaving, enqueue, onSaveError])
 
   /** The watermark or page numbers the queue's history holds this instant,
       which leave the document export-only. */
@@ -2003,6 +2104,11 @@ export function useAnnotations({
       checks so it never plans against positions one is about to change. */
   const hasPendingWorkNow = useCallback(() => pendingRef.current > 0, [])
   const isStructureBusyNow = useCallback(() => structurePendingRef.current > 0, [])
+  const isSavingNow = useCallback(() => savingRef.current, [])
+  const hasEditsAfterSaveNow = useCallback(
+    () => savingRef.current && mutationSeqRef.current > saveStartSeqRef.current,
+    [],
+  )
 
   /** Off the ref: awaited operations resolve after it moves but before the
       re-render, so a follow-up needing the fresh history has to read it here. */
@@ -2026,6 +2132,8 @@ export function useAnnotations({
     generationRef.current += 1
     historyRef.current = emptyHistory
     marksRef.current = new Map()
+    savingRef.current = false
+    setSaving(false)
     setHistory(emptyHistory)
     setRenderEpochs({})
     renderEpochsRef.current = {}
@@ -2050,6 +2158,7 @@ export function useAnnotations({
       exportCompressed,
       fitA4,
       flattenSignatures,
+      hasEditsAfterSaveNow,
       hasOwnedContentNow,
       hasPendingWorkNow,
       historyNow,
@@ -2060,6 +2169,8 @@ export function useAnnotations({
       isBusy,
       isDirty: isDirty(history),
       isDirtyNow,
+      isSaving: saving,
+      isSavingNow,
       isStructureBusyNow,
       nextRedo: nextRedoCommand(history),
       nextUndo: nextUndoCommand(history),
@@ -2094,6 +2205,7 @@ export function useAnnotations({
       exportCompressed,
       fitA4,
       flattenSignatures,
+      hasEditsAfterSaveNow,
       hasOwnedContentNow,
       hasPendingWorkNow,
       history,
@@ -2103,6 +2215,7 @@ export function useAnnotations({
       insertPages,
       isBusy,
       isDirtyNow,
+      isSavingNow,
       isStructureBusyNow,
       redoCommand,
       renameBookmark,
@@ -2112,6 +2225,7 @@ export function useAnnotations({
       reset,
       rotatePages,
       save,
+      saving,
       setFileOptions,
       setPageNumbers,
       setWatermark,

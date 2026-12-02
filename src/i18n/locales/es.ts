@@ -81,6 +81,29 @@ const es = {
       "Aún hay una edición o exportación en curso en un documento abierto. Si sales, se detendrá.",
     stopAndClose: "Detener y cerrar",
     stopAndQuit: "Detener y salir",
+    saving: "Guardando",
+    savingCloseTitle: "¿Cerrar antes de que termine de guardarse?",
+    savingQuitTitle: "¿Salir antes de que termine de guardarse?",
+    savingTabDescription:
+      "Este documento todavía se está guardando. Cerrar su pestaña ahora interrumpirá el guardado y los cambios recientes podrían no conservarse.",
+    savingTabsDescription:
+      "Uno o más de estos documentos todavía se están guardando. Cerrar sus pestañas ahora interrumpirá el guardado y los cambios recientes podrían no conservarse.",
+    savingAllDescription:
+      "Uno o más documentos abiertos todavía se están guardando. Cerrarlos ahora interrumpirá el guardado y los cambios recientes podrían no conservarse.",
+    savingWindowDescription:
+      "Uno o más documentos abiertos todavía se están guardando. Cerrar la ventana ahora interrumpirá el guardado y los cambios recientes podrían no conservarse.",
+    savingQuitDescription:
+      "Uno o más documentos abiertos todavía se están guardando. Salir ahora interrumpirá el guardado y los cambios recientes podrían no conservarse.",
+    savingQuitElsewhereDescription:
+      "Otra ventana todavía está guardando un documento. Salir ahora interrumpirá el guardado y los cambios recientes podrían no conservarse.",
+    savingAndUnsavedQuitDescription:
+      "Un documento todavía se está guardando y hay otros cambios sin guardar. Salir ahora interrumpirá el guardado y descartará los cambios sin guardar.",
+    waitForSave: "Esperar a que termine",
+    closeTabWhileSaving: "Cerrar pestaña de todos modos",
+    closeTabsWhileSaving: "Cerrar pestañas de todos modos",
+    closeAllWhileSaving: "Cerrar todo de todos modos",
+    closeWindowWhileSaving: "Cerrar ventana de todos modos",
+    quitWhileSaving: "Salir de todos modos",
     moveToNewWindow: "Mover a una ventana nueva",
     hoverTitle: "Suelta para mover «{{name}}» aquí",
     hoverHint: "Sus páginas, ediciones e historial se mueven con ella",
@@ -349,6 +372,9 @@ const es = {
     saveOwnedContent:
       "Un documento con marca de agua o números de página añadidos en esta sesión solo puede exportarse como copia: una vez cerrado el archivo, ya no se pueden quitar",
     saveFailed: "No se pudo guardar este PDF.",
+    saving: "Guardando {{name}}…",
+    saved: "Se guardó {{name}}",
+    savingHint: "Guardando…",
     exportFilter: "Archivo PDF",
     exportFailed: "No se pudo exportar este PDF.",
     exportTargetOpen:

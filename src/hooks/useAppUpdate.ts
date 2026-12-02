@@ -33,7 +33,10 @@ export const AppUpdateContext = createContext<AppUpdate | null>(null)
  * The check, download and install are process-wide in the backend; this keeps
  * only what this window has been told and what its reader has waved away.
  */
-export function useAppUpdate(hasUnsavedWorkNow: () => boolean): AppUpdate {
+export function useAppUpdate(
+  hasUnsavedWorkNow: () => boolean,
+  isSavingNow: () => boolean,
+): AppUpdate {
   const [status, setStatus] = useState<AppUpdateStatus>({ state: "idle" })
   const [dismissedState, setDismissedState] = useState<
     AppUpdateStatus["state"] | null
@@ -44,13 +47,13 @@ export function useAppUpdate(hasUnsavedWorkNow: () => boolean): AppUpdate {
   const checkingInstall = useRef(false)
 
   useEffect(() => {
-    const subscription = watchUnsavedWork(hasUnsavedWorkNow)
+    const subscription = watchUnsavedWork(hasUnsavedWorkNow, isSavingNow)
     void subscription.catch(() => undefined)
 
     return () => {
       void subscription.then((unlisten) => unlisten()).catch(() => undefined)
     }
-  }, [hasUnsavedWorkNow])
+  }, [hasUnsavedWorkNow, isSavingNow])
 
   useEffect(() => {
     let live = true

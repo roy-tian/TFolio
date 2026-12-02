@@ -41,7 +41,12 @@ type PageBitmapOptions = {
 
 // Pixels a page brought back took up rather than rendered: held as a render, so
 // they are given back like one, but matching no request, so it still renders.
-const ADOPTED = { documentId: Number.NaN, renderEpoch: Number.NaN, renderWidth: Number.NaN }
+const ADOPTED = {
+  documentId: Number.NaN,
+  pageNumber: Number.NaN,
+  renderEpoch: Number.NaN,
+  renderWidth: Number.NaN,
+}
 
 export function usePageBitmap({
   canvasRef,
@@ -64,6 +69,7 @@ export function usePageBitmap({
 }: PageBitmapOptions) {
   const lastRenderRef = useRef<{
     documentId: number
+    pageNumber: number
     renderEpoch: number
     renderWidth: number
   } | null>(null)
@@ -131,6 +137,7 @@ export function usePageBitmap({
 
     if (
       lastRender?.documentId === documentId &&
+      lastRender.pageNumber === pageNumber &&
       lastRender.renderWidth === renderWidth &&
       lastRender.renderEpoch === renderEpoch
     ) {
@@ -180,7 +187,7 @@ export function usePageBitmap({
       canvas.width = bitmap.width
       canvas.height = bitmap.height
       context.transferFromImageBitmap(bitmap)
-      lastRenderRef.current = { documentId, renderEpoch, renderWidth }
+      lastRenderRef.current = { documentId, pageNumber, renderEpoch, renderWidth }
       onPaintRef.current?.(pageNumber, renderEpoch)
       setHasRendered(true)
       setRenderFailed(false)

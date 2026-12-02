@@ -81,6 +81,29 @@ const fr = {
       "Une modification ou une exportation est en cours sur un document ouvert. Quitter l’interrompra.",
     stopAndClose: "Arrêter et fermer",
     stopAndQuit: "Arrêter et quitter",
+    saving: "Enregistrement",
+    savingCloseTitle: "Fermer avant la fin de l’enregistrement ?",
+    savingQuitTitle: "Quitter avant la fin de l’enregistrement ?",
+    savingTabDescription:
+      "Ce document est encore en cours d’enregistrement. Fermer son onglet maintenant interrompra l’enregistrement et les modifications récentes risquent d’être perdues.",
+    savingTabsDescription:
+      "Un ou plusieurs de ces documents sont encore en cours d’enregistrement. Fermer leurs onglets maintenant interrompra l’enregistrement et les modifications récentes risquent d’être perdues.",
+    savingAllDescription:
+      "Un ou plusieurs documents ouverts sont encore en cours d’enregistrement. Les fermer maintenant interrompra l’enregistrement et les modifications récentes risquent d’être perdues.",
+    savingWindowDescription:
+      "Un ou plusieurs documents ouverts sont encore en cours d’enregistrement. Fermer la fenêtre maintenant interrompra l’enregistrement et les modifications récentes risquent d’être perdues.",
+    savingQuitDescription:
+      "Un ou plusieurs documents ouverts sont encore en cours d’enregistrement. Quitter maintenant interrompra l’enregistrement et les modifications récentes risquent d’être perdues.",
+    savingQuitElsewhereDescription:
+      "Une autre fenêtre enregistre encore un document. Quitter maintenant interrompra l’enregistrement et les modifications récentes risquent d’être perdues.",
+    savingAndUnsavedQuitDescription:
+      "Un document est encore en cours d’enregistrement et d’autres modifications ne sont pas enregistrées. Quitter maintenant interrompra l’enregistrement et annulera les modifications non enregistrées.",
+    waitForSave: "Attendre la fin",
+    closeTabWhileSaving: "Fermer l’onglet quand même",
+    closeTabsWhileSaving: "Fermer les onglets quand même",
+    closeAllWhileSaving: "Tout fermer quand même",
+    closeWindowWhileSaving: "Fermer la fenêtre quand même",
+    quitWhileSaving: "Quitter quand même",
     moveToNewWindow: "Déplacer vers une nouvelle fenêtre",
     hoverTitle: "Déposez pour déplacer « {{name}} » ici",
     hoverHint: "Ses pages, ses modifications et son historique l’accompagnent",
@@ -349,6 +372,9 @@ const fr = {
     saveOwnedContent:
       "Un document auquel un filigrane ou des numéros de page ont été ajoutés pendant cette session ne peut être exporté que sous forme de copie — ils ne pourront plus être retirés une fois le fichier fermé",
     saveFailed: "Ce PDF n’a pas pu être enregistré.",
+    saving: "Enregistrement de {{name}}…",
+    saved: "{{name}} enregistré",
+    savingHint: "Enregistrement en cours…",
     exportFilter: "Fichier PDF",
     exportFailed: "Ce PDF n’a pas pu être exporté.",
     exportTargetOpen:

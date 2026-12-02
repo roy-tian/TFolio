@@ -81,6 +81,29 @@ const it = {
       "Su un documento aperto è ancora in corso una modifica o un’esportazione. Uscendo, verrà interrotta.",
     stopAndClose: "Interrompi e chiudi",
     stopAndQuit: "Interrompi ed esci",
+    saving: "Salvataggio",
+    savingCloseTitle: "Chiudere prima del completamento del salvataggio?",
+    savingQuitTitle: "Uscire prima del completamento del salvataggio?",
+    savingTabDescription:
+      "Questo documento è ancora in fase di salvataggio. Chiudendo la scheda ora il salvataggio verrà interrotto e le modifiche recenti potrebbero non essere salvate.",
+    savingTabsDescription:
+      "Uno o più di questi documenti sono ancora in fase di salvataggio. Chiudendo le schede ora il salvataggio verrà interrotto e le modifiche recenti potrebbero non essere salvate.",
+    savingAllDescription:
+      "Uno o più documenti aperti sono ancora in fase di salvataggio. Chiudendoli ora il salvataggio verrà interrotto e le modifiche recenti potrebbero non essere salvate.",
+    savingWindowDescription:
+      "Uno o più documenti aperti sono ancora in fase di salvataggio. Chiudendo la finestra ora il salvataggio verrà interrotto e le modifiche recenti potrebbero non essere salvate.",
+    savingQuitDescription:
+      "Uno o più documenti aperti sono ancora in fase di salvataggio. Uscendo ora il salvataggio verrà interrotto e le modifiche recenti potrebbero non essere salvate.",
+    savingQuitElsewhereDescription:
+      "Un’altra finestra sta ancora salvando un documento. Uscendo ora il salvataggio verrà interrotto e le modifiche recenti potrebbero non essere salvate.",
+    savingAndUnsavedQuitDescription:
+      "Un documento è ancora in fase di salvataggio e ci sono altre modifiche non salvate. Uscendo ora il salvataggio verrà interrotto e le modifiche non salvate andranno perse.",
+    waitForSave: "Attendi il salvataggio",
+    closeTabWhileSaving: "Chiudi scheda comunque",
+    closeTabsWhileSaving: "Chiudi schede comunque",
+    closeAllWhileSaving: "Chiudi tutto comunque",
+    closeWindowWhileSaving: "Chiudi finestra comunque",
+    quitWhileSaving: "Esci comunque",
     moveToNewWindow: "Sposta in una nuova finestra",
     hoverTitle: "Rilascia per spostare qui “{{name}}”",
     hoverHint: "Pagine, modifiche e cronologia si spostano con la scheda",
@@ -348,6 +371,9 @@ const it = {
     saveOwnedContent:
       "Un documento a cui in questa sessione sono stati aggiunti una filigrana o i numeri di pagina può essere esportato solo come copia — una volta chiuso il file, non è più possibile rimuoverli",
     saveFailed: "Impossibile salvare questo PDF.",
+    saving: "Salvataggio di {{name}}…",
+    saved: "{{name}} salvato",
+    savingHint: "Salvataggio in corso…",
     exportFilter: "File PDF",
     exportFailed: "Impossibile esportare questo PDF.",
     exportTargetOpen:

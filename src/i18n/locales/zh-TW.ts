@@ -81,6 +81,29 @@ const zhTW = {
       "已開啟的文件仍有編輯或匯出正在進行，結束將會停止該作業。",
     stopAndClose: "停止並關閉",
     stopAndQuit: "停止並結束",
+    saving: "正在儲存",
+    savingCloseTitle: "尚未完成儲存，是否關閉？",
+    savingQuitTitle: "尚未完成儲存，是否結束？",
+    savingTabDescription:
+      "此文件仍在儲存中。現在關閉分頁會中斷儲存，最近的變更可能不會寫入檔案。",
+    savingTabsDescription:
+      "這些文件中有一個或多個仍在儲存中。現在關閉這些分頁會中斷儲存，最近的變更可能不會寫入檔案。",
+    savingAllDescription:
+      "一個或多個開啟的文件仍在儲存中。現在全部關閉會中斷儲存，最近的變更可能不會寫入檔案。",
+    savingWindowDescription:
+      "一個或多個開啟的文件仍在儲存中。現在關閉視窗會中斷儲存，最近的變更可能不會寫入檔案。",
+    savingQuitDescription:
+      "一個或多個開啟的文件仍在儲存中。現在結束會中斷儲存，最近的變更可能不會寫入檔案。",
+    savingQuitElsewhereDescription:
+      "另一個視窗仍在儲存文件。現在結束會中斷儲存，最近的變更可能不會寫入檔案。",
+    savingAndUnsavedQuitDescription:
+      "有文件仍在儲存中，且還有其他未儲存的變更。現在結束會中斷儲存並捨棄未儲存的變更。",
+    waitForSave: "等待儲存完成",
+    closeTabWhileSaving: "仍然關閉分頁",
+    closeTabsWhileSaving: "仍然關閉分頁",
+    closeAllWhileSaving: "仍然全部關閉",
+    closeWindowWhileSaving: "仍然關閉視窗",
+    quitWhileSaving: "仍然結束",
     moveToNewWindow: "移至新視窗",
     hoverTitle: "放開即可將「{{name}}」移到這裡",
     hoverHint: "頁面、編輯內容和復原記錄都會一併移過來",
@@ -346,6 +369,9 @@ const zhTW = {
     saveOwnedContent:
       "在本次開啟期間新增了浮水印或頁碼的文件只能匯出為複本——檔案關閉後就無法再移除它們",
     saveFailed: "無法儲存此 PDF。",
+    saving: "正在儲存 {{name}}…",
+    saved: "已儲存 {{name}}。",
+    savingHint: "正在儲存…",
     exportFilter: "PDF 檔案",
     exportFailed: "無法匯出此 PDF。",
     exportTargetOpen:

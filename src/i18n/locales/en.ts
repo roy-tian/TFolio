@@ -79,6 +79,29 @@ const en = {
       "An edit or export is still running on an open document. Quitting stops it.",
     stopAndClose: "Stop and close",
     stopAndQuit: "Stop and quit",
+    saving: "Saving",
+    savingCloseTitle: "Close before saving finishes?",
+    savingQuitTitle: "Quit before saving finishes?",
+    savingTabDescription:
+      "This document is still being saved. Closing its tab now will interrupt saving and may leave recent changes unsaved.",
+    savingTabsDescription:
+      "One or more of these documents are still being saved. Closing their tabs now will interrupt saving and may leave recent changes unsaved.",
+    savingAllDescription:
+      "One or more open documents are still being saved. Closing them now will interrupt saving and may leave recent changes unsaved.",
+    savingWindowDescription:
+      "One or more open documents are still being saved. Closing the window now will interrupt saving and may leave recent changes unsaved.",
+    savingQuitDescription:
+      "One or more open documents are still being saved. Quitting now will interrupt saving and may leave recent changes unsaved.",
+    savingQuitElsewhereDescription:
+      "Another window is still saving a document. Quitting now will interrupt saving and may leave recent changes unsaved.",
+    savingAndUnsavedQuitDescription:
+      "A document is still being saved, and other changes have not been saved yet. Quitting now will interrupt saving and discard unsaved changes.",
+    waitForSave: "Wait for save",
+    closeTabWhileSaving: "Close tab anyway",
+    closeTabsWhileSaving: "Close tabs anyway",
+    closeAllWhileSaving: "Close all anyway",
+    closeWindowWhileSaving: "Close window anyway",
+    quitWhileSaving: "Quit anyway",
     moveToNewWindow: "Move to new window",
     hoverTitle: "Drop to move \u201c{{name}}\u201d here",
     hoverHint: "Its pages, edits, and history come with it",
@@ -347,6 +370,9 @@ const en = {
     saveOwnedContent:
       "A document with a watermark or page numbers added this session can only be exported as a copy — they cannot be lifted once the file is closed",
     saveFailed: "This PDF could not be saved.",
+    saving: "Saving {{name}}…",
+    saved: "Saved {{name}}",
+    savingHint: "Saving in progress…",
     exportFilter: "PDF file",
     exportFailed: "This PDF could not be exported.",
     exportTargetOpen:

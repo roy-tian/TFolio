@@ -889,6 +889,7 @@ pub async fn export_pdf(
     document_id: u64,
     suggested_name: String,
     filter_label: String,
+    on_start: Channel<String>,
     app: AppHandle,
     state: State<'_, PdfiumState>,
     window: WebviewWindow,
@@ -906,6 +907,11 @@ pub async fn export_pdf(
         DialogOutcome::Picked(path) => path,
         DialogOutcome::Cancelled | DialogOutcome::Busy => return Ok(None),
     };
+    let target_name = path
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let _ = on_start.send(target_name);
     let engine = Arc::clone(&state.engine);
 
     tauri::async_runtime::spawn_blocking(move || {

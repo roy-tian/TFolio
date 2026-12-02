@@ -1,6 +1,13 @@
 import { describe, expect, test } from "bun:test"
 
-import { anchorCorrection, anchorOnPage, editAnchor, editAnchorCorrection } from "./viewportAnchor"
+import {
+  anchorCorrection,
+  anchorOnPage,
+  editAnchor,
+  editAnchorCorrection,
+  planStructureScroll,
+} from "./viewportAnchor"
+import { followPage } from "./annotations"
 
 const rect = (top: number, left = 100, width = 400, height = 500) => ({
   height,
@@ -115,5 +122,81 @@ describe("editAnchor", () => {
 
   test("anchors nothing to a page with no box", () => {
     expect(editAnchor(1, rect(0, 0, 0, 0), 0, 0)).toBeNull()
+  })
+})
+
+describe("planStructureScroll", () => {
+  test("snaps directly to the moved destination when a goTo jump has not landed", () => {
+    const plan = planStructureScroll({
+      axisX: 300,
+      firstVisiblePage: 1,
+      followPage,
+      jumpPage: 8,
+      movement: [1, 2, 4, 5, 6, 7, 8],
+      readingTop: 40,
+      trackedPage: 8,
+      visiblePageRect: () => null,
+    })
+
+    expect(plan).toEqual({ kind: "snap", reading: 7 })
+  })
+
+  test("falls back to firstVisiblePage when trackedPage scrolled offscreen before an edit", () => {
+    const visible = new Map([[6, rect(-100)]])
+    const plan = planStructureScroll({
+      axisX: 300,
+      firstVisiblePage: 6,
+      followPage,
+      jumpPage: null,
+      movement: [1, 2, 4, 5, 6, 7],
+      readingTop: 40,
+      trackedPage: 2,
+      visiblePageRect: (page) => visible.get(page) ?? null,
+    })
+
+    expect(plan).toEqual({
+      kind: "anchor",
+      anchor: { axisX: 300, clientY: 40, fractionY: 0.28, pageNumber: 5 },
+      reading: 5,
+    })
+  })
+
+  test("holds the surviving preceding page in place when the viewed last page is deleted", () => {
+    const visible = new Map([
+      [4, rect(-320)],
+      [5, rect(200)],
+    ])
+    const plan = planStructureScroll({
+      axisX: 300,
+      firstVisiblePage: 4,
+      followPage,
+      jumpPage: null,
+      movement: [1, 2, 3, 4],
+      readingTop: 40,
+      trackedPage: 5,
+      visiblePageRect: (page) => visible.get(page) ?? null,
+    })
+
+    expect(plan).toEqual({
+      kind: "anchor",
+      anchor: { axisX: 300, clientY: 40, fractionY: 0.72, pageNumber: 4 },
+      reading: 4,
+    })
+  })
+
+  test("snaps to the preceding page when the deleted last page filled the viewport alone", () => {
+    const visible = new Map([[5, rect(10)]])
+    const plan = planStructureScroll({
+      axisX: 300,
+      firstVisiblePage: 5,
+      followPage,
+      jumpPage: null,
+      movement: [1, 2, 3, 4],
+      readingTop: 40,
+      trackedPage: 5,
+      visiblePageRect: (page) => visible.get(page) ?? null,
+    })
+
+    expect(plan).toEqual({ kind: "snap", reading: 4 })
   })
 })

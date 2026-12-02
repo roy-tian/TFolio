@@ -25,11 +25,16 @@ export type E2eOverrides = {
     args: CompressedExportRequest & { documentId: number },
     onProgress: (progress: PdfProgress) => void,
   ) => Promise<string | null>
-  exportPdf?: (args: {
-    documentId: number
-    filterLabel: string
-    suggestedName: string
-  }) => Promise<PdfExportOutcome | null>
+  exportPdf?: (
+    args: {
+      documentId: number
+      filterLabel: string
+      suggestedName: string
+    },
+    onStart?: (targetName: string) => void,
+  ) => Promise<PdfExportOutcome | null>
+  /** Stands in for `save_pdf`, so a spec can simulate slow writes to test slow-save UI and exit guards. */
+  savePdf?: (args: { documentId: number }) => Promise<void>
   pickPdfPath?: () => Promise<string | null>
   /** Stands in for `open_pdf_from_path`, so a spec can hand the backend bytes
       with no path at all — the state the save key's disabled case needs. */

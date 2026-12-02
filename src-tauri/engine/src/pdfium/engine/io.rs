@@ -1,9 +1,61 @@
-use std::time::SystemTime;
+use std::{
+    io::{self, BufWriter, Write},
+    time::SystemTime,
+};
 
 #[cfg(windows)]
 use windows_sys::Win32::Storage::FileSystem::FILE_ATTRIBUTE_HIDDEN;
 
 use super::*;
+
+// Buffer writes into 256 KiB chunks so small writes over SMB/LAN don't thrash
+// round-trips while still leaving regular cancellation points during save.
+pub(super) const SAVE_WRITE_BUFFER_BYTES: usize = 256 * 1024;
+pub(super) const SAVE_CANCELLED_ERROR: &str = "saving was cancelled";
+
+struct CancellableWriter<W: Write, F: Fn() -> bool> {
+    inner: BufWriter<W>,
+    is_cancelled: F,
+}
+
+impl<W: Write, F: Fn() -> bool> CancellableWriter<W, F> {
+    fn new(writer: W, is_cancelled: F) -> Self {
+        Self {
+            inner: BufWriter::with_capacity(SAVE_WRITE_BUFFER_BYTES, writer),
+            is_cancelled,
+        }
+    }
+
+    #[cfg(test)]
+    fn finish(mut self) -> io::Result<()> {
+        self.flush()
+    }
+
+    fn into_inner(mut self) -> io::Result<W> {
+        self.flush()?;
+        self.inner
+            .into_inner()
+            .map_err(io::IntoInnerError::into_error)
+    }
+}
+
+impl<W: Write, F: Fn() -> bool> Write for CancellableWriter<W, F> {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        if (self.is_cancelled)() {
+            return Err(io::Error::other(SAVE_CANCELLED_ERROR));
+        }
+
+        self.inner.write(buf)
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        if (self.is_cancelled)() {
+            return Err(io::Error::other(SAVE_CANCELLED_ERROR));
+        }
+
+        self.inner.flush()
+    }
+}
 
 // One add or merge reads at most this many files, and at most this many
 // bytes of them on disk: the frontend asks before going past either
@@ -68,13 +120,33 @@ impl StagedFile {
             .expect("a staged file keeps its handle until it is committed")
     }
 
-    /// Staged already written: bytes another step made of PDFium's.
-    pub(super) fn holding(path: &Path, bytes: &[u8]) -> Result<Self, String> {
+    fn take_file(&mut self) -> fs::File {
+        self.file
+            .take()
+            .expect("a staged file keeps its handle until it is committed")
+    }
+
+    fn put_file(&mut self, file: fs::File) {
+        self.file = Some(file);
+    }
+
+    /// Staged in chunks so a cancelled write over a slow link stops before committing.
+    pub(super) fn holding_cancellable(
+        path: &Path,
+        bytes: &[u8],
+        operation: &OperationGuard<'_>,
+    ) -> Result<Self, String> {
         let mut staged = Self::beside(path)?;
 
-        staged.file().write_all(bytes).map_err(|error| {
-            write_error(&error, format!("could not write the document: {error}"))
-        })?;
+        for chunk in bytes.chunks(SAVE_WRITE_BUFFER_BYTES) {
+            if operation.is_cancelled() {
+                return Err(SAVE_CANCELLED_ERROR.into());
+            }
+
+            staged.file().write_all(chunk).map_err(|error| {
+                write_error(&error, format!("could not write the document: {error}"))
+            })?;
+        }
 
         Ok(staged)
     }
@@ -588,7 +660,7 @@ impl PdfiumEngine {
     }
 
     pub fn save(&self, document_id: u64) -> Result<(), String> {
-        let _operation = self.begin_operation(OperationTarget::Document(document_id));
+        let operation = self.begin_operation(OperationTarget::Save(document_id));
         let _commits = self.lock_commits()?;
         let mut documents = self.lock_documents()?;
         let entry = open_entry_mut(&mut documents, document_id)?;
@@ -643,8 +715,14 @@ impl PdfiumEngine {
             drop(documents);
 
             let written = outline::apply_outline_edits(bytes, &edits)
-                .and_then(|bytes| StagedFile::holding(&path, &bytes))
-                .and_then(StagedFile::commit);
+                .and_then(|bytes| StagedFile::holding_cancellable(&path, &bytes, &operation))
+                .and_then(|staged| {
+                    if operation.is_cancelled() {
+                        Err(SAVE_CANCELLED_ERROR.into())
+                    } else {
+                        staged.commit()
+                    }
+                });
 
             if let Err(error) = written {
                 self.after_failed_commit(document_id, |entry| {
@@ -656,10 +734,16 @@ impl PdfiumEngine {
                 return Err(error);
             }
         } else {
-            let staged = self.stage_document(entry, &path)?;
+            let staged = self.stage_document(entry, &path, &operation)?;
 
             drop(documents);
-            staged.commit().inspect_err(|_| {
+            let committed = if operation.is_cancelled() {
+                Err(SAVE_CANCELLED_ERROR.into())
+            } else {
+                staged.commit()
+            };
+
+            committed.inspect_err(|_| {
                 self.after_failed_commit(document_id, |entry| {
                     if entry.content_version == version {
                         entry.loaded_len = loaded_len;
@@ -730,7 +814,7 @@ impl PdfiumEngine {
     /// document with a file stays bound to it: `save` refuses that file, so
     /// binding the copy would refuse the next write to the copy as well.
     pub fn export_to(&self, document_id: u64, path: &Path) -> Result<ExportOutcome, String> {
-        let _operation = self.begin_operation(OperationTarget::Document(document_id));
+        let operation = self.begin_operation(OperationTarget::Save(document_id));
         let _commits = self.lock_commits()?;
         let mut documents = self.lock_documents()?;
 
@@ -771,7 +855,7 @@ impl PdfiumEngine {
                 let signatures = entry.signatures();
 
                 drop(documents);
-                signatures::copy_original(&original, path)?;
+                signatures::copy_original(&original, path, &|| operation.is_cancelled())?;
 
                 return Ok(ExportOutcome {
                     path: path.to_string_lossy().into_owned(),
@@ -789,7 +873,7 @@ impl PdfiumEngine {
         let staging = match entry.save_as_layout() {
             None => match entry.resolved_outline_edits() {
                 Some(edits) => Staging::EditedOutline(self.document_bytes(entry)?, edits),
-                None => Staging::Staged(self.stage_document(entry, path)?),
+                None => Staging::Staged(self.stage_document(entry, path, &operation)?),
             },
             Some((padding, nodes)) => {
                 let bytes = self.document_bytes(entry)?;
@@ -813,11 +897,17 @@ impl PdfiumEngine {
         let written = match staging {
             Staging::Staged(staged) => Ok(staged),
             Staging::Outlined(bytes, nodes) => outline::replace_outline(bytes, &nodes)
-                .and_then(|bytes| StagedFile::holding(path, &bytes)),
+                .and_then(|bytes| StagedFile::holding_cancellable(path, &bytes, &operation)),
             Staging::EditedOutline(bytes, edits) => outline::apply_outline_edits(bytes, &edits)
-                .and_then(|bytes| StagedFile::holding(path, &bytes)),
+                .and_then(|bytes| StagedFile::holding_cancellable(path, &bytes, &operation)),
         }
-        .and_then(StagedFile::commit);
+        .and_then(|staged| {
+            if operation.is_cancelled() {
+                Err(SAVE_CANCELLED_ERROR.into())
+            } else {
+                staged.commit()
+            }
+        });
 
         if let Err(error) = written {
             self.after_failed_commit(document_id, |entry| {
@@ -847,11 +937,11 @@ impl PdfiumEngine {
     /// moved into the commands.
     #[cfg(test)]
     pub fn save_to(&self, document_id: u64, path: &Path) -> Result<(), String> {
-        let _operation = self.begin_operation(OperationTarget::Document(document_id));
+        let operation = self.begin_operation(OperationTarget::Save(document_id));
         let _commits = self.lock_commits()?;
         let mut documents = self.lock_documents()?;
         let entry = open_entry_mut(&mut documents, document_id)?;
-        let staged = self.stage_document(entry, path)?;
+        let staged = self.stage_document(entry, path, &operation)?;
 
         drop(documents);
         staged.commit()
@@ -1021,11 +1111,58 @@ impl PdfiumEngine {
         &self,
         entry: &mut OpenDocument,
         path: &Path,
+        operation: &OperationGuard<'_>,
     ) -> Result<StagedFile, String> {
         let mut staged = StagedFile::beside(path)?;
+        let cancelled = Arc::clone(&operation.cancelled);
 
-        self.written(entry, |document| document.save_to_writer(staged.file()))?;
+        let file = self
+            .written(entry, |document| {
+                let mut writer = CancellableWriter::new(staged.take_file(), move || {
+                    cancelled.load(Ordering::Relaxed)
+                });
+                document.save_to_writer(&mut writer)?;
+                writer.into_inner().map_err(PdfiumError::IoError)
+            })
+            .map_err(|error| {
+                if operation.is_cancelled() {
+                    SAVE_CANCELLED_ERROR.into()
+                } else {
+                    error
+                }
+            })?;
 
+        staged.put_file(file);
         Ok(staged)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    use super::*;
+
+    #[test]
+    fn cancellable_writer_buffers_and_aborts_when_cancelled() {
+        let cancelled = AtomicBool::new(false);
+        let mut out = Vec::new();
+        {
+            let mut writer = CancellableWriter::new(&mut out, || cancelled.load(Ordering::Relaxed));
+            writer.write_all(b"hello ").unwrap();
+            writer.write_all(b"world").unwrap();
+            writer.finish().unwrap();
+        }
+        assert_eq!(out, b"hello world");
+
+        cancelled.store(true, Ordering::Relaxed);
+        let mut aborted_out = Vec::new();
+        let err = {
+            let mut writer =
+                CancellableWriter::new(&mut aborted_out, || cancelled.load(Ordering::Relaxed));
+            writer.write_all(b"should abort").unwrap_err()
+        };
+        assert_eq!(err.kind(), io::ErrorKind::Other);
+        assert!(aborted_out.is_empty());
     }
 }

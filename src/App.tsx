@@ -112,13 +112,14 @@ import {
   type MovedTabSeed,
   type WindowRect,
 } from "@/lib/tabMove"
-import { unsavedWorkElsewhere } from "@/lib/unsavedWork"
+import { workElsewhere } from "@/lib/unsavedWork"
 
 type OpenTab = {
   /** The image or Word document a converted tab was made from: what a reload
       reads for it while it has no file of its own. */
   convertedFrom?: string
   dirty: boolean
+  saving?: boolean
   document: PdfDocumentInfo
   id: number
   initialSaveRequired?: boolean
@@ -155,14 +156,20 @@ type LoadedSource =
 type PendingClose = (
   | { kind: "all" }
   /** `elsewhere`: another window holds unsaved work, or did not answer —
-      nothing this window can save. */
-  | { kind: "quit"; elsewhere: boolean }
+      nothing this window can save. `elsewhereSaving`: another window is saving. */
+  | { kind: "quit"; elsewhere: boolean; elsewhereSaving: boolean }
   | { kind: "tab"; documentId: number }
   /** Some tabs, from another tab's menu: `anchorId` is that tab, where the
       workspace lands if the active one goes with them. */
   | { kind: "tabs"; anchorId: number; documentIds: number[] }
   | { kind: "window" }
-) & { changes: boolean }
+) & { changes: boolean; saving: boolean }
+
+/** Overtakes a save-then-close still under way: one tab's close leaves
+    another tab's Save, and the close it was asked for, standing. */
+function closesWorkspace(action: PendingClose) {
+  return action.kind !== "tab" && action.kind !== "tabs"
+}
 
 /** What a drag crossing out of this window navigates by: the viewport's place
     on the screen, this window's own label, and every window a release could
@@ -274,6 +281,7 @@ export default function App() {
   const wordStopRef = useRef(false)
   const wordConvertingRef = useRef(false)
   const quitCheckRef = useRef(false)
+  const closeGenerationRef = useRef(0)
 
   const replaceTabs = useCallback(
     (update: (current: OpenTab[]) => OpenTab[]) => {
@@ -1129,7 +1137,16 @@ export default function App() {
       }),
     [],
   )
-  const appUpdate = useAppUpdate(hasUnsavedWorkNow)
+  const isSavingAnyNow = useCallback(
+    (ids?: number[]) => {
+      const list = ids ?? tabsRef.current.map((tab) => tab.id)
+
+      return list.some((id) => sessionRefs.current.get(id)?.isSavingNow() ?? false)
+    },
+    [],
+  )
+  const hasAnySavingNow = useCallback(() => isSavingAnyNow(), [isSavingAnyNow])
+  const appUpdate = useAppUpdate(hasUnsavedWorkNow, hasAnySavingNow)
 
   const quitNow = useCallback(() => {
     const override = e2eOverride("quitApp")
@@ -1146,13 +1163,15 @@ export default function App() {
     quitCheckRef.current = true
 
     try {
-      const elsewhere = await unsavedWorkElsewhere()
+      const elsewhere = await workElsewhere()
 
-      if (elsewhere || hasUnsavedWorkNow()) {
+      if (elsewhere.unsaved || elsewhere.saving || hasUnsavedWorkNow()) {
         askToClose({
           changes: hasUnsavedChangesNow(tabsRef.current.map((tab) => tab.id)),
-          elsewhere,
+          elsewhere: elsewhere.unsaved,
+          elsewhereSaving: elsewhere.saving,
           kind: "quit",
+          saving: isSavingAnyNow(),
         })
       } else {
         quitNow()
@@ -1160,7 +1179,7 @@ export default function App() {
     } finally {
       quitCheckRef.current = false
     }
-  }, [askToClose, hasUnsavedChangesNow, hasUnsavedWorkNow, quitNow])
+  }, [askToClose, hasUnsavedChangesNow, hasUnsavedWorkNow, isSavingAnyNow, quitNow])
   const {
     confirmingInstall, setConfirmingInstall, installFailed, status, visible,
   } = appUpdate
@@ -1341,12 +1360,13 @@ export default function App() {
           changes: hasUnsavedChangesNow([documentId]),
           documentId,
           kind: "tab",
+          saving: isSavingAnyNow([documentId]),
         })
       } else {
         void removeTabNow(documentId)
       }
     },
-    [askToClose, hasUnsavedChangesNow, removeTabNow],
+    [askToClose, hasUnsavedChangesNow, isSavingAnyNow, removeTabNow],
   )
 
   const removeTabsNow = useCallback(
@@ -1408,12 +1428,13 @@ export default function App() {
           changes: hasUnsavedChangesNow(documentIds),
           documentIds,
           kind: "tabs",
+          saving: isSavingAnyNow(documentIds),
         })
       } else {
         void removeTabsNow(documentIds, anchorId)
       }
     },
-    [askToClose, hasUnsavedChangesNow, removeTabsNow],
+    [askToClose, hasUnsavedChangesNow, isSavingAnyNow, removeTabsNow],
   )
 
   const removeAllTabsNow = useCallback(() => {
@@ -1448,14 +1469,19 @@ export default function App() {
       askToClose({
         changes: hasUnsavedChangesNow(tabsRef.current.map((tab) => tab.id)),
         kind: "all",
+        saving: isSavingAnyNow(),
       })
     } else {
       void removeAllTabsNow()
     }
-  }, [askToClose, hasUnsavedChangesNow, removeAllTabsNow])
+  }, [askToClose, hasUnsavedChangesNow, isSavingAnyNow, removeAllTabsNow])
 
   const closeNow = useCallback(
     (action: PendingClose) => {
+      if (closesWorkspace(action)) {
+        closeGenerationRef.current += 1
+      }
+
       if (action.kind === "tab") {
         void removeTabNow(action.documentId)
       } else if (action.kind === "tabs") {
@@ -1475,6 +1501,11 @@ export default function App() {
   // plainly about the tab it shows; the first one not saved keeps them all.
   const saveThenClose = useCallback(
     async (action: PendingClose) => {
+      if (closesWorkspace(action)) {
+        closeGenerationRef.current += 1
+      }
+
+      const generation = closeGenerationRef.current
       const ids =
         action.kind === "tab"
           ? [action.documentId]
@@ -1493,7 +1524,7 @@ export default function App() {
         // would hold the tab back until after its Save As had opened.
         showTab(id)
 
-        if (!(await session.saveForClose())) {
+        if (!(await session.saveForClose()) || generation !== closeGenerationRef.current) {
           return
         }
       }
@@ -1752,6 +1783,23 @@ export default function App() {
 
         return current.map((item) =>
           item.id === documentId ? { ...item, savable } : item,
+        )
+      })
+    },
+    [replaceTabs],
+  )
+
+  const updateSaving = useCallback(
+    (documentId: number, saving: boolean) => {
+      replaceTabs((current) => {
+        const tab = current.find((item) => item.id === documentId)
+
+        if (!tab || Boolean(tab.saving) === saving) {
+          return current
+        }
+
+        return current.map((item) =>
+          item.id === documentId ? { ...item, saving } : item,
         )
       })
     },
@@ -2405,6 +2453,7 @@ export default function App() {
           askToClose({
             changes: hasUnsavedChangesNow(tabsRef.current.map((tab) => tab.id)),
             kind: "window",
+            saving: isSavingAnyNow(),
           })
         } else {
           void removeAllTabsNow().then(() => getCurrentWindow().destroy())
@@ -2422,7 +2471,7 @@ export default function App() {
       cancelled = true
       unlisten?.()
     }
-  }, [askToClose, hasUnsavedChangesNow, removeAllTabsNow])
+  }, [askToClose, hasUnsavedChangesNow, isSavingAnyNow, removeAllTabsNow])
 
   // Addressed to this window alone: a quit is asked about once, where the
   // reader is, and each window closes only itself.
@@ -2464,16 +2513,42 @@ export default function App() {
 
   const shown = pendingClose ?? shownClose
 
+  const isSavingClose = (action: PendingClose) =>
+    action.saving || (action.kind === "quit" && action.elsewhereSaving)
+
   // Nothing here can save another window's work, nor keep work still running.
   const offerSave =
     shown !== null &&
     shown.changes &&
+    !isSavingClose(shown) &&
     !(shown.kind === "quit" && shown.elsewhere)
 
   const closeLoses = (action: PendingClose) =>
-    action.changes || (action.kind === "quit" && action.elsewhere)
+    action.changes || isSavingClose(action) || (action.kind === "quit" && action.elsewhere)
 
   const describeClose = (action: PendingClose) => {
+    if (isSavingClose(action)) {
+      if (action.kind === "quit") {
+        if (action.elsewhereSaving && !action.saving && !action.changes) {
+          return t("tabs.savingQuitElsewhereDescription")
+        }
+
+        if (action.changes || action.elsewhere) {
+          return t("tabs.savingAndUnsavedQuitDescription")
+        }
+
+        return t("tabs.savingQuitDescription")
+      }
+
+      return action.kind === "tab"
+        ? t("tabs.savingTabDescription")
+        : action.kind === "tabs"
+          ? t("tabs.savingTabsDescription")
+          : action.kind === "all"
+            ? t("tabs.savingAllDescription")
+            : t("tabs.savingWindowDescription")
+    }
+
     if (action.kind === "quit") {
       return action.elsewhere
         ? action.changes
@@ -2500,6 +2575,18 @@ export default function App() {
   }
 
   const closeConfirmLabel = (action: PendingClose) => {
+    if (isSavingClose(action)) {
+      return action.kind === "quit"
+        ? t("tabs.quitWhileSaving")
+        : action.kind === "tab"
+          ? t("tabs.closeTabWhileSaving")
+          : action.kind === "tabs"
+            ? t("tabs.closeTabsWhileSaving")
+            : action.kind === "all"
+              ? t("tabs.closeAllWhileSaving")
+              : t("tabs.closeWindowWhileSaving")
+    }
+
     if (action.kind === "quit") {
       return closeLoses(action) ? t("tabs.discardAndQuit") : t("tabs.stopAndQuit")
     }
@@ -2583,6 +2670,7 @@ export default function App() {
           onDirtyChange={updateDirty}
           onMenuStateChange={macOS ? handleDocumentMenuState : undefined}
           onSavableChange={updateSavable}
+          onSavingChange={updateSaving}
           onCombinedSaved={reopenCombinedTab}
           onOpenedA4={openA4Tab}
           onSourceChange={updateSource}
@@ -2722,16 +2810,24 @@ export default function App() {
         <AlertDialogContent size={offerSave ? "default" : "sm"}>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {shown && !closeLoses(shown)
-                ? t("tabs.busyTitle")
-                : t("viewer.unsavedTitle")}
+              {shown && isSavingClose(shown)
+                ? shown.kind === "quit"
+                  ? t("tabs.savingQuitTitle")
+                  : t("tabs.savingCloseTitle")
+                : shown && !closeLoses(shown)
+                  ? t("tabs.busyTitle")
+                  : t("viewer.unsavedTitle")}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {shown ? describeClose(shown) : null}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>{t("viewer.unsavedCancel")}</AlertDialogCancel>
+            <AlertDialogCancel>
+              {shown && isSavingClose(shown)
+                ? t("tabs.waitForSave")
+                : t("viewer.unsavedCancel")}
+            </AlertDialogCancel>
             <AlertDialogAction
               onClick={() => {
                 const action = pendingClose
@@ -2741,7 +2837,11 @@ export default function App() {
                   closeNow(action)
                 }
               }}
-              variant={offerSave ? "destructive" : "default"}
+              variant={
+                offerSave || (shown !== null && isSavingClose(shown))
+                  ? "destructive"
+                  : "default"
+              }
             >
               {shown ? closeConfirmLabel(shown) : null}
             </AlertDialogAction>

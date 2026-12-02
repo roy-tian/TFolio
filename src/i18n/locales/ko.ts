@@ -82,6 +82,29 @@ const ko = {
       "열려 있는 문서에서 편집 또는 내보내기가 아직 진행 중입니다. 종료하면 작업이 중지됩니다.",
     stopAndClose: "중지하고 닫기",
     stopAndQuit: "중지하고 종료",
+    saving: "저장 중",
+    savingCloseTitle: "저장이 완료되기 전에 닫으시겠습니까?",
+    savingQuitTitle: "저장이 완료되기 전에 종료하시겠습니까?",
+    savingTabDescription:
+      "이 문서는 아직 저장 중입니다. 지금 탭을 닫으면 저장이 중단되어 최근 변경 사항이 파일에 기록되지 않을 수 있습니다.",
+    savingTabsDescription:
+      "이 문서 중 하나 이상이 아직 저장 중입니다. 지금 탭을 닫으면 저장이 중단되어 최근 변경 사항이 파일에 기록되지 않을 수 있습니다.",
+    savingAllDescription:
+      "열린 문서 중 하나 이상이 아직 저장 중입니다. 지금 모두 닫으면 저장이 중단되어 최근 변경 사항이 파일에 기록되지 않을 수 있습니다.",
+    savingWindowDescription:
+      "열린 문서 중 하나 이상이 아직 저장 중입니다. 지금 창을 닫으면 저장이 중단되어 최근 변경 사항이 파일에 기록되지 않을 수 있습니다.",
+    savingQuitDescription:
+      "열린 문서 중 하나 이상이 아직 저장 중입니다. 지금 종료하면 저장이 중단되어 최근 변경 사항이 파일에 기록되지 않을 수 있습니다.",
+    savingQuitElsewhereDescription:
+      "다른 창이 아직 문서를 저장 중입니다. 지금 종료하면 저장이 중단되어 최근 변경 사항이 파일에 기록되지 않을 수 있습니다.",
+    savingAndUnsavedQuitDescription:
+      "문서가 아직 저장 중이며 저장되지 않은 다른 변경 사항도 있습니다. 지금 종료하면 저장이 중단되고 저장되지 않은 변경 사항이 폐기됩니다.",
+    waitForSave: "저장이 끝날 때까지 대기",
+    closeTabWhileSaving: "그래도 탭 닫기",
+    closeTabsWhileSaving: "그래도 탭 닫기",
+    closeAllWhileSaving: "그래도 모두 닫기",
+    closeWindowWhileSaving: "그래도 창 닫기",
+    quitWhileSaving: "그래도 종료",
     moveToNewWindow: "새 창으로 이동",
     hoverTitle: "놓으면 ‘{{name}}’ 탭이 여기로 이동합니다",
     hoverHint: "페이지, 편집 내용, 실행 취소 기록이 함께 이동합니다",
@@ -348,6 +371,9 @@ const ko = {
     saveOwnedContent:
       "이번 세션에서 워터마크나 페이지 번호를 추가한 문서는 파일을 닫으면 이를 다시 제거할 수 없으므로 사본으로만 내보낼 수 있습니다",
     saveFailed: "이 PDF를 저장하지 못했습니다.",
+    saving: "{{name}} 저장 중…",
+    saved: "{{name}} 저장됨",
+    savingHint: "저장 중…",
     exportFilter: "PDF 파일",
     exportFailed: "이 PDF를 내보내지 못했습니다.",
     exportTargetOpen:

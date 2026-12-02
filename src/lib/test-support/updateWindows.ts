@@ -1,6 +1,13 @@
 import { mockIPC, mockWindows } from "@tauri-apps/api/mocks"
 
-export function mockUpdateWindows(answers: Record<string, boolean | null>) {
+/** `null`: the window never answers; `"unreachable"`: the request to it fails. */
+type MockWindowAnswer =
+  | boolean
+  | { saving?: boolean; unsaved: boolean }
+  | null
+  | "unreachable"
+
+export function mockUpdateWindows(answers: Record<string, MockWindowAnswer>) {
   Object.defineProperty(globalThis, "window", {
     configurable: true,
     value: { crypto: globalThis.crypto },
@@ -28,16 +35,21 @@ export function mockUpdateWindows(answers: Record<string, boolean | null>) {
     }
     if (command === "plugin:event|emit_to") {
       requests.push(data.target.label)
-      const unsaved = answers[data.target.label]
-      if (unsaved === null) {
+      const answer = answers[data.target.label]
+      if (answer === "unreachable") {
+        throw new Error(`window not found: ${data.target.label}`)
+      }
+      if (answer === null || answer === undefined) {
         return
       }
+      const saving = typeof answer === "object" ? Boolean(answer.saving) : false
+      const unsaved = typeof answer === "object" ? answer.unsaved : answer
       const handler = listeners.get("workspace://unsaved-response")!
       const internals = (window as unknown as {
         __TAURI_INTERNALS__: { runCallback: (id: number, value: unknown) => void }
       }).__TAURI_INTERNALS__
       internals.runCallback(handler, {
-        payload: { id: data.payload.id, label: data.target.label, unsaved },
+        payload: { id: data.payload.id, label: data.target.label, saving, unsaved },
       })
     }
   })
