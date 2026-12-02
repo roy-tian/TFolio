@@ -384,6 +384,9 @@ pub struct PdfiumEngine {
 pub struct EnginePaths {
     /// PDFium's library, in trial order.
     pub library_candidates: Vec<PathBuf>,
+    /// The SHA-256 a candidate must have to be loaded; `None` loads the first
+    /// that binds.
+    pub library_sha256: Option<[u8; 32]>,
     /// The fallback face, in trial order.
     pub fallback_font_candidates: Vec<PathBuf>,
     /// Where Word conversions run, a directory per process beneath it. `None`
@@ -395,7 +398,7 @@ pub struct EnginePaths {
 
 impl PdfiumEngine {
     pub fn new(paths: EnginePaths, word_suites: WordSuites) -> Result<Self, String> {
-        let bindings = bind_pdfium(&paths.library_candidates)?;
+        let bindings = bind_pdfium(&paths.library_candidates, paths.library_sha256.as_ref())?;
         let pdfium = Box::leak(Box::new(Pdfium::new(bindings)));
 
         Ok(Self {

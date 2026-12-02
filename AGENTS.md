@@ -117,6 +117,11 @@
 - Export dialogs return only their own extension, added to any other name typed, and ask again
   where that name is taken (`export_dialog.rs`): a document-control agent encrypts by extension,
   so a PDF saved as `.txt` would be written in the clear.
+- A document-control agent trusts tfolio.exe wherever its folder is copied, so nothing the
+  reader can set may choose what it loads: release builds read no `PDFIUM_LIB_PATH` or
+  `TFOLIO_FONT_PATH`, and a Windows release binds only the `pdfium.dll` whose SHA-256
+  `build.rs` took from `resources/pdfium`, hashed through a handle that refuses writes, renames
+  and deletes until it is loaded. Signing that DLL would need the hash taken after.
 
 ## WebView UI
 
