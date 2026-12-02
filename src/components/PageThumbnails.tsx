@@ -91,7 +91,8 @@ const PLAIN: SelectionModifiers = { range: false, toggle: false }
 const ARROW_KEYS = new Set(["ArrowDown", "ArrowLeft", "ArrowRight", "ArrowUp"])
 // Room kept around a page brought into the column's view.
 const REVEAL_MARGIN = 12
-// How long the sidebar's width rests before it takes more columns.
+// How long the sidebar's width rests during a widening drag before it takes
+// more columns; releasing the drag settles them at once.
 const COLUMNS_SETTLE_MS = 150
 // What a ghost lands on in its cell: a page's paper, or a folded file's name.
 const LANDING_PAPER = `[data-thumbnail-page], ${FILE_HEADING_NAME}`
@@ -548,10 +549,22 @@ export const PageThumbnails = forwardRef<PageThumbnailsHandle, PageThumbnailsPro
       return
     }
 
+    const handle = list
+      .closest("[data-slot='app-sidebar']")
+      ?.querySelector<HTMLElement>("[data-slot='sidebar-resize']")
     let widening = 0
     const settle = (next: number) => {
+      if (next === fittedColumnsRef.current) {
+        return
+      }
+
       fittedColumnsRef.current = next
       setColumns(next)
+    }
+    const contentWidth = () => {
+      const style = getComputedStyle(list)
+
+      return list.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
     }
     const fit = (width: number, now = false) => {
       // A background tab's column has no box; it keeps the columns it had.
@@ -562,33 +575,43 @@ export const PageThumbnails = forwardRef<PageThumbnailsHandle, PageThumbnailsPro
       const next = thumbnailColumns(width, THUMBNAIL_WIDTH)
 
       window.clearTimeout(widening)
+      widening = 0
 
-      // A drag's widening waits for the width to rest: across several counts
-      // it would otherwise lay every page out, and render those each layout
-      // shows, at every one on the way. A step — a double-click, an arrow —
-      // goes at once, and so do fewer columns: the rows no longer fit.
-      const dragging =
-        list
-          .closest("[data-slot='app-sidebar']")
-          ?.querySelector("[data-slot='sidebar-resize'][data-resizing]") != null
+      // A drag's widening waits for the width to rest or the pointer to let
+      // go: across several counts it would otherwise lay every page out, and
+      // render those each layout shows, at every one on the way. A step — a
+      // double-click, an arrow — goes at once, and so do fewer columns: the
+      // rows no longer fit.
+      const dragging = handle?.hasAttribute("data-resizing") ?? false
 
       if (now || !dragging || next <= fittedColumnsRef.current) {
         settle(next)
       } else {
-        widening = window.setTimeout(() => settle(next), COLUMNS_SETTLE_MS)
+        widening = window.setTimeout(() => {
+          widening = 0
+          settle(next)
+        }, COLUMNS_SETTLE_MS)
       }
     }
     const observer = new ResizeObserver(([entry]) => fit(entry?.contentRect.width ?? 0))
-    const style = getComputedStyle(list)
+    const releaseObserver = handle
+      ? new MutationObserver(() => {
+          if (widening !== 0 && !handle.hasAttribute("data-resizing")) {
+            fit(contentWidth(), true)
+          }
+        })
+      : null
 
     // Before the paint too, at first and again as the tab comes to show: the
     // observer's report lands a frame late, which would show a wide sidebar
     // as one column first, or as the columns it had before it was widened.
-    fit(list.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight), true)
+    fit(contentWidth(), true)
     observer.observe(list)
+    releaseObserver?.observe(handle!, { attributeFilter: ["data-resizing"] })
 
     return () => {
       observer.disconnect()
+      releaseObserver?.disconnect()
       window.clearTimeout(widening)
     }
   }, [active])
