@@ -147,6 +147,16 @@ describe("About updates", () => {
     expect(await browser.execute(() => document.documentElement.dataset.releasesOpened)).toBe("true")
   })
 
+  it("says so instead of checking where the administrator manages updates", async () => {
+    await publish({ state: "managed" })
+    await clickAppMenuItem("about")
+    await expect(offer()).toHaveText("Updates are managed by your administrator.")
+    expect(await checkCount()).toBe(0)
+    await expect(action()).not.toExist()
+    await expect($("[data-action='about-update-releases']")).not.toExist()
+    await expect($("[data-notice^='update']")).not.toExist()
+  })
+
   it("uses the requested Chinese labels beside the current version", async () => {
     await seedSettings({ ui: { language: "zh-CN", viewMode: "single" } })
     await refreshApp()

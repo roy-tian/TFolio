@@ -718,7 +718,8 @@ impl PdfiumEngine {
             let watermark_plan = match watermark {
                 Some((config, font, color)) => {
                     let page_rotation = page_rotation_degrees(&page);
-                    let (page_width, page_height) = unrotated_page_size(&page);
+                    let (origin_x, origin_y, page_width, page_height) =
+                        visible_unrotated_box(&page);
                     // The mark follows the page box alone, so pages of one size
                     // measure the same, and a geometry-keyed cache holds.
                     let key = (
@@ -743,7 +744,7 @@ impl PdfiumEngine {
                             metrics
                         }
                     };
-                    let placements = watermark_placements(
+                    let mut placements = watermark_placements(
                         page_width,
                         page_height,
                         metrics.text_width,
@@ -751,6 +752,10 @@ impl PdfiumEngine {
                         watermark_zebra_spacing(metrics.font_size),
                         config.layout,
                     )?;
+                    for placement in &mut placements {
+                        placement.center_x += origin_x;
+                        placement.center_y += origin_y;
+                    }
 
                     document_objects =
                         add_document_object_count(document_objects, placements.len())?;

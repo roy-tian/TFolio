@@ -214,9 +214,14 @@ fn an_image_is_a_source_of_its_own_and_an_unreadable_file_is_reported() {
     .save(&image)
     .expect("the image should write to disk");
 
-    let broken = write_source(&directory, "broken.pdf", b"not a pdf".to_vec());
+    let broken = write_source(&directory, "broken.pdf", b"%PDF-1.7\nno body".to_vec());
+    let encrypted = write_source(
+        &directory,
+        "encrypted.pdf",
+        b"\x62\x14\x23 ciphertext".to_vec(),
+    );
     let infos = engine
-        .read_sources("main", vec![image, broken], false)
+        .read_sources("main", vec![image, broken, encrypted], false)
         .expect("the sources should be read");
 
     assert!(matches!(infos[0].kind, MergeSourceKind::Image));
@@ -234,7 +239,14 @@ fn an_image_is_a_source_of_its_own_and_an_unreadable_file_is_reported() {
         infos[1].id.is_none(),
         "an unreadable file stays on the list as one"
     );
-    assert!(infos[1].error.is_none(), "unreadable says it all for a PDF");
+    assert!(
+        infos[1].error.is_none(),
+        "unreadable says it all for a broken PDF"
+    );
+    // What a process an endpoint agent does not decrypt for reads of a PDF
+    // it keeps encrypted.
+    assert!(infos[2].id.is_none());
+    assert!(matches!(infos[2].error, Some(MergeSourceError::NotAPdf)));
 
     fs::remove_dir_all(directory).ok();
 }

@@ -5,25 +5,36 @@ const REQUEST_EVENT = "workspace://unsaved-request"
 const RESPONSE_EVENT = "workspace://unsaved-response"
 
 type Request = { id: string; requester: string }
-type Response = { id: string; label: string; unsaved: boolean }
+type Response = { id: string; label: string; saving?: boolean; unsaved: boolean }
+
+export type ElsewhereWork = {
+  saving: boolean
+  unsaved: boolean
+}
 
 /** Answers other windows' asks — an update install, a quit — for this one. */
-export function watchUnsavedWork(hasUnsavedWorkNow: () => boolean) {
+export function watchUnsavedWork(
+  hasUnsavedWorkNow: () => boolean,
+  isSavingNow: () => boolean = () => false,
+) {
   const label = getCurrentWindow().label
 
   return listen<Request>(REQUEST_EVENT, ({ payload }) => {
     void emitTo(payload.requester, RESPONSE_EVENT, {
       id: payload.id,
       label,
+      saving: isSavingNow(),
       unsaved: hasUnsavedWorkNow(),
     } satisfies Response).catch(() => undefined)
   }, { target: label })
 }
 
-/** Whether any window but this one holds unsaved work. */
-export async function unsavedWorkElsewhere(): Promise<boolean> {
+/** Whether any window but this one holds unsaved work or is mid-save. */
+export async function workElsewhere(): Promise<ElsewhereWork> {
   let unlisten: UnlistenFn | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
+  let saving = false
+  let unsaved = false
 
   try {
     const requester = getCurrentWindow().label
@@ -34,42 +45,58 @@ export async function unsavedWorkElsewhere(): Promise<boolean> {
     )
 
     if (pending.size === 0) {
-      return false
+      return { saving: false, unsaved: false }
     }
 
     const id = crypto.randomUUID()
-    let finish: (unsaved: boolean) => void = () => undefined
-    const answer = new Promise<boolean>((resolve) => {
+    let finish: (work: ElsewhereWork) => void = () => undefined
+    const answer = new Promise<ElsewhereWork>((resolve) => {
       finish = resolve
     })
 
-    unlisten = await listen<Response>(RESPONSE_EVENT, ({ payload }) => {
-      if (payload.id !== id || !pending.delete(payload.label)) {
+    const answered = (label: string, work: { saving?: boolean; unsaved: boolean }) => {
+      if (!pending.delete(label)) {
         return
       }
 
-      if (payload.unsaved !== false) {
-        finish(true)
-      } else if (pending.size === 0) {
-        finish(false)
+      saving ||= Boolean(work.saving)
+      unsaved ||= work.unsaved
+
+      if (pending.size === 0 || (saving && unsaved)) {
+        finish({ saving, unsaved })
+      }
+    }
+
+    unlisten = await listen<Response>(RESPONSE_EVENT, ({ payload }) => {
+      if (payload.id === id) {
+        answered(payload.label, { saving: payload.saving, unsaved: payload.unsaved !== false })
       }
     }, { target: requester })
 
     // An unresponsive or reloading window cannot vouch for its work, so keep
     // the discard confirmation when its answer is missing.
-    timer = setTimeout(() => finish(true), 1_500)
+    timer = setTimeout(() => finish({ saving, unsaved: true }), 1_500)
     for (const label of pending) {
+      // Unreachable, it cannot vouch for its work either; the rest still say
+      // whether any of them is saving.
       void emitTo(label, REQUEST_EVENT, { id, requester } satisfies Request)
-        .catch(() => finish(true))
+        .catch(() => answered(label, { unsaved: true }))
     }
 
     return await answer
   } catch {
-    return true
+    return { saving, unsaved: true }
   } finally {
     clearTimeout(timer)
     unlisten?.()
   }
+}
+
+/** Whether any window but this one holds unsaved work. */
+export async function unsavedWorkElsewhere(): Promise<boolean> {
+  const { saving, unsaved } = await workElsewhere()
+
+  return saving || unsaved
 }
 
 export async function updateNeedsConfirmation(

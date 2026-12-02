@@ -77,6 +77,7 @@ type AppMenuProps = AppMenuActions & {
   onSplit?: () => void
   onCompress?: () => void
   saveHint?: string
+  saving?: boolean
 }
 
 export function AppMenu({
@@ -101,6 +102,7 @@ export function AppMenu({
   onCompress,
   recentFiles,
   saveHint,
+  saving = false,
 }: AppMenuProps) {
   const { t } = useTranslation()
 
@@ -216,17 +218,23 @@ export function AppMenu({
               {formatShortcut(shortcuts.saveAll)}
             </DropdownMenuShortcut>
           </DropdownMenuItem>
-          <DropdownMenuItem
-            data-action="save-as"
-            disabled={!onSaveAs}
-            onClick={onSaveAs}
+          <HintTooltip
+            label={saving ? t("annotate.savingHint") : undefined}
+            side="right"
           >
-            <Upload />
-            {t("menu.saveAs")}
-            <DropdownMenuShortcut>
-              {formatShortcut(shortcuts.saveAs)}
-            </DropdownMenuShortcut>
-          </DropdownMenuItem>
+            <DropdownMenuItem
+              className="data-disabled:pointer-events-auto"
+              data-action="save-as"
+              disabled={!onSaveAs || saving}
+              onClick={onSaveAs}
+            >
+              <Upload />
+              {t("menu.saveAs")}
+              <DropdownMenuShortcut>
+                {formatShortcut(shortcuts.saveAs)}
+              </DropdownMenuShortcut>
+            </DropdownMenuItem>
+          </HintTooltip>
           <DropdownMenuItem
             data-action="close-all"
             disabled={!canCloseAll}

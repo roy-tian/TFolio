@@ -26,7 +26,7 @@ describe("TFolio sidebar resizing", () => {
     await refreshApp()
   })
 
-  it("takes more columns only once a widening drag rests, never every count on the way", async () => {
+  it("debounces widening while dragging and settles immediately on release", async () => {
     // Made before the document's column makes its own: observers hear of a
     // resize in the order they were made, so this one times each resize just
     // before the column starts its wait.
@@ -44,11 +44,14 @@ describe("TFolio sidebar resizing", () => {
     // wait, as on a loaded machine, is a rest of its own: each count the
     // column takes while the drag is held, and how long after the last
     // resize it took it.
-    const changes = await browser.executeAsync(
+    const result = await browser.executeAsync(
       (
         selector: string,
         scope: string,
-        done: (changes: { columns: string; afterResize: number }[]) => void,
+        done: (result: {
+          afterRelease: string
+          changes: { columns: string; afterResize: number }[]
+        }) => void,
       ) => {
         const probe = window as Window & { __resized?: number; __resizes?: ResizeObserver }
         const edge = document.querySelector<HTMLElement>(selector)!
@@ -62,12 +65,12 @@ describe("TFolio sidebar resizing", () => {
 
         probe.__resizes!.observe(column.closest("[role='navigation']")!)
         new MutationObserver(() => {
-          const columns = column.getAttribute("data-thumbnail-columns")!
+          const next = column.getAttribute("data-thumbnail-columns")!
 
-          if (held && columns !== shown) {
-            changes.push({ afterResize: performance.now() - probe.__resized!, columns })
+          if (held && next !== shown) {
+            changes.push({ afterResize: performance.now() - probe.__resized!, columns: next })
           }
-          shown = columns
+          shown = next
         }).observe(column, { attributeFilter: ["data-thumbnail-columns"] })
 
         edge.dispatchEvent(
@@ -101,7 +104,15 @@ describe("TFolio sidebar resizing", () => {
                 clientY: start.y,
               }),
             )
-            done(changes)
+            // Two frames after release, well inside the drag's settle wait.
+            requestAnimationFrame(() =>
+              requestAnimationFrame(() =>
+                done({
+                  afterRelease: column.getAttribute("data-thumbnail-columns")!,
+                  changes,
+                }),
+              ),
+            )
           }
         }
 
@@ -111,10 +122,8 @@ describe("TFolio sidebar resizing", () => {
       activeSidebar,
     )
 
-    expect(changes.filter(({ afterResize }) => afterResize < SETTLE_MS)).toEqual([])
-    await browser.waitUntil(async () => (await columns()) === 3, {
-      timeoutMsg: "the rested sidebar never took its columns",
-    })
+    expect(result.changes.filter(({ afterResize }) => afterResize < SETTLE_MS)).toEqual([])
+    expect(result.afterRelease).toBe("3")
   })
 
   it("takes the columns of a double-click's widening at once", async () => {

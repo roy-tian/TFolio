@@ -3,6 +3,7 @@ mod archive;
 mod commands;
 mod compress;
 mod encode;
+mod export_dialog;
 mod files;
 mod paths;
 

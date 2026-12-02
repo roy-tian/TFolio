@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from "react"
 
 import type { RenderEpochs } from "@/lib/annotations"
-import { copyPlainText } from "@/lib/clipboard"
+import { copiesThroughApp, copyWhenRead } from "@/lib/clipboard"
 import { pagePlainText } from "@/lib/documentText"
 import { isAbortError } from "@/lib/pageWork"
 import {
@@ -88,12 +88,24 @@ export function useSelectionPageText({ active, documentId, textEpochs, viewerRef
           }
 
           // Dropped with the selection, or for an edit, after a copy took it.
-          return isAbortError(error) && awaited.has(pageNumber) && !closed
-            ? read(pageNumber)
-            : ""
+          if (isAbortError(error) && awaited.has(pageNumber) && !closed) {
+            return read(pageNumber)
+          }
+
+          // Failed under a copy once its tab let go, most likely with its
+          // document closed: what is left is worse than none, as with a
+          // select-all.
+          if (closed && awaited.has(pageNumber)) {
+            throw error
+          }
+
+          return ""
         },
       )
 
+      // Only a copy waiting on it hears a failure; a read no one awaits
+      // (a selection followed, spans standing in) must not go unhandled.
+      pending.catch(() => undefined)
       texts.set(key, pending)
       reads.set(key, controller)
 
@@ -177,7 +189,7 @@ export function useSelectionPageText({ active, documentId, textEpochs, viewerRef
         : selectedPagesText(document.getSelection(), viewer)
 
       // Nothing to write: the WebView's own copy is no worse than emptying
-      // the clipboard.
+      // the clipboard (on Windows, `routeLeftoverCopies` writes it).
       if (text === null || text === "") {
         return
       }
@@ -186,14 +198,15 @@ export function useSelectionPageText({ active, documentId, textEpochs, viewerRef
       // own way, not in PDFium's form.
       event.preventDefault()
 
-      if (typeof text === "string" && event.clipboardData) {
+      if (typeof text === "string" && event.clipboardData && !copiesThroughApp()) {
         event.clipboardData.setData("text/plain", text)
 
         return
       }
 
-      // A page still being read: the event's clipboard closes with this handler.
-      void Promise.resolve(text).then(copyPlainText)
+      // A page still being read, or a copy the app writes itself: the event's
+      // clipboard closes with this handler.
+      copyWhenRead(text)
     }
 
     // An edit moves epochs under a standing selection with no selectionchange
@@ -211,8 +224,14 @@ export function useSelectionPageText({ active, documentId, textEpochs, viewerRef
       closed = true
       cancelAnimationFrame(frame)
 
-      for (const controller of reads.values()) {
-        controller.abort()
+      // A copy waiting on a page outlives its tab going to the back.
+      for (const [key, controller] of reads) {
+        const pageNumber = Number.parseInt(key)
+
+        // An earlier version of an awaited page is no copy's.
+        if (!awaited.has(pageNumber) || key !== keyOf(pageNumber)) {
+          controller.abort()
+        }
       }
 
       unregister()

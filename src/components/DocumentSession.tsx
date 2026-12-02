@@ -70,6 +70,7 @@ import {
   defaultRectStyle,
   defaultTextNoteStyle,
   HIGHLIGHT_OPACITY,
+  isNoteFontManaged,
   isNoteFontMissing,
   readStoredHighlightColor,
   readStoredRectStyle,
@@ -88,8 +89,9 @@ import {
   type RectStyle,
   type TextNoteStyle,
 } from "@/lib/annotations"
+import { readAdminPolicy } from "@/lib/adminPolicy"
 import type { AskBatchLimit } from "@/lib/batchLimits"
-import { copyPlainText } from "@/lib/clipboard"
+import { copyWhenRead } from "@/lib/clipboard"
 import { hasLayerOverWorkspace } from "@/lib/contextMenu"
 import { panelElementId, tabElementId } from "@/lib/documentTabs"
 import { documentPlainText } from "@/lib/documentText"
@@ -167,7 +169,8 @@ import {
   anchorOnPage,
   editAnchor,
   editAnchorCorrection,
-  type EditAnchor,
+  planStructureScroll,
+  type StructureScrollPlan,
 } from "@/lib/viewportAnchor"
 import { CONTENT_PADDING_X, CONTENT_PADDING_Y } from "@/lib/zoom"
 
@@ -190,6 +193,8 @@ export type DocumentSessionHandle = {
   hasUnsavedWorkNow: () => boolean
   /** Whether a save could only write a copy, never the document's own file. */
   isCopyOnlyNow: () => boolean
+  /** Whether a write to disk is currently in flight for this document. */
+  isSavingNow: () => boolean
   openCompress: () => void
   openExportImages: () => void
   openFitA4: () => void
@@ -260,6 +265,7 @@ type DocumentSessionProps = {
   /** Whether this document may now be written back over its own file. Only the
       session can say: the workspace cannot see what makes it export-only. */
   onSavableChange: (documentId: number, canSave: boolean) => void
+  onSavingChange: (documentId: number, saving: boolean) => void
   /** An export that gave a document its first file: the tab now stands for
       that file, not for the bytes it opened from. */
   onSourceChange: (
@@ -275,6 +281,7 @@ type DocumentSessionProps = {
 }
 
 const NO_FILES: ReadonlySet<number> = new Set()
+const SLOW_SAVE_NOTICE_MS = 400
 
 function closePdf(documentId: number) {
   void invoke("close_pdf", { documentId }).catch(() => undefined)
@@ -299,6 +306,7 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
       onMenuStateChange,
       onOpenedA4,
       onSavableChange,
+      onSavingChange,
       onSourceChange,
       recentPath,
       saveAsDefaultName,
@@ -308,6 +316,15 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
   ) {
     const { t } = useTranslation()
     const macOS = isMacOS()
+    const activeRef = useRef(active)
+    activeRef.current = active
+    const fileNameRef = useRef(fileName)
+    fileNameRef.current = fileName
+    const slowSaveTimerRef = useRef<number | null>(null)
+    const slowSaveShownRef = useRef(false)
+    const [slowSaveShown, setSlowSaveShown] = useState(false)
+    const saveTargetNameRef = useRef<string | undefined>(undefined)
+    const combinedReopeningRef = useRef(false)
     const [pdfDocument, setPdfDocument] = useState<PdfDocumentInfo>(openedDocument)
     const [saveRequired, setSaveRequired] = useState(initialSaveRequired)
     const saveRequiredRef = useRef(initialSaveRequired)
@@ -428,25 +445,48 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
     // it, any of which can also change a fit's scale or the column's width.
     // Left alone, the kept scroll offsets would show another page, or slide a
     // zoomed one off centre; the view holds it there instead.
-    const editAnchorRef = useRef<EditAnchor | null>(null)
+    const editScrollPlanRef = useRef<StructureScrollPlan | null>(null)
 
     useLayoutEffect(() => {
-      const anchor = editAnchorRef.current
+      const plan = editScrollPlanRef.current
       const viewer = viewerRef.current
 
-      editAnchorRef.current = null
+      editScrollPlanRef.current = null
 
-      if (!anchor || !viewer) {
+      if (!plan || !viewer) {
+        return
+      }
+
+      if (plan.kind === "snap") {
+        const page = viewer.querySelector<HTMLElement>(
+          `[data-page-number="${plan.reading}"]`,
+        )
+
+        if (!page) {
+          return
+        }
+
+        const target = page.closest<HTMLElement>("[data-book-spread]") ?? page
+        const scrollMarginTop =
+          Number.parseFloat(getComputedStyle(target).scrollMarginTop) || 0
+        const deltaTop =
+          target.getBoundingClientRect().top -
+          scrollMarginTop -
+          viewerReadingBounds(viewer).top
+
+        // Unconditional assignment stops an in-flight smooth jump before it
+        // settles past the moved target page.
+        viewer.scrollTop = Math.round(viewer.scrollTop + deltaTop)
         return
       }
 
       const page = viewer.querySelector<HTMLElement>(
-        `[data-page-number="${anchor.pageNumber}"]`,
+        `[data-page-number="${plan.anchor.pageNumber}"]`,
       )
 
       if (page) {
         const correction = editAnchorCorrection(
-          anchor,
+          plan.anchor,
           page.getBoundingClientRect(),
           viewerColumnAxis(viewer),
         )
@@ -737,7 +777,7 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
       const read = readDocumentText()
 
       read.copying = true
-      void read.text.then(copyPlainText).catch(() => undefined)
+      copyWhenRead(read.text)
     }, [readDocumentText])
     // The page views' half of a select-all; the previews' half is the page
     // selection above, and focus decides which of the two answers.
@@ -916,8 +956,21 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
           // The one refusal with a way out: nothing installed can draw this text,
           // and the reader can fetch something that will.
           if (isNoteFontMissing(error)) {
-            setUnfontedEdit(command ?? null)
-            setNoteFontOffer("noteFontMissing")
+            // No offer to fetch what the administrator has turned off. A
+            // structure edit while the policy is read has let the note go.
+            const offer = noteFontOfferRef.current
+            void readAdminPolicy().then((policy) => {
+              if (offer !== noteFontOfferRef.current) {
+                return
+              }
+
+              if (policy.disableDownloads) {
+                notice.raise("noteFontBlocked")
+              } else {
+                setUnfontedEdit(command ?? null)
+                setNoteFontOffer("noteFontMissing")
+              }
+            })
             return
           }
 
@@ -926,7 +979,11 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
         [notice],
       ),
       onExportError: useCallback(
-        (error: unknown) => notice.raise(exportFailureNotice(error)),
+        (error: unknown) => {
+          if (mountedRef.current) {
+            notice.raise(exportFailureNotice(error))
+          }
+        },
         [notice],
       ),
       // Save As moves the document to its destination, the tab's name and the
@@ -951,15 +1008,70 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
           onSourceChange(documentId, outcome.path, next.signatures)
 
           if (current.hasForeignPages && !savingForCloseRef.current) {
+            combinedReopeningRef.current = true
             onCombinedSaved(documentId)
           }
         },
         [onCombinedSaved, onSourceChange],
       ),
-      onSaveError: useCallback(
-        () => notice.raise("saveFailed"),
+      onSaveStart: useCallback(
+        (targetName?: string) => {
+          if (slowSaveTimerRef.current !== null) {
+            window.clearTimeout(slowSaveTimerRef.current)
+          }
+
+          slowSaveShownRef.current = false
+          setSlowSaveShown(false)
+          combinedReopeningRef.current = false
+          saveTargetNameRef.current = targetName
+          slowSaveTimerRef.current = window.setTimeout(() => {
+            slowSaveTimerRef.current = null
+            slowSaveShownRef.current = true
+            setSlowSaveShown(true)
+            notice.raise("saving", {
+              values: { name: saveTargetNameRef.current || fileNameRef.current },
+            })
+          }, SLOW_SAVE_NOTICE_MS)
+        },
         [notice],
       ),
+      onSaveEnd: useCallback(
+        (outcome: "saved" | "failed" | "cancelled", targetName?: string) => {
+          if (slowSaveTimerRef.current !== null) {
+            window.clearTimeout(slowSaveTimerRef.current)
+            slowSaveTimerRef.current = null
+          }
+
+          const wasSlow = slowSaveShownRef.current
+          const resolvedName =
+            targetName || saveTargetNameRef.current || fileNameRef.current
+          slowSaveShownRef.current = false
+          setSlowSaveShown(false)
+          saveTargetNameRef.current = undefined
+
+          if (!wasSlow || !mountedRef.current) {
+            return
+          }
+
+          if (
+            outcome === "saved" &&
+            !combinedReopeningRef.current &&
+            !savingForCloseRef.current
+          ) {
+            notice.raise("saved", { values: { name: resolvedName } })
+          } else {
+            notice.retract(["saving"])
+          }
+        },
+        [notice],
+      ),
+      // A save the tab's close stopped fails after the tab, and its notices,
+      // are gone: nothing is left to show the failure on.
+      onSaveError: useCallback(() => {
+        if (mountedRef.current) {
+          notice.raise("saveFailed")
+        }
+      }, [notice]),
       onStashesDropped: useCallback(
         (stashIds: number[]) => {
           thumbnailIdentityRef.current = forgetStashes(
@@ -1021,7 +1133,7 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
                   viewer?.querySelectorAll<HTMLElement>("[data-page-number]") ?? [],
                 ).find((candidate) => candidate.getBoundingClientRect().bottom > readingTop)
 
-            editAnchorRef.current =
+            const anchor =
               page && viewer
                 ? editAnchor(
                     Number(page.dataset.pageNumber),
@@ -1030,21 +1142,45 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
                     viewerColumnAxis(viewer),
                   )
                 : null
+
+            editScrollPlanRef.current = anchor
+              ? { anchor, kind: "anchor", reading: currentPage.get() }
+              : null
           } else if (movement) {
-            const page = pageAt(currentPage.get())
-
-            reading = followPage(movement, currentPage.get())
-
-            editAnchorRef.current =
-              page && viewer
-                ? editAnchor(
-                    reading,
-                    page.getBoundingClientRect(),
-                    readingTop,
-                    viewerColumnAxis(viewer),
-                    movement[reading - 1] !== currentPage.get(),
-                  )
+            if (activeRef.current && viewer && bounds) {
+              const visiblePageRect = (pageNumber: number) =>
+                pageAt(pageNumber)?.getBoundingClientRect() ?? null
+              const firstVisibleElement = Array.from(
+                viewer.querySelectorAll<HTMLElement>("[data-page-number]"),
+              ).find((candidate) => {
+                const box = candidate.getBoundingClientRect()
+                return box.bottom > bounds.top && box.top < bounds.bottom
+              })
+              const firstVisiblePage = firstVisibleElement
+                ? Number(firstVisibleElement.dataset.pageNumber)
                 : null
+              const jumpPage =
+                currentPage.jump && currentPage.jump.landedTop === null
+                  ? currentPage.jump.page
+                  : null
+              const plan = planStructureScroll({
+                axisX: viewerColumnAxis(viewer),
+                firstVisiblePage,
+                followPage,
+                jumpPage,
+                movement,
+                readingTop,
+                trackedPage: currentPage.get(),
+                visiblePageRect,
+              })
+
+              editScrollPlanRef.current = plan
+              reading = plan?.reading ?? followPage(movement, currentPage.get())
+            } else {
+              editScrollPlanRef.current = null
+              reading = followPage(movement, currentPage.get())
+            }
+
             zoom.followFitPage(movement)
           }
 
@@ -1092,7 +1228,7 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
           currentPage.renumbered(
             reading ??
               Math.min(Math.max(currentPage.get(), 1), Math.max(1, update.numPages)),
-            editAnchorRef.current !== null,
+            editScrollPlanRef.current !== null,
           )
           clearThumbnailSelection()
           // The page numbers on the clipboard now name other pages — unless this
@@ -1592,18 +1728,33 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
     const draftDirty = isNoteWorthKeeping(textNote.draft?.text ?? "")
     // Changes a save would keep, apart from work still running: a close
     // prompt words the two differently, and only the first has a save.
-    const hasUnsavedChangesNow = useCallback(
-      () =>
+    const hasUnsavedChangesNow = useCallback(() => {
+      if (annotations.isSavingNow() && !annotations.hasEditsAfterSaveNow()) {
+        return isNoteWorthKeeping(textNote.draft?.text ?? "") || unfontedEdit !== null
+      }
+
+      return (
         saveRequiredRef.current ||
         annotations.isDirtyNow() ||
         isNoteWorthKeeping(textNote.draft?.text ?? "") ||
-        unfontedEdit !== null,
-      [annotations, textNote.draft?.text, unfontedEdit],
-    )
+        unfontedEdit !== null
+      )
+    }, [annotations, textNote.draft?.text, unfontedEdit])
     const hasUnsavedWorkNow = useCallback(
-      () => hasUnsavedChangesNow() || annotations.hasPendingWorkNow(),
+      () =>
+        annotations.isSavingNow() ||
+        hasUnsavedChangesNow() ||
+        annotations.hasPendingWorkNow(),
       [annotations, hasUnsavedChangesNow],
     )
+
+    // Shown only once a save runs long, as its notice is: a quick one would
+    // flash a spinner. What refuses a second save reads `isSavingNow` at once.
+    const savingShown = annotations.isSaving && slowSaveShown
+
+    useEffect(() => {
+      onSavingChange(openedDocument.id, savingShown)
+    }, [onSavingChange, openedDocument.id, savingShown])
 
     useEffect(() => {
       onDirtyChange(
@@ -1666,6 +1817,10 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
     )
 
     const exportPdf = useCallback(() => {
+      if (annotations.isSavingNow()) {
+        return Promise.resolve("cancelled" as const)
+      }
+
       // Its own name is the one suggestion bound to be refused.
       const name = isCopyOnlyNow()
         ? `${exportBaseName.replace(/\.pdf$/i, "")}-${t("annotate.copySuffix")}.pdf`
@@ -1679,6 +1834,10 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
 
       return () => {
         mountedRef.current = false
+        if (slowSaveTimerRef.current !== null) {
+          window.clearTimeout(slowSaveTimerRef.current)
+          slowSaveTimerRef.current = null
+        }
 
         queueMicrotask(() => {
           if (!mountedRef.current && documentRef.current) {
@@ -2066,11 +2225,17 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
       // `onAnnotateError`, not as a download failure to blame a connection for.
       try {
         await invoke("download_pdf_note_font")
-      } catch {
+      } catch (error) {
         // Silent where the offer is gone: it took the held edit with it, so
         // saying the fetch failed would put back an offer with nothing to retry.
         if (offer === noteFontOfferRef.current) {
-          setNoteFontOffer("noteFontFailed")
+          if (isNoteFontManaged(error)) {
+            // No retry to offer: the policy outlasts any connection.
+            clearNoteFontOffer()
+            notice.raise("noteFontBlocked")
+          } else {
+            setNoteFontOffer("noteFontFailed")
+          }
         }
 
         return
@@ -2090,7 +2255,7 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
         setUnfontedEdit(null)
         await annotations.commit(unfontedEdit)
       }
-    }, [annotations, unfontedEdit])
+    }, [annotations, clearNoteFontOffer, notice, unfontedEdit])
 
     // Owned page content (watermark, numbers) and copies of it leave a document
     // export-only; one opened from bytes has no file to write back to at all.
@@ -2100,23 +2265,26 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
     const canSave =
       hasSourceFile &&
       annotations.isDirty &&
+      !annotations.isSaving &&
       !hasOwnedContent &&
       !hasMergedPages &&
       !hasForeignPages &&
       !signedOriginal
     // Only where the reason is not already in front of the reader. Owned page
     // content is named first — it is the stricter, less recoverable reason.
-    const saveHint = hasOwnedContent
-      ? t("annotate.saveOwnedContent")
-      : signedOriginal
-        ? t("annotate.saveSigned")
-        : hasForeignPages
-          ? t("annotate.saveForeign")
-          : hasMergedPages
-            ? t("annotate.saveMerged")
-            : hasSourceFile
-              ? undefined
-              : t("annotate.saveNoSource")
+    const saveHint = savingShown
+      ? t("annotate.savingHint")
+      : hasOwnedContent
+        ? t("annotate.saveOwnedContent")
+        : signedOriginal
+          ? t("annotate.saveSigned")
+          : hasForeignPages
+            ? t("annotate.saveForeign")
+            : hasMergedPages
+              ? t("annotate.saveMerged")
+              : hasSourceFile
+                ? undefined
+                : t("annotate.saveNoSource")
     // Whenever a document cannot overwrite its own file — sourceless, combined,
     // carrying watermark/page numbers, or an edited signed file — its toolbar
     // save button and save shortcut automatically become Save As.
@@ -2128,13 +2296,15 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
       (signedOriginal && annotations.isDirty)
     // The toolbar's button has only its tooltip to carry the reason, so a
     // Save As fallback on an existing file explains why it saves as a copy.
-    const saveLabel = !hasSourceFile
-      ? t("menu.saveAs")
-      : canSave
-        ? t("annotate.save")
-        : saveAsOnly
-          ? (saveHint ?? t("menu.saveAs"))
-          : t("annotate.nothingToSave")
+    const saveLabel = savingShown
+      ? t("annotate.savingHint")
+      : !hasSourceFile
+        ? t("menu.saveAs")
+        : canSave
+          ? t("annotate.save")
+          : saveAsOnly
+            ? (saveHint ?? t("menu.saveAs"))
+            : t("annotate.nothingToSave")
 
     // The toolbar's and menu's action, refusal included: a watermarked
     // document, or one holding copies of such pages, may only ever be exported
@@ -2148,6 +2318,10 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
     // The save key mirrors the toolbar save control: overwrite when `canSave`,
     // Save As whenever the document needs a new file, and no-op when clean.
     const saveFromKey = useCallback(() => {
+      if (annotations.isSavingNow()) {
+        return
+      }
+
       if (canSave) {
         void annotations.save()
       } else if (saveAsOnly) {
@@ -2296,6 +2470,7 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
         hasUnsavedChangesNow,
         hasUnsavedWorkNow,
         isCopyOnlyNow,
+        isSavingNow: annotations.isSavingNow,
         openCompress: () => setCompressOpen(true),
         openExportImages: () => setImageExportOpen(true),
         openFitA4: () => setA4Open(true),
@@ -2352,6 +2527,7 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
         hasUnsavedChangesNow,
         hasUnsavedWorkNow,
         isCopyOnlyNow,
+        annotations.isSavingNow,
         openPageNumbersDialog,
         openWatermarkDialog,
         redoStep,
@@ -2441,6 +2617,7 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
         onSaveAs={() => void exportPdf()}
         onSplit={() => setSplitOpen(true)}
         saveHint={saveHint}
+        saving={savingShown}
       />
     )
 
@@ -2482,6 +2659,7 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
           onRedo={redoStep}
           onUndo={undoStep}
           saveLabel={saveLabel}
+          saving={savingShown}
           searchOpen={search.searchOpen}
           tool={{
             activeTool,
@@ -2706,6 +2884,7 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
               />
               <PdfViewerLayout
                 padding={padding}
+                pageKeys={thumbnailKeys}
                 documentId={pdfDocument.id}
                 drafts={rectTool.drafts}
                 notes={textNote.previews}

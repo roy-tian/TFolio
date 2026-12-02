@@ -4,8 +4,9 @@ import type { TextLine } from "@/lib/textSelectionLayout"
 import { textPage, textPagesIn } from "@/lib/textSelectionPage"
 
 /** PDFium's text for a page: at once when it has been read, else a promise
-    that settles with "" rather than rejecting. Only a read a copy will `wait`
-    for goes ahead of the renders and outlives the selection moving on. */
+    that settles with "" on failure, rejecting only for a read a copy waits on
+    once its tab let go. Only a read a copy will `wait` for goes ahead of the
+    renders and outlives the selection moving on. */
 export type PageTextReader = (pageNumber: number, wait: boolean) => string | Promise<string>
 
 const readers = new WeakMap<Element, PageTextReader>()

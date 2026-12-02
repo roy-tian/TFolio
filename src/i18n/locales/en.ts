@@ -79,6 +79,29 @@ const en = {
       "An edit or export is still running on an open document. Quitting stops it.",
     stopAndClose: "Stop and close",
     stopAndQuit: "Stop and quit",
+    saving: "Saving",
+    savingCloseTitle: "Close before saving finishes?",
+    savingQuitTitle: "Quit before saving finishes?",
+    savingTabDescription:
+      "This document is still being saved. Closing its tab now will interrupt saving and may leave recent changes unsaved.",
+    savingTabsDescription:
+      "One or more of these documents are still being saved. Closing their tabs now will interrupt saving and may leave recent changes unsaved.",
+    savingAllDescription:
+      "One or more open documents are still being saved. Closing them now will interrupt saving and may leave recent changes unsaved.",
+    savingWindowDescription:
+      "One or more open documents are still being saved. Closing the window now will interrupt saving and may leave recent changes unsaved.",
+    savingQuitDescription:
+      "One or more open documents are still being saved. Quitting now will interrupt saving and may leave recent changes unsaved.",
+    savingQuitElsewhereDescription:
+      "Another window is still saving a document. Quitting now will interrupt saving and may leave recent changes unsaved.",
+    savingAndUnsavedQuitDescription:
+      "A document is still being saved, and other changes have not been saved yet. Quitting now will interrupt saving and discard unsaved changes.",
+    waitForSave: "Wait for save",
+    closeTabWhileSaving: "Close tab anyway",
+    closeTabsWhileSaving: "Close tabs anyway",
+    closeAllWhileSaving: "Close all anyway",
+    closeWindowWhileSaving: "Close window anyway",
+    quitWhileSaving: "Quit anyway",
     moveToNewWindow: "Move to new window",
     hoverTitle: "Drop to move \u201c{{name}}\u201d here",
     hoverHint: "Its pages, edits, and history come with it",
@@ -331,6 +354,8 @@ const en = {
     noteFontFetch: "Download",
     noteFontFetching: "Downloading…",
     noteFontFailed: "The font could not be downloaded. Check the connection and try again.",
+    noteFontBlocked:
+      "No installed font can draw this text, and your administrator has turned off font downloads.",
     textNote: "Add a note",
     textNoteInput: "Note text",
     textNoteColor: "Text color",
@@ -345,6 +370,9 @@ const en = {
     saveOwnedContent:
       "A document with a watermark or page numbers added this session can only be exported as a copy — they cannot be lifted once the file is closed",
     saveFailed: "This PDF could not be saved.",
+    saving: "Saving {{name}}…",
+    saved: "Saved {{name}}",
+    savingHint: "Saving in progress…",
     exportFilter: "PDF file",
     exportFailed: "This PDF could not be exported.",
     exportTargetOpen:
@@ -488,8 +516,12 @@ const en = {
     fileTooLarge: "PDF files must be no larger than 512 MiB.",
     invalidFile: "Please choose a PDF, image, or Word document.",
     openFailed: "This file could not be opened.",
+    notAPdf:
+      "This file is not a PDF TFolio can read. If your organization encrypts documents, ask your administrator to let TFolio open them.",
+    copyFailed:
+      "The text could not be copied. The clipboard may be in use by another program or blocked by your organization.",
     wordUnavailable:
-      "Opening Word documents needs Word, WPS, or LibreOffice installed.",
+      "Opening Word documents needs Word or LibreOffice installed.",
     wordConverting: "Converting {{name}} to PDF…",
     wordConvertStop: "Stop",
     wordConvertStopping: "Stopping…",
@@ -557,7 +589,11 @@ const en = {
     adding: "Reading the files…",
     unreadable_one: "{{names}} could not be read.",
     unreadable_other: "{{count}} files could not be read: {{names}}.",
-    converterMissing: "Adding Word documents needs Word, WPS, or LibreOffice installed.",
+    notPdf_one:
+      "{{names}} is not a PDF TFolio can read. If your organization encrypts documents, ask your administrator to let TFolio open them.",
+    notPdf_other:
+      "{{count}} files are not PDFs TFolio can read: {{names}}. If your organization encrypts documents, ask your administrator to let TFolio open them.",
+    converterMissing: "Adding Word documents needs Word or LibreOffice installed.",
     tooManyFiles: "At most 256 files, 512 MiB in all, can be added at once.",
     merging: "[{{current}}/{{total}}] {{name}}",
     limitTitle: "Too many files for one go",
@@ -670,6 +706,7 @@ const en = {
     downloading: "Downloading…",
     checking: "Checking for updates…",
     checkFailed: "Could not check for updates.",
+    updatesManaged: "Updates are managed by your administrator.",
     openReleases: "Download manually",
     copyright: "Copyright © 2026 Roy Tian",
   },

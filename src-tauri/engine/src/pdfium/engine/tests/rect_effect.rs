@@ -484,3 +484,57 @@ fn rejects_an_unusable_rectangle_effect() {
         "a refused effect should leave no annotation behind"
     );
 }
+
+#[test]
+#[ignore = "requires `bun run pdfium:download`"]
+fn places_rectangle_effect_inside_cropped_page_origin() {
+    let engine = test_engine();
+    // Stripes filling CropBox [100 150 500 750] (400x600 visible).
+    let mut content = "0 0 0 rg\n".to_string();
+    for left in (100..500).step_by(4) {
+        content.push_str(&format!("{left} 150 2 600 re f\n"));
+    }
+    let contents_obj = format!(
+        "4 0 obj\n<< /Length {} >>\nstream\n{content}endstream\nendobj\n",
+        content.len()
+    );
+    let pdf = build_pdf(&[
+        "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n".to_string(),
+        "2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n".to_string(),
+        "3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 800 1000] /CropBox [100 150 500 750] /Contents 4 0 R >>\nendobj\n".to_string(),
+        contents_obj,
+    ]);
+    let document = engine
+        .open(pdf)
+        .expect("PDFium should open the cropped striped PDF");
+    let before = engine
+        .render_bitmap(document.id, 1, 400, MAX_RENDER_WIDTH)
+        .expect("PDFium should render before")
+        .into_rgb8();
+
+    // Target visible region [100..300] x [150..450] (0.25..0.75 of 400x600).
+    engine
+        .add_rect_effect(
+            document.id,
+            1,
+            &quad(100.0, 150.0, 200.0, 300.0),
+            &rect_effect(RectEffectKind::Mosaic, 12.0),
+        )
+        .expect("PDFium should add the mosaic effect");
+
+    let after = engine
+        .render_bitmap(document.id, 1, 400, MAX_RENDER_WIDTH)
+        .expect("PDFium should render after")
+        .into_rgb8();
+
+    // Rendered bitmap is 400x600, so 1px == 1pt; leave a 4px border around the band.
+    let (inside, outside) = pixel_difference(&before, &after, (96, 146, 304, 454));
+    assert!(
+        inside > 0,
+        "the mosaic effect did not modify the requested region"
+    );
+    assert_eq!(
+        outside, 0,
+        "the mosaic effect bled outside the cropped page bounds (offset)"
+    );
+}

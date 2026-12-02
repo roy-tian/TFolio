@@ -109,8 +109,19 @@
 - Path-based opens and file sources require `ensure_approved` except in e2e.
   Approval must come from Rust-observed OS paths, dialogs, or the separate recent-files store.
 - Editable settings must never approve paths: an approved open also binds a later save destination.
+- Administrator policies (`HKLM\SOFTWARE\Policies\TFolio`, `policy.rs`, read once per launch)
+  only turn features off, refused in the Rust commands concerned: none approves a path or names
+  an address.
 - `export_pdf` reduces suggested names with `Path::file_name()`; `save_pdf` uses only the
   recorded source.
+- Export dialogs return only their own extension, added to any other name typed, and ask again
+  where that name is taken (`export_dialog.rs`): a document-control agent encrypts by extension,
+  so a PDF saved as `.txt` would be written in the clear.
+- A document-control agent trusts tfolio.exe wherever its folder is copied, so nothing the
+  reader can set may choose what it loads: release builds read no `PDFIUM_LIB_PATH` or
+  `TFOLIO_FONT_PATH`, and a Windows release binds only the `pdfium.dll` whose SHA-256
+  `build.rs` took from `resources/pdfium`, hashed through a handle that refuses writes, renames
+  and deletes until it is loaded. Signing that DLL would need the hash taken after.
 
 ## WebView UI
 
@@ -145,6 +156,12 @@
   a language, never a country, and each language is named in itself.
 - Fetch what a copy writes when the selection is made: WebKit refuses a clipboard write that
   awaits IPC long after the keypress.
+- WebView2 acts from msedgewebview2.exe, beyond a document-control agent's hold on TFolio: on
+  Windows every copy is written by Rust (`write_clipboard_text`), a refused one reported and
+  never retried in the WebView, and release builds turn its browser keys off (`browser_keys.rs`),
+  its print preview able to save the pages on screen as a PDF. Release builds also drop every
+  `WEBVIEW2_*` variable and refuse to start with `edge-webview-switches` in any argument
+  (`webview_overrides.rs`): a debugging port or another runtime hands the page to any process.
 - A menu entry that starts an edit in place unmounts its menu content on close (no fade) and
   answers `finalFocus` false: a Base UI menu still fading holds focus, and takes it back from
   the field, whose blur ends the edit.
@@ -286,8 +303,14 @@
 - Images and Word files open as converted, sourceless in-memory PDFs, recorded as
   `DocumentFile::Converted` so opening the source again finds their tab until Save As binds a PDF.
   `openSources.ts` mirrors the engine's `MERGE_IMAGE_EXTENSIONS`.
-- Convert only through installed suites (Word, WPS, LibreOffice; Windows stops at WPS), detected
-  without starting one; e2e passes `WordSuites::Absent`.
+- Convert only through installed suites (Word, then LibreOffice; Windows has Word alone), detected
+  without starting one; e2e passes `WordSuites::Absent`. WPS is never offered: a document-control
+  agent that lets Word through need not let it.
+- Windows drives Word over COM from this process (`word_com.rs`), never through a script:
+  script policies, constrained language mode and document-control agents stop PowerShell. A call
+  past its time, or one the reader stops, is cancelled (`CoCancelCall`, the wait in `watch.rs`);
+  Word, which this run did not spawn, is never killed, and may still write after a cancel, so
+  each batch and engine names its files apart.
 - Suites read a staged copy, never the reader's file. Kill only processes this run spawned, never
   by name; a non-PDF output refuses that file.
 
@@ -300,9 +323,9 @@
 
 ## Updates
 
-- Check updates at startup and whenever About opens, in Rust and never in e2e; no command takes a
-  URL. Keep the endpoint and verifying key in `tauri.conf.json`; exclude updater commands from
-  WebView capabilities.
+- Check updates at startup and whenever About opens, in Rust, never in e2e or under the
+  administrator's `DisableUpdates` policy; no command takes a URL. Keep the endpoint and verifying
+  key in `tauri.conf.json`; exclude updater commands from WebView capabilities.
 - Installing an update restarts the process and discards unsaved work in every window. Confirm if
   any window has unsaved work or cannot answer. Refuse in debug builds: without a bundle type under
   `target/`, the plugin falls back to replacing the running binary itself.

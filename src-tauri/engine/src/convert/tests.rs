@@ -53,6 +53,9 @@ struct Log {
     opened: Vec<&'static str>,
     conversions: usize,
     finished: usize,
+    /// Every job each engine was handed, in order.
+    staged: Vec<PathBuf>,
+    outputs: Vec<PathBuf>,
 }
 
 #[derive(Clone)]
@@ -80,6 +83,12 @@ impl ConvertSession for FakeSession {
         let mut results = Vec::with_capacity(jobs.len());
 
         for job in jobs {
+            {
+                let mut log = self.log.lock().unwrap();
+                log.staged.push(job.staged.clone());
+                log.outputs.push(job.output.clone());
+            }
+
             if cancelled() {
                 results.push(Err("stopped by the reader".into()));
                 continue;
@@ -637,11 +646,12 @@ fn the_same_path_twice_in_one_batch_is_one_conversion() {
     assert_eq!(log.lock().unwrap().conversions, 1);
 }
 
-// The PowerShell engine's whole result protocol rides the child's stdout, and
-// `wait_with_output` reads nothing when nothing was piped — this pins that.
+// The AppleScript and LibreOffice engines read why a run failed from its
+// captured output, and `wait_with_output` reads nothing when nothing was
+// piped — this pins that.
 #[test]
 fn a_child_answers_on_captured_stdout() {
-    // `cmd` on Windows, where the engine lives; `sh` everywhere tests run.
+    // `cmd` on Windows, `sh` everywhere else tests run.
     let mut command = if cfg!(windows) {
         let mut command = std::process::Command::new("cmd");
         command.args(["/c", "echo probe-answer"]);
@@ -815,51 +825,51 @@ fn versioned_opt_installs_are_listed_newest_first() {
 }
 
 #[test]
-fn a_script_that_never_answered_names_why_on_stderr() {
-    fn output(stderr: Vec<u8>) -> std::process::Output {
-        std::process::Output {
-            status: std::process::ExitStatus::default(),
-            stdout: Vec::new(),
-            stderr,
-        }
-    }
-
-    // A quiet, successful silence is nobody's note.
-    assert_eq!(super::unanswered_note(&output(Vec::new()), false), "");
-
-    let refused = output(b"New-Object : COM class factory failed\r\n".to_vec());
-    assert_eq!(
-        super::unanswered_note(&refused, false),
-        ": New-Object : COM class factory failed"
-    );
-
-    // A wall of red is trimmed to the first readable stretch.
-    let wall = output(vec![b'x'; 500]);
-    assert_eq!(super::unanswered_note(&wall, false).chars().count(), 202);
-}
-
-#[test]
-fn a_killed_run_names_no_exit_status_of_its_own() {
-    fn failure() -> std::process::ExitStatus {
-        #[cfg(unix)]
-        {
-            std::os::unix::process::ExitStatusExt::from_raw(1 << 8)
-        }
-
-        #[cfg(windows)]
-        {
-            std::os::windows::process::ExitStatusExt::from_raw(1)
-        }
-    }
-
-    let killed = std::process::Output {
-        status: failure(),
-        stdout: Vec::new(),
-        stderr: Vec::new(),
+fn each_engine_and_each_batch_writes_names_of_its_own() {
+    let scratch = Scratch::new("names");
+    let converter = WordConverter::at_directory(scratch.path().to_path_buf());
+    let refusing = EnginePlan {
+        refuses: vec!["late"],
+        ..word_engine()
+    };
+    let libreoffice = EnginePlan {
+        name: "libreoffice",
+        ..word_engine()
     };
 
-    // The status a kill leaves behind is this app's doing, not the script's
-    // reason; a run that died on its own still gets to name its exit status.
-    assert_eq!(super::unanswered_note(&killed, true), "");
-    assert_eq!(super::unanswered_note(&killed, false), ": exit status 1");
+    let source = scratch.document("late.docx", "late");
+    let (entries, log) = run(
+        &converter,
+        &[EngineKind::Word, EngineKind::LibreOffice],
+        slice::from_ref(&source),
+        &[refusing.clone(), libreoffice],
+    );
+    let outputs = log.lock().unwrap().outputs.clone();
+
+    // A Word still writing after its call was cancelled must not land on the
+    // PDF the next engine wrote.
+    assert_eq!(outputs.len(), 2);
+    assert_ne!(outputs[0], outputs[1]);
+    assert_eq!(
+        converted(&entries.expect("LibreOffice converts it")),
+        vec![Some(outputs[1].clone())]
+    );
+
+    // Refused everywhere, so nothing is cached and the next batch stages again,
+    // under a name an earlier batch's Word cannot still be holding open.
+    let refused = scratch.document("refused.docx", "late");
+    let (_, earlier) = run(
+        &converter,
+        &[EngineKind::Word],
+        slice::from_ref(&refused),
+        slice::from_ref(&refusing),
+    );
+    let (_, later) = run(
+        &converter,
+        &[EngineKind::Word],
+        slice::from_ref(&refused),
+        slice::from_ref(&refusing),
+    );
+
+    assert_ne!(earlier.lock().unwrap().staged, later.lock().unwrap().staged);
 }

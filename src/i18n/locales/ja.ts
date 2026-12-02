@@ -82,6 +82,29 @@ const ja = {
       "開いている文書で編集またはエクスポートがまだ実行中です。終了すると中止されます。",
     stopAndClose: "中止して閉じる",
     stopAndQuit: "中止して終了",
+    saving: "保存中",
+    savingCloseTitle: "保存が完了する前に閉じますか？",
+    savingQuitTitle: "保存が完了する前に終了しますか？",
+    savingTabDescription:
+      "このドキュメントはまだ保存中です。今タブを閉じると保存が中断され、最近の変更が書き込まれない可能性があります。",
+    savingTabsDescription:
+      "これらのドキュメントの 1 つ以上がまだ保存中です。今タブを閉じると保存が中断され、最近の変更が書き込まれない可能性があります。",
+    savingAllDescription:
+      "開いているドキュメントの 1 つ以上がまだ保存中です。今すべて閉じると保存が中断され、最近の変更が書き込まれない可能性があります。",
+    savingWindowDescription:
+      "開いているドキュメントの 1 つ以上がまだ保存中です。今ウィンドウを閉じると保存が中断され、最近の変更が書き込まれない可能性があります。",
+    savingQuitDescription:
+      "開いているドキュメントの 1 つ以上がまだ保存中です。今終了すると保存が中断され、最近の変更が書き込まれない可能性があります。",
+    savingQuitElsewhereDescription:
+      "別のウィンドウがまだドキュメントを保存中です。今終了すると保存が中断され、最近の変更が書き込まれない可能性があります。",
+    savingAndUnsavedQuitDescription:
+      "ドキュメントがまだ保存中で、ほかにも未保存の変更があります。今終了すると保存が中断され、未保存の変更は破棄されます。",
+    waitForSave: "保存の完了を待つ",
+    closeTabWhileSaving: "このままタブを閉じる",
+    closeTabsWhileSaving: "このままタブを閉じる",
+    closeAllWhileSaving: "このまますべて閉じる",
+    closeWindowWhileSaving: "このままウィンドウを閉じる",
+    quitWhileSaving: "このまま終了",
     moveToNewWindow: "新しいウィンドウに移動",
     hoverTitle: "ドロップして「{{name}}」をここに移動",
     hoverHint: "ページ、編集内容、履歴もそのまま引き継がれます",
@@ -333,6 +356,8 @@ const ja = {
     noteFontFetch: "ダウンロード",
     noteFontFetching: "ダウンロード中…",
     noteFontFailed: "フォントをダウンロードできませんでした。接続を確認して、もう一度お試しください。",
+    noteFontBlocked:
+      "このテキストを描画できるフォントがインストールされていません。管理者によってフォントのダウンロードが無効にされています。",
     textNote: "テキスト注釈を追加",
     textNoteInput: "注釈のテキスト",
     textNoteColor: "文字の色",
@@ -347,6 +372,9 @@ const ja = {
     saveOwnedContent:
       "このセッションで透かしやページ番号を追加した文書は、コピーとしてのみエクスポートできます（ファイルを閉じると取り除けなくなるため）",
     saveFailed: "この PDF を保存できませんでした。",
+    saving: "{{name}} を保存しています…",
+    saved: "{{name}} を保存しました",
+    savingHint: "保存中…",
     exportFilter: "PDF ファイル",
     exportFailed: "この PDF をエクスポートできませんでした。",
     exportTargetOpen:
@@ -490,8 +518,12 @@ const ja = {
     fileTooLarge: "512 MiB を超える PDF ファイルは開けません。",
     invalidFile: "PDF、画像、または Word 文書を選んでください。",
     openFailed: "このファイルを開けませんでした。",
+    notAPdf:
+      "このファイルは TFolio で読み取れる PDF ではありません。組織で文書が暗号化されている場合は、TFolio で開けるよう管理者に依頼してください。",
+    copyFailed:
+      "テキストをコピーできませんでした。クリップボードが他のアプリで使用中か、管理者によって禁止されている可能性があります。",
     wordUnavailable:
-      "Word 文書を開くには、Word、WPS、または LibreOffice がインストールされている必要があります。",
+      "Word 文書を開くには、Word または LibreOffice がインストールされている必要があります。",
     wordConverting: "{{name}} を PDF に変換中…",
     wordConvertStop: "中止",
     wordConvertStopping: "中止しています…",
@@ -559,8 +591,12 @@ const ja = {
     adding: "ファイルを読み込み中…",
     unreadable_one: "{{count}} 個のファイルを読み込めませんでした: {{names}}",
     unreadable_other: "{{count}} 個のファイルを読み込めませんでした: {{names}}",
+    notPdf_one:
+      "{{names}} は TFolio で読み取れる PDF ではありません。組織で文書が暗号化されている場合は、TFolio で開けるよう管理者に依頼してください。",
+    notPdf_other:
+      "{{count}} 個のファイルは TFolio で読み取れる PDF ではありません: {{names}}。組織で文書が暗号化されている場合は、TFolio で開けるよう管理者に依頼してください。",
     converterMissing:
-      "Word 文書を追加するには、Word、WPS、または LibreOffice がインストールされている必要があります。",
+      "Word 文書を追加するには、Word または LibreOffice がインストールされている必要があります。",
     tooManyFiles: "一度に追加できるファイルは 256 個、合計 512 MiB までです。",
     merging: "[{{current}}/{{total}}] {{name}}",
     limitTitle: "一度に扱える上限を超えています",
@@ -676,6 +712,7 @@ const ja = {
     downloading: "ダウンロード中…",
     checking: "アップデートを確認中…",
     checkFailed: "アップデートを確認できませんでした。",
+    updatesManaged: "アップデートは管理者によって管理されています。",
     openReleases: "手動でダウンロード",
     copyright: "Copyright © 2026 Roy Tian",
   },

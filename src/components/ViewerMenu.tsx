@@ -16,7 +16,7 @@ import {
   ContextMenuTrigger,
 } from "@/components/ui/context-menu"
 import type { CaptureHighlight } from "@/hooks/useHighlightTool"
-import { copyPlainText } from "@/lib/clipboard"
+import { copyPlainText, copyWhenRead } from "@/lib/clipboard"
 import { popupNativeContextMenu, type NativeContextMenuItem } from "@/lib/nativeMenu"
 import type { PdfPageInfo } from "@/lib/pdf"
 import { isMacOS } from "@/lib/platform"
@@ -117,9 +117,12 @@ export function ViewerMenu({
       // if another context event lands before the native menu returns.
       let resolvedText: string | null = typeof text === "string" ? text : null
       if (typeof text !== "string") {
-        void text.then((settled) => {
-          resolvedText = settled
-        })
+        text.then(
+          (settled) => {
+            resolvedText = settled
+          },
+          () => undefined,
+        )
       }
 
       const items: NativeContextMenuItem[] = []
@@ -153,7 +156,7 @@ export function ViewerMenu({
             } else if (resolvedText !== null) {
               copyPlainText(resolvedText)
             } else if (typeof text !== "string") {
-              void text.then(copyPlainText)
+              copyWhenRead(text)
             }
             return
           }
@@ -175,11 +178,14 @@ export function ViewerMenu({
 
           selected.current = resolvedText ?? text
           if (resolvedText === null && typeof text !== "string") {
-            void text.then((settled) => {
-              if (selected.current === text) {
-                selected.current = settled
-              }
-            })
+            text.then(
+              (settled) => {
+                if (selected.current === text) {
+                  selected.current = settled
+                }
+              },
+              () => undefined,
+            )
           }
 
           setNativeFallbackPages(pagesSnapshot)
@@ -207,11 +213,14 @@ export function ViewerMenu({
     // Settled before the click, the copy writes within the click itself:
     // the clipboard refuses a write that trails its gesture.
     if (typeof text !== "string") {
-      void text.then((settled) => {
-        if (selected.current === text) {
-          selected.current = settled
-        }
-      })
+      text.then(
+        (settled) => {
+          if (selected.current === text) {
+            selected.current = settled
+          }
+        },
+        () => undefined,
+      )
     }
 
     setMenu({
@@ -253,7 +262,7 @@ export function ViewerMenu({
                     copyPlainText(selected.current)
                   } else {
                     // A page between the ends is still on its way from PDFium.
-                    void selected.current.then(copyPlainText)
+                    copyWhenRead(selected.current)
                   }
                 }}
               >

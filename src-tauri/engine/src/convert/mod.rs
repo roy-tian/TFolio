@@ -1,12 +1,15 @@
 //! Word-to-PDF conversion through the machine's own office software, in
-//! fidelity order — Word, WPS, LibreOffice; on Windows, Word and WPS alone.
+//! fidelity order — Word, then LibreOffice; on Windows, Word alone.
 
 pub(crate) mod libreoffice;
 
 #[cfg(target_os = "macos")]
 pub(crate) mod word_applescript;
+// What a Windows batch waits on Word with, built everywhere tests run.
+#[cfg(any(windows, test))]
+pub(crate) mod watch;
 #[cfg(windows)]
-pub(crate) mod word_powershell;
+pub(crate) mod word_com;
 
 use std::{
     collections::HashMap,
@@ -14,7 +17,10 @@ use std::{
     io::Read,
     path::{Path, PathBuf},
     process::{Command, Output, Stdio},
-    sync::{Mutex, OnceLock, TryLockError},
+    sync::{
+        atomic::{AtomicU64, Ordering},
+        Mutex, OnceLock, TryLockError,
+    },
     time::{Duration, Instant, SystemTime},
 };
 
@@ -41,8 +47,6 @@ const RUN_DIR_PREFIX: &str = "word-import-";
 pub(crate) enum EngineKind {
     #[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
     Word,
-    #[cfg_attr(not(windows), allow(dead_code))]
-    Wps,
     #[cfg_attr(windows, allow(dead_code))]
     LibreOffice,
 }
@@ -51,8 +55,14 @@ impl EngineKind {
     pub(crate) fn label(self) -> &'static str {
         match self {
             EngineKind::Word => "Microsoft Word",
-            EngineKind::Wps => "WPS Office",
             EngineKind::LibreOffice => "LibreOffice",
+        }
+    }
+
+    fn tag(self) -> &'static str {
+        match self {
+            EngineKind::Word => "word",
+            EngineKind::LibreOffice => "libreoffice",
         }
     }
 }
@@ -91,6 +101,25 @@ pub(crate) struct ConvertJob {
     pub(crate) output: PathBuf,
 }
 
+impl ConvertJob {
+    /// Each engine writes a PDF of its own name: one whose call was cancelled
+    /// may still be writing after the next engine has answered.
+    fn for_engine(&self, kind: EngineKind) -> Self {
+        let stem = self
+            .output
+            .file_stem()
+            .map(|stem| stem.to_string_lossy().into_owned())
+            .unwrap_or_default();
+
+        Self {
+            staged: self.staged.clone(),
+            output: self
+                .output
+                .with_file_name(format!("{stem}-{}.pdf", kind.tag())),
+        }
+    }
+}
+
 pub(crate) enum BatchOutcome {
     /// Per file in order: `Err` refuses that one file; the engine stays in the chain.
     Done(Vec<Result<(), String>>),
@@ -103,8 +132,8 @@ pub(crate) enum BatchOutcome {
 pub(crate) type SessionOpener<'a> =
     dyn Fn(&Detected, EngineKind, &Path) -> Result<Box<dyn ConvertSession>, String> + 'a;
 
-/// One batch long; what holding means is the engine's — one script run, or a
-/// process per file.
+/// One batch long; what holding means is the engine's — one suite driven over
+/// COM, or a process per file.
 pub(crate) trait ConvertSession {
     /// Poll `cancelled` between files: a stop costs the rest of the batch as
     /// per-file errors, which the chain turns into its own stop answer.
@@ -139,17 +168,14 @@ fn probe() -> Detected {
     }
 
     #[cfg(windows)]
-    {
-        if word_powershell::prog_id_installed(word_powershell::WORD_PROG_ID) {
-            engines.push(EngineKind::Word);
-        }
-        if word_powershell::prog_id_installed(word_powershell::WPS_PROG_ID) {
-            engines.push(EngineKind::Wps);
-        }
+    if word_com::word_installed() {
+        engines.push(EngineKind::Word);
     }
 
-    // Windows stops at Word and WPS: LibreOffice is too rare there to chase,
-    // and soffice.exe answers before the PDF lands (only its .com twin waits).
+    // Windows stops at Word: LibreOffice is too rare there to chase, and
+    // soffice.exe answers before the PDF lands (only its .com twin waits).
+    // WPS is not offered anywhere: a document-control agent that lets Word
+    // through need not let it.
     #[cfg(not(windows))]
     let soffice = libreoffice::find_soffice();
     #[cfg(windows)]
@@ -202,9 +228,12 @@ fn source_facts(path: &Path) -> Option<SourceFacts> {
 pub struct WordConverter {
     run_dir: Option<PathBuf>,
     cache: Mutex<HashMap<PathBuf, CachedPdf>>,
-    /// Held for a whole batch: two windows importing at once would overwrite
-    /// each other's staged copies and share one LibreOffice profile.
+    /// Held for a whole batch: two windows importing at once would share one
+    /// LibreOffice profile.
     gate: Mutex<()>,
+    /// Names each batch's files apart: Word, its call cancelled, may still be
+    /// holding or writing an earlier batch's.
+    batches: AtomicU64,
     detected: OnceLock<Detected>,
 }
 
@@ -250,6 +279,7 @@ impl WordConverter {
             run_dir,
             cache: Mutex::new(HashMap::new()),
             gate: Mutex::new(()),
+            batches: AtomicU64::new(0),
             detected,
         }
     }
@@ -261,6 +291,7 @@ impl WordConverter {
             run_dir: Some(run_dir),
             cache: Mutex::new(HashMap::new()),
             gate: Mutex::new(()),
+            batches: AtomicU64::new(0),
             detected: OnceLock::new(),
         }
     }
@@ -271,6 +302,7 @@ impl WordConverter {
             run_dir: None,
             cache: Mutex::new(HashMap::new()),
             gate: Mutex::new(()),
+            batches: AtomicU64::new(0),
             detected: OnceLock::new(),
         }
     }
@@ -323,8 +355,9 @@ impl WordConverter {
                 }
             }
         };
-        // Declared after the gate, so dropped before it opens: the next batch
-        // may stage the same file under the same name.
+        let batch = self.batches.fetch_add(1, Ordering::Relaxed);
+        // Declared after the gate, so dropped before it opens: a batch's
+        // copies are gone before the next one starts.
         let mut staged = StagedCopies(Vec::new());
 
         let mut entries: Vec<Entry> = vec![Entry::NotWord; paths.len()];
@@ -368,7 +401,7 @@ impl WordConverter {
             } else {
                 // Staging is the chain's, not an engine's: a staging failure
                 // is final, because no engine fixes an unread copy.
-                match stage(run_dir, &facts) {
+                match stage(run_dir, &facts, batch) {
                     Ok(job) => {
                         staged.0.push(job.staged.clone());
                         pending.push((index, facts, job));
@@ -406,7 +439,10 @@ impl WordConverter {
                 }
             };
 
-            let jobs: Vec<ConvertJob> = pending.iter().map(|(_, _, job)| job.clone()).collect();
+            let jobs: Vec<ConvertJob> = pending
+                .iter()
+                .map(|(_, _, job)| job.for_engine(kind))
+                .collect();
 
             let outcome = session.convert(&jobs, cancelled);
             session.finish();
@@ -420,12 +456,14 @@ impl WordConverter {
                 BatchOutcome::Done(results) => {
                     let mut leftover = Vec::new();
 
-                    for ((index, facts, job), result) in pending.iter().zip(results) {
-                        let conversion = result.and_then(|()| validate_pdf(&job.output));
+                    for (((index, facts, job), written), result) in
+                        pending.iter().zip(&jobs).zip(results)
+                    {
+                        let conversion = result.and_then(|()| validate_pdf(&written.output));
 
                         match conversion {
                             Ok(()) => {
-                                entries[*index] = Entry::Converted(job.output.clone());
+                                entries[*index] = Entry::Converted(written.output.clone());
                                 on_converted();
 
                                 if let Ok(mut cache) = self.cache.lock() {
@@ -434,13 +472,13 @@ impl WordConverter {
                                         CachedPdf {
                                             mtime: facts.mtime,
                                             size: facts.size,
-                                            pdf: job.output.clone(),
+                                            pdf: written.output.clone(),
                                         },
                                     );
                                 }
                             }
                             Err(detail) => {
-                                let _ = fs::remove_file(&job.output);
+                                let _ = fs::remove_file(&written.output);
                                 note(*index, kind, &detail);
                                 leftover.push((*index, facts.clone(), job.clone()));
                             }
@@ -519,9 +557,9 @@ fn cached_pdf(cache: &Mutex<HashMap<PathBuf, CachedPdf>>, facts: &SourceFacts) -
 
 /// The copy keeps the suite away from the reader's own file (Word writes
 /// owner files, refuses read-only folders) and carries no mark-of-the-web.
-fn stage(run_dir: &Path, facts: &SourceFacts) -> Result<ConvertJob, String> {
+fn stage(run_dir: &Path, facts: &SourceFacts, batch: u64) -> Result<ConvertJob, String> {
     let hash = source_hash(facts);
-    let staged = run_dir.join(format!("staged-{hash}.{}", facts.extension));
+    let staged = run_dir.join(format!("staged-{hash}-{batch}.{}", facts.extension));
 
     let copied = fs::copy(&facts.canonical, &staged)
         .map_err(|error| format!("could not stage the file: {error}"))?;
@@ -534,7 +572,7 @@ fn stage(run_dir: &Path, facts: &SourceFacts) -> Result<ConvertJob, String> {
 
     Ok(ConvertJob {
         staged,
-        output: run_dir.join(format!("{hash}.pdf")),
+        output: run_dir.join(format!("{hash}-{batch}.pdf")),
     })
 }
 
@@ -659,25 +697,25 @@ fn open_session(
     run_dir: &Path,
 ) -> Result<Box<dyn ConvertSession>, String> {
     match kind {
-        EngineKind::Word | EngineKind::Wps => {
+        EngineKind::Word => {
+            let _ = detected;
+
             #[cfg(windows)]
             {
-                let _ = detected;
-                word_powershell::open_session(kind, run_dir).map(box_session)
-            }
-            #[cfg(not(windows))]
-            {
-                let _ = detected;
-
-                // Word on macOS is driven over AppleScript. WPS exposes no
-                // automation there, and on Linux neither does Word.
-                #[cfg(target_os = "macos")]
-                if kind == EngineKind::Word {
-                    return word_applescript::open_session(run_dir).map(box_session);
-                }
-
                 let _ = run_dir;
+                Ok(box_session(word_com::Session))
+            }
 
+            // Word on macOS is driven over AppleScript; on Linux it is not
+            // automatable at all.
+            #[cfg(target_os = "macos")]
+            {
+                word_applescript::open_session(run_dir).map(box_session)
+            }
+
+            #[cfg(not(any(windows, target_os = "macos")))]
+            {
+                let _ = run_dir;
                 Err(format!(
                     "{} is not automatable on this platform",
                     kind.label()
@@ -700,29 +738,6 @@ pub(crate) struct Ran {
     pub(crate) timed_out: bool,
     /// Killed because the reader stopped the run, not for time.
     pub(crate) stopped: bool,
-}
-
-/// `: <stderr>` for a script that answered fewer files than it was given —
-/// the red text says why it died; without it the refusal blames a stop.
-/// A run this code killed has no reason of its own to add: its status is the
-/// kill's, so `timed_out` keeps even a failure status out of the note.
-#[cfg_attr(not(windows), allow(dead_code))]
-pub(crate) fn unanswered_note(output: &Output, timed_out: bool) -> String {
-    let stderr = String::from_utf8_lossy(&output.stderr);
-    let stderr = stderr.trim();
-
-    // A refusal worth reading is short; a PowerShell error wall is not.
-    let mut note: String = stderr.chars().take(200).collect();
-
-    if note.is_empty() && !timed_out && !output.status.success() {
-        note = format!("exit status {}", output.status.code().unwrap_or(0));
-    }
-
-    if note.is_empty() {
-        String::new()
-    } else {
-        format!(": {note}")
-    }
 }
 
 /// Kills only what this process spawned, never a process by name: a reader's

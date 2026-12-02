@@ -34,6 +34,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Button } from "@/components/ui/button"
+import { Spinner } from "@/components/ui/spinner"
 import { useListDrag, type ListDragState } from "@/hooks/useListDrag"
 import { useNativeDropdown } from "@/hooks/useNativeDropdown"
 import { useSidebarSized } from "@/hooks/useSidebar"
@@ -59,6 +60,7 @@ export type DocumentTabItem = {
   document: { signatures: PdfSignatures }
   id: number
   name: string
+  saving?: boolean
 }
 
 /** A dragged tab's ghost stays in sight at the window's edge, where the
@@ -214,7 +216,13 @@ function TabListMenu({
                 role="img"
               />
             ) : null}
-            {tab.dirty ? (
+            {tab.saving ? (
+              <Spinner
+                aria-label={t("tabs.saving")}
+                className="size-3.5 shrink-0 text-primary"
+                data-tab-saving=""
+              />
+            ) : tab.dirty ? (
               <span
                 aria-label={t("tabs.unsaved")}
                 className="size-2 shrink-0 rounded-full bg-primary"
@@ -543,7 +551,13 @@ export function DocumentTabs({
                         type="button"
                       >
                         <img alt="" className="size-4 shrink-0" draggable={false} src={fileTinyIcon} />
-                        {tab.dirty ? (
+                        {tab.saving ? (
+                          <Spinner
+                            aria-label={t("tabs.saving")}
+                            className="size-3.5 shrink-0 text-primary"
+                            data-tab-saving=""
+                          />
+                        ) : tab.dirty ? (
                           <span
                             aria-label={t("tabs.unsaved")}
                             className="size-2 shrink-0 rounded-full bg-primary"

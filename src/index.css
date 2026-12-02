@@ -280,6 +280,13 @@ body {
   background-color: var(--sidebar);
 }
 
+.pdf-scroll-viewport,
+[data-thumbnail-scroll-root] {
+  /* Explicit JS scroll anchoring manages edits, zoom, and reflow; Chromium's
+     native overflow-anchor would shift scrollTop independently on deletions. */
+  overflow-anchor: none;
+}
+
 .pdf-scroll-viewport {
   height: 100%;
 }

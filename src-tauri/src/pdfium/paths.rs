@@ -10,15 +10,31 @@ use tfolio_engine::{EnginePaths, CJK_FONT_NAME, PDFIUM_LIBRARY_NAME};
 pub(super) fn engine_paths(app: &AppHandle) -> EnginePaths {
     EnginePaths {
         library_candidates: pdfium_library_candidates(app),
+        library_sha256: pdfium_library_sha256(),
         fallback_font_candidates: fallback_font_candidates(app),
         conversion_root: conversion_root(app),
         retired_conversion_roots: retired_conversion_roots(app),
     }
 }
 
+/// A document-control agent trusts tfolio.exe wherever its folder is copied,
+/// so a library swapped in beside it would run as TFolio.
+#[cfg(all(windows, not(debug_assertions)))]
+fn pdfium_library_sha256() -> Option<[u8; 32]> {
+    Some(include!(concat!(env!("OUT_DIR"), "/pdfium_sha256.rs")))
+}
+
+#[cfg(not(all(windows, not(debug_assertions))))]
+fn pdfium_library_sha256() -> Option<[u8; 32]> {
+    None
+}
+
 fn pdfium_library_candidates(app: &AppHandle) -> Vec<PathBuf> {
     let mut candidates = Vec::new();
 
+    // Development builds alone: in a release, whoever starts TFolio would
+    // choose code it loads.
+    #[cfg(debug_assertions)]
     if let Some(path) = env::var_os("PDFIUM_LIB_PATH") {
         candidates.push(library_path(PathBuf::from(path)));
     }
@@ -51,6 +67,7 @@ fn pdfium_library_candidates(app: &AppHandle) -> Vec<PathBuf> {
     })
 }
 
+#[cfg(debug_assertions)]
 fn library_path(path: PathBuf) -> PathBuf {
     if path.is_dir() {
         path.join(PDFIUM_LIBRARY_NAME)
@@ -64,6 +81,8 @@ fn library_path(path: PathBuf) -> PathBuf {
 fn fallback_font_candidates(app: &AppHandle) -> Vec<PathBuf> {
     let mut candidates = Vec::new();
 
+    // As `PDFIUM_LIB_PATH`: a font is parsed inside the process.
+    #[cfg(debug_assertions)]
     if let Some(path) = env::var_os("TFOLIO_FONT_PATH") {
         let path = PathBuf::from(path);
 

@@ -15,10 +15,12 @@ use tfolio_engine::{
     WORD_EXTENSIONS,
 };
 
+use crate::policy::AdminPolicy;
 use crate::recent::RecentFiles;
 use crate::windows::{page_generation, record_document, DocumentFile, DocumentOwners};
 
 use super::encode::{encode_png, encode_webp};
+use super::export_dialog::pick_export_path;
 use super::paths::fallback_font_destination;
 use super::{DialogOutcome, PdfProgress, PdfiumState};
 
@@ -297,10 +299,18 @@ pub async fn add_pdf_text_note_annotation(
     .map_err(|error| format!("PDFium note task failed: {error}"))?
 }
 
+/// The administrator's `DisableDownloads` policy; matched verbatim as
+/// `NOTE_FONT_MANAGED` in `src/lib/annotationStyles.ts`.
+const DOWNLOADS_MANAGED_ERROR: &str = "tfolio:downloads-managed";
+
 /// Takes nothing the WebView could shape: host, commit, digest and destination
 /// are fixed in `font.rs`, so a URL argument would be an open request forwarder.
 #[tauri::command]
 pub async fn download_pdf_note_font(app: AppHandle) -> Result<(), String> {
+    if app.state::<AdminPolicy>().disable_downloads {
+        return Err(DOWNLOADS_MANAGED_ERROR.into());
+    }
+
     let destination = fallback_font_destination(&app)
         .ok_or_else(|| "this machine has nowhere to keep a downloaded font".to_string())?;
 
@@ -872,56 +882,6 @@ pub async fn save_pdf(document_id: u64, state: State<'_, PdfiumState>) -> Result
         .map_err(|error| format!("PDFium save task failed: {error}"))?
 }
 
-/// A suggestion carrying directories would start the reader in a place of the
-/// page's choosing.
-fn suggested_file_name(suggested: &str) -> String {
-    Path::new(suggested)
-        .file_name()
-        .and_then(|name| name.to_str())
-        .unwrap_or("document.pdf")
-        .to_string()
-}
-
-/// Every export's save dialog, named and placed by Rust, never by the WebView:
-/// in the document's own folder for a file it came from, the last opened PDF's
-/// for one that has never been saved or does not exist yet.
-pub(super) async fn pick_export_path(
-    state: &PdfiumState,
-    window: &WebviewWindow,
-    document_id: Option<u64>,
-    filter_label: String,
-    extensions: &'static [&'static str],
-    suggested_name: String,
-) -> Result<DialogOutcome<PathBuf>, String> {
-    let engine = Arc::clone(&state.engine);
-    let app = window.app_handle().clone();
-
-    match state
-        .run_file_dialog(window, move |dialog| {
-            let dialog = dialog
-                .add_filter(filter_label, extensions)
-                .set_file_name(suggested_file_name(&suggested_name));
-            let dialog = match document_id
-                .and_then(|id| engine.document_source_dir(id))
-                .or_else(|| app.state::<RecentFiles>().last_opened_dir())
-            {
-                Some(directory) => dialog.set_directory(directory),
-                None => dialog,
-            };
-
-            dialog.blocking_save_file()
-        })
-        .await?
-    {
-        DialogOutcome::Picked(picked) => picked
-            .into_path()
-            .map(DialogOutcome::Picked)
-            .map_err(|error| format!("the chosen destination is unusable: {error}")),
-        DialogOutcome::Cancelled => Ok(DialogOutcome::Cancelled),
-        DialogOutcome::Busy => Ok(DialogOutcome::Busy),
-    }
-}
-
 /// The dialog is this command's own: Tauri's ACL does not cover custom commands,
 /// so a path argument would be an arbitrary-file write for any page code.
 #[tauri::command]
@@ -929,6 +889,7 @@ pub async fn export_pdf(
     document_id: u64,
     suggested_name: String,
     filter_label: String,
+    on_start: Channel<String>,
     app: AppHandle,
     state: State<'_, PdfiumState>,
     window: WebviewWindow,
@@ -938,7 +899,7 @@ pub async fn export_pdf(
         &window,
         Some(document_id),
         filter_label,
-        &["pdf"],
+        "pdf",
         suggested_name,
     )
     .await?
@@ -946,6 +907,11 @@ pub async fn export_pdf(
         DialogOutcome::Picked(path) => path,
         DialogOutcome::Cancelled | DialogOutcome::Busy => return Ok(None),
     };
+    let target_name = path
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let _ = on_start.send(target_name);
     let engine = Arc::clone(&state.engine);
 
     tauri::async_runtime::spawn_blocking(move || {

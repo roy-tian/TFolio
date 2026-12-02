@@ -831,3 +831,200 @@ fn fills_the_whole_box_it_was_dragged() {
         "a block should fill the bounds it was dragged"
     );
 }
+
+fn colored_pixel_bounds(image: &image::RgbImage) -> Option<(f32, f32, f32, f32)> {
+    let (mut min_x, mut min_y) = (image.width(), image.height());
+    let (mut max_x, mut max_y) = (0u32, 0u32);
+    let mut found = false;
+
+    for (x, y, pixel) in image.enumerate_pixels() {
+        let [r, g, b] = pixel.0;
+        if r > 200 && g < 80 && b < 80 {
+            found = true;
+            min_x = min_x.min(x);
+            min_y = min_y.min(y);
+            max_x = max_x.max(x);
+            max_y = max_y.max(y);
+        }
+    }
+
+    found.then(|| {
+        (
+            min_x as f32 / image.width() as f32,
+            min_y as f32 / image.height() as f32,
+            (max_x + 1) as f32 / image.width() as f32,
+            (max_y + 1) as f32 / image.height() as f32,
+        )
+    })
+}
+
+#[test]
+#[ignore = "requires `bun run pdfium:download`"]
+fn places_rectangles_and_hits_inside_visible_box_across_crop_media_and_rotation() {
+    let engine = test_engine();
+    let pdf = build_pdf(&[
+        "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n".to_string(),
+        "2 0 obj\n<< /Type /Pages /MediaBox [100 200 600 800] /Kids [3 0 R 4 0 R 5 0 R 6 0 R 7 0 R] /Count 5 >>\nendobj\n".to_string(),
+        // Page 1: Inherited non-zero MediaBox (500x600)
+        "3 0 obj\n<< /Type /Page /Parent 2 0 R /Contents 8 0 R >>\nendobj\n".to_string(),
+        // Page 2: CropBox with non-zero origin (400x600)
+        "4 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 800 1000] /CropBox [100 150 500 750] /Contents 8 0 R >>\nendobj\n".to_string(),
+        // Page 3: CropBox with non-zero origin + /Rotate 90 (displayed 600x400)
+        "5 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 800 1000] /CropBox [100 150 500 750] /Rotate 90 /Contents 8 0 R >>\nendobj\n".to_string(),
+        // Page 4: CropBox with non-zero origin + /Rotate 270 (displayed 600x400)
+        "6 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 800 1000] /CropBox [100 150 500 750] /Rotate 270 /Contents 8 0 R >>\nendobj\n".to_string(),
+        // Page 5: Negative MediaBox origin (500x600)
+        "7 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [-100 -200 400 400] /Contents 8 0 R >>\nendobj\n".to_string(),
+        "8 0 obj\n<< /Length 0 >>\nstream\nendstream\nendobj\n".to_string(),
+    ]);
+    let document = engine
+        .open(pdf)
+        .expect("PDFium should open the mixed-box PDF");
+
+    // Asymmetric box in unrotated visible-page fractions: x in [0.1, 0.4], y in [0.2, 0.5]
+    let cases = [
+        (1, (0.1_f32, 0.2_f32, 0.4_f32, 0.5_f32)),
+        (2, (0.1, 0.2, 0.4, 0.5)),
+        // /Rotate 90 CW maps unrotated (x, y) -> displayed (1 - y, x)
+        (3, (0.5, 0.1, 0.8, 0.4)),
+        // /Rotate 270 CW maps unrotated (x, y) -> displayed (y, 1 - x)
+        (4, (0.2, 0.6, 0.5, 0.9)),
+        (5, (0.1, 0.2, 0.4, 0.5)),
+    ];
+
+    for (page_number, (exp_left, exp_top, exp_right, exp_bottom)) in cases {
+        let info = document.pages[page_number as usize - 1];
+        let (unrot_w, unrot_h) = if info.rotation == 90.0 || info.rotation == 270.0 {
+            (info.height, info.width)
+        } else {
+            (info.width, info.height)
+        };
+        let rect = quad(unrot_w * 0.1, unrot_h * 0.2, unrot_w * 0.3, unrot_h * 0.3);
+        let mark_id = engine
+            .add_rect(document.id, page_number, &rect, &rect_style("#ff0000", 1.0))
+            .expect("PDFium should create the rectangle");
+
+        let image = engine
+            .render_bitmap(document.id, page_number, 400, MAX_RENDER_WIDTH)
+            .expect("PDFium should render the page")
+            .into_rgb8();
+        let (left, top, right, bottom) =
+            colored_pixel_bounds(&image).expect("the rectangle should paint red pixels");
+
+        assert!(
+            (left - exp_left).abs() < 0.02
+                && (top - exp_top).abs() < 0.02
+                && (right - exp_right).abs() < 0.02
+                && (bottom - exp_bottom).abs() < 0.02,
+            "page {page_number}: got ({left:.3}, {top:.3}, {right:.3}, {bottom:.3}), expected ({exp_left:.3}, {exp_top:.3}, {exp_right:.3}, {exp_bottom:.3})"
+        );
+
+        assert_eq!(
+            engine
+                .mark_at_point(
+                    document.id,
+                    page_number,
+                    &PagePoint {
+                        left: unrot_w * 0.25,
+                        top: unrot_h * 0.35,
+                    },
+                )
+                .expect("hit test should succeed"),
+            Some(mark_id),
+            "page {page_number}: eraser hit test should find the rectangle inside its visible box"
+        );
+    }
+}
+
+#[test]
+#[ignore = "requires `bun run pdfium:download`"]
+fn aligns_text_search_highlight_and_notes_with_cropped_page_origin() {
+    let engine = test_engine();
+    // Place "Hello" inside CropBox [100 150 500 750] at user-space (200, 400).
+    let content = "BT /F1 18 Tf 200 400 Td (Hello) Tj ET\n";
+    let contents_obj = format!(
+        "5 0 obj\n<< /Length {} >>\nstream\n{content}endstream\nendobj\n",
+        content.len()
+    );
+    let pdf = build_pdf(&[
+        "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n".to_string(),
+        "2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n".to_string(),
+        "3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 800 1000] /CropBox [100 150 500 750] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>\nendobj\n".to_string(),
+        "4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n".to_string(),
+        contents_obj,
+    ]);
+    let document = engine
+        .open(pdf)
+        .expect("PDFium should open the cropped text PDF");
+    let spans = engine
+        .extract_text(document.id, 1)
+        .expect("text extraction should succeed");
+    let span = spans
+        .iter()
+        .find(|span| span.text.contains("Hello"))
+        .expect("should extract Hello");
+    // In visible-page coords (400x600, origin 100,150): left ~= 200 - 100 = 100,
+    // top ~= (150 + 600) - ~413 = ~337.
+    assert!(
+        (span.left - 100.0).abs() < 5.0,
+        "span.left was {}",
+        span.left
+    );
+    assert!((span.top - 337.0).abs() < 10.0, "span.top was {}", span.top);
+
+    let search = engine
+        .search_text(document.id, "Hello")
+        .expect("search should succeed");
+    let hit = &search.matches[0].rects[0];
+    assert!((hit.left - span.left).abs() < 1.0);
+    assert!((hit.top - span.top).abs() < 1.0);
+
+    // Highlighting the extracted span must land over the visible glyphs, not offset.
+    let highlight_id = engine
+        .add_highlight(document.id, 1, std::slice::from_ref(hit), "#ff0000", 1.0)
+        .expect("highlight should succeed");
+    assert_eq!(
+        engine
+            .mark_at_point(
+                document.id,
+                1,
+                &PagePoint {
+                    left: hit.left + hit.width / 2.0,
+                    top: hit.top + hit.height / 2.0,
+                },
+            )
+            .expect("hit test should succeed"),
+        Some(highlight_id)
+    );
+
+    // A text note placed at visible (50, 50) must land near the top-left of the rendered crop.
+    let note_id = engine
+        .add_text_note(
+            document.id,
+            1,
+            &PagePoint {
+                left: 50.0,
+                top: 50.0,
+            },
+            "Note",
+            &TextNoteStyle {
+                color: "#ff0000".into(),
+                font_size: 24.0,
+                opacity: 1.0,
+            },
+        )
+        .expect("text note should succeed");
+    assert_eq!(
+        engine
+            .mark_at_point(
+                document.id,
+                1,
+                &PagePoint {
+                    left: 65.0,
+                    top: 62.0,
+                },
+            )
+            .expect("note hit test should succeed"),
+        Some(note_id)
+    );
+}

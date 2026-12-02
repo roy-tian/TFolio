@@ -490,6 +490,24 @@ fn a_full_disk_is_said_as_such_and_other_failures_keep_their_words() {
 }
 
 #[test]
+fn a_staged_name_ends_in_the_destination_extension() {
+    let at = |name: &str| io::staged_name(&Path::new("folder").join(name), 0xfeed);
+
+    assert_eq!(at("report.pdf"), ".report.000000000000feed.tfolio-save.pdf");
+    assert_eq!(at("pages.zip"), ".pages.000000000000feed.tfolio-save.zip");
+    assert_eq!(at("notes"), ".notes.000000000000feed.tfolio-save");
+    assert_eq!(at("report."), ".report..000000000000feed.tfolio-save");
+    assert_eq!(
+        at("a.seventeen-bytes-x"),
+        ".a.seventeen-bytes-x.000000000000feed.tfolio-save"
+    );
+
+    let long = at(&format!("{}.pdf", "长".repeat(100)));
+    assert!(long.len() <= 255, "{} bytes", long.len());
+    assert!(long.ends_with(".tfolio-save.pdf"));
+}
+
+#[test]
 fn a_staged_file_lands_only_when_committed() {
     let directory = scratch_directory("staged-file");
     let destination = directory.join("staged.pdf");
@@ -498,12 +516,7 @@ fn a_staged_file_lands_only_when_committed() {
         fs::read_dir(&directory)
             .expect("the scratch folder should be readable")
             .flatten()
-            .filter(|entry| {
-                entry
-                    .file_name()
-                    .to_string_lossy()
-                    .ends_with(".tfolio-save")
-            })
+            .filter(|entry| entry.file_name().to_string_lossy().contains(".tfolio-save"))
             .count()
     };
 
@@ -512,6 +525,7 @@ fn a_staged_file_lands_only_when_committed() {
         .file()
         .write_all(b"abandoned")
         .expect("the staged file should take bytes");
+    assert_eq!(leftovers(), 1);
     drop(abandoned);
 
     assert_eq!(fs::read(&destination).unwrap(), b"before");

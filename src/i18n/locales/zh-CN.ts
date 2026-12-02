@@ -76,6 +76,29 @@ const zhCN = {
     busyQuitDescription: "已打开文档仍有编辑或导出在进行，退出将停止它。",
     stopAndClose: "停止并关闭",
     stopAndQuit: "停止并退出",
+    saving: "正在保存",
+    savingCloseTitle: "尚未完成保存，是否关闭？",
+    savingQuitTitle: "尚未完成保存，是否退出？",
+    savingTabDescription:
+      "此文档仍在保存中。现在关闭标签页会中断保存，最近的更改可能不会写入文件。",
+    savingTabsDescription:
+      "这些文档中有一个或多个仍在保存中。现在关闭这些标签页会中断保存，最近的更改可能不会写入文件。",
+    savingAllDescription:
+      "一个或多个打开的文档仍在保存中。现在全部关闭会中断保存，最近的更改可能不会写入文件。",
+    savingWindowDescription:
+      "一个或多个打开的文档仍在保存中。现在关闭窗口会中断保存，最近的更改可能不会写入文件。",
+    savingQuitDescription:
+      "一个或多个打开的文档仍在保存中。现在退出会中断保存，最近的更改可能不会写入文件。",
+    savingQuitElsewhereDescription:
+      "另一个窗口仍在保存文档。现在退出会中断保存，最近的更改可能不会写入文件。",
+    savingAndUnsavedQuitDescription:
+      "有文档仍在保存中，且还有其他未保存的更改。现在退出会中断保存并丢弃未保存的更改。",
+    waitForSave: "等待保存完成",
+    closeTabWhileSaving: "仍然关闭标签页",
+    closeTabsWhileSaving: "仍然关闭标签页",
+    closeAllWhileSaving: "仍然全部关闭",
+    closeWindowWhileSaving: "仍然关闭窗口",
+    quitWhileSaving: "仍然退出",
     moveToNewWindow: "移到新窗口",
     hoverTitle: "松开将“{{name}}”移到此窗口",
     hoverHint: "页面、编辑和撤销历史都会一并跟随",
@@ -321,6 +344,8 @@ const zhCN = {
     noteFontFetch: "下载",
     noteFontFetching: "下载中…",
     noteFontFailed: "字体下载失败。请检查网络后重试。",
+    noteFontBlocked:
+      "系统里没有能绘制这段文字的字体，而管理员已禁止下载字体。",
     textNote: "添加文字注释",
     textNoteInput: "注释文字",
     textNoteColor: "文字颜色",
@@ -335,6 +360,9 @@ const zhCN = {
     saveOwnedContent:
       "本次会话添加了水印或页码的文档只能导出副本——文件一旦关闭，它们便无法再由本应用移除",
     saveFailed: "无法保存此 PDF。",
+    saving: "正在保存 {{name}}…",
+    saved: "已保存 {{name}}",
+    savingHint: "正在保存…",
     exportFilter: "PDF 文件",
     exportFailed: "无法导出此 PDF。",
     exportTargetOpen: "该文件已在另一个标签页中打开。请先在那里关闭它，或换个文件名保存。",
@@ -471,7 +499,11 @@ const zhCN = {
     fileTooLarge: "PDF 文件不能超过 512 MiB。",
     invalidFile: "请选择 PDF、图片或 Word 文档。",
     openFailed: "无法打开此文件。",
-    wordUnavailable: "打开 Word 文档需要安装 Word、WPS 或 LibreOffice。",
+    notAPdf:
+      "此文件不是 TFolio 能读取的 PDF。如果所在单位对文档做了加密，请联系管理员为 TFolio 放行。",
+    copyFailed:
+      "无法复制文字。剪贴板可能正被其他程序占用，或已被管理员禁止。",
+    wordUnavailable: "打开 Word 文档需要安装 Word 或 LibreOffice。",
     wordConverting: "正在将 {{name}} 转换为 PDF…",
     wordConvertStop: "停止",
     wordConvertStopping: "正在停止…",
@@ -537,7 +569,11 @@ const zhCN = {
     adding: "正在读取文件…",
     unreadable_one: "无法读取：{{names}}",
     unreadable_other: "无法读取 {{count}} 个文件：{{names}}",
-    converterMissing: "添加 Word 文档需要安装 Word、WPS 或 LibreOffice。",
+    notPdf_one:
+      "{{names}} 不是 TFolio 能读取的 PDF。如果所在单位对文档做了加密，请联系管理员为 TFolio 放行。",
+    notPdf_other:
+      "{{count}} 个文件不是 TFolio 能读取的 PDF：{{names}}。如果所在单位对文档做了加密，请联系管理员为 TFolio 放行。",
+    converterMissing: "添加 Word 文档需要安装 Word 或 LibreOffice。",
     tooManyFiles: "一次最多只能添加 256 个文件，合计不超过 512 MiB。",
     merging: "[{{current}}/{{total}}] {{name}}",
     limitTitle: "超出单次处理上限",
@@ -642,6 +678,7 @@ const zhCN = {
     downloading: "正在下载…",
     checking: "正在检查更新…",
     checkFailed: "检查更新失败。",
+    updatesManaged: "更新由管理员管理。",
     openReleases: "手动下载",
     copyright: "版权所有 © 2026 Roy Tian",
   },

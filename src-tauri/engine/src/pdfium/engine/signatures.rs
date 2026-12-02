@@ -4,7 +4,7 @@
 
 use std::{
     fs::File,
-    io::{Read, Seek, SeekFrom},
+    io::{Read, Seek, SeekFrom, Write},
     os::raw::{c_int, c_void},
     ptr,
 };
@@ -476,7 +476,11 @@ fn hex_byte([high, low]: [u8; 2]) -> Option<u8> {
 /// `original`'s bytes at `path`: an unchanged document's copy that keeps every
 /// signature, where PDFium's rewrite would keep none. Refused, leaving nothing
 /// written, if the file changed since the open — before the copy or during it.
-pub(super) fn copy_original(original: &OpenedFile, path: &Path) -> Result<(), String> {
+pub(super) fn copy_original(
+    original: &OpenedFile,
+    path: &Path,
+    is_cancelled: &impl Fn() -> bool,
+) -> Result<(), String> {
     let unchanged = |file: &File| {
         file.metadata()
             .is_ok_and(|metadata| Fingerprint::of(&metadata) == original.fingerprint)
@@ -489,8 +493,34 @@ pub(super) fn copy_original(original: &OpenedFile, path: &Path) -> Result<(), St
     }
 
     write_file_atomically(path, |file| {
-        std::io::copy(&mut source, file)
-            .map_err(|error| format!("could not copy the signed file: {error}"))?;
+        let mut buffer = vec![0u8; super::io::SAVE_WRITE_BUFFER_BYTES];
+
+        loop {
+            if is_cancelled() {
+                return Err(super::io::SAVE_CANCELLED_ERROR.into());
+            }
+
+            // Retried as `io::copy` retries it: a signal is no failed read.
+            let read = match source.read(&mut buffer) {
+                Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
+                read => read.map_err(|error| format!("could not copy the signed file: {error}"))?,
+            };
+
+            if read == 0 {
+                break;
+            }
+
+            if is_cancelled() {
+                return Err(super::io::SAVE_CANCELLED_ERROR.into());
+            }
+
+            file.write_all(&buffer[..read])
+                .map_err(|error| format!("could not copy the signed file: {error}"))?;
+        }
+
+        if is_cancelled() {
+            return Err(super::io::SAVE_CANCELLED_ERROR.into());
+        }
 
         // The handle reads the replaced file's old bytes after a rename over
         // it, but not a write into it: either way the copy is not the original.

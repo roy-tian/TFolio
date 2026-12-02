@@ -322,7 +322,7 @@ export type PageMovement = (number | null)[] | "inPlace"
 
 /** Where `page` stands after an edit that moved the pages: its new number, or,
     taken out, the page now in its place — the last, when none came after it. */
-export function followPage(movement: (number | null)[], page: number): number {
+export function followPage(movement: readonly (number | null)[], page: number): number {
   const kept = movement.indexOf(page)
 
   if (kept >= 0) {

@@ -81,6 +81,29 @@ const de = {
       "Für ein geöffnetes Dokument läuft noch eine Bearbeitung oder ein Export. Beim Beenden wird der Vorgang gestoppt.",
     stopAndClose: "Stoppen und schließen",
     stopAndQuit: "Stoppen und beenden",
+    saving: "Wird gespeichert",
+    savingCloseTitle: "Schließen, bevor das Speichern abgeschlossen ist?",
+    savingQuitTitle: "Beenden, bevor das Speichern abgeschlossen ist?",
+    savingTabDescription:
+      "Dieses Dokument wird noch gespeichert. Wenn Sie diesen Tab jetzt schließen, wird das Speichern unterbrochen und aktuelle Änderungen gehen möglicherweise verloren.",
+    savingTabsDescription:
+      "Eines oder mehrere dieser Dokumente werden noch gespeichert. Wenn Sie diese Tabs jetzt schließen, wird das Speichern unterbrochen und aktuelle Änderungen gehen möglicherweise verloren.",
+    savingAllDescription:
+      "Eines oder mehrere geöffnete Dokumente werden noch gespeichert. Wenn Sie sie jetzt schließen, wird das Speichern unterbrochen und aktuelle Änderungen gehen möglicherweise verloren.",
+    savingWindowDescription:
+      "Eines oder mehrere geöffnete Dokumente werden noch gespeichert. Wenn Sie das Fenster jetzt schließen, wird das Speichern unterbrochen und aktuelle Änderungen gehen möglicherweise verloren.",
+    savingQuitDescription:
+      "Eines oder mehrere geöffnete Dokumente werden noch gespeichert. Wenn Sie jetzt beenden, wird das Speichern unterbrochen und aktuelle Änderungen gehen möglicherweise verloren.",
+    savingQuitElsewhereDescription:
+      "Ein anderes Fenster speichert noch ein Dokument. Wenn Sie jetzt beenden, wird das Speichern unterbrochen und aktuelle Änderungen gehen möglicherweise verloren.",
+    savingAndUnsavedQuitDescription:
+      "Ein Dokument wird noch gespeichert und weitere Änderungen sind noch nicht gesichert. Wenn Sie jetzt beenden, wird das Speichern unterbrochen und ungesicherte Änderungen gehen verloren.",
+    waitForSave: "Auf Speichern warten",
+    closeTabWhileSaving: "Tab trotzdem schließen",
+    closeTabsWhileSaving: "Tabs trotzdem schließen",
+    closeAllWhileSaving: "Alle trotzdem schließen",
+    closeWindowWhileSaving: "Fenster trotzdem schließen",
+    quitWhileSaving: "Trotzdem beenden",
     moveToNewWindow: "In neues Fenster verschieben",
     hoverTitle: "Ablegen, um „{{name}}“ hierher zu verschieben",
     hoverHint: "Seiten, Bearbeitungen und Verlauf werden mitgenommen",
@@ -334,6 +357,8 @@ const de = {
     noteFontFetch: "Herunterladen",
     noteFontFetching: "Wird heruntergeladen…",
     noteFontFailed: "Die Schriftart konnte nicht heruntergeladen werden. Überprüfen Sie die Verbindung, und versuchen Sie es erneut.",
+    noteFontBlocked:
+      "Keine installierte Schrift kann diesen Text darstellen, und Ihr Administrator hat Schriftdownloads deaktiviert.",
     textNote: "Notiz hinzufügen",
     textNoteInput: "Notiztext",
     textNoteColor: "Textfarbe",
@@ -348,6 +373,9 @@ const de = {
     saveOwnedContent:
       "Ein Dokument, dem in dieser Sitzung ein Wasserzeichen oder Seitenzahlen hinzugefügt wurden, kann nur als Kopie exportiert werden – nach dem Schließen der Datei lassen sie sich nicht mehr entfernen",
     saveFailed: "Dieses PDF konnte nicht gespeichert werden.",
+    saving: "{{name}} wird gespeichert…",
+    saved: "{{name}} gespeichert",
+    savingHint: "Wird gespeichert…",
     exportFilter: "PDF-Datei",
     exportFailed: "Dieses PDF konnte nicht exportiert werden.",
     exportTargetOpen:
@@ -491,8 +519,12 @@ const de = {
     fileTooLarge: "PDF-Dateien dürfen höchstens 512\u00A0MiB groß sein.",
     invalidFile: "Bitte wählen Sie ein PDF, ein Bild oder ein Word-Dokument.",
     openFailed: "Diese Datei konnte nicht geöffnet werden.",
+    notAPdf:
+      "Diese Datei ist kein PDF, das TFolio lesen kann. Wenn Ihre Organisation Dokumente verschlüsselt, bitten Sie Ihren Administrator, TFolio das Öffnen zu erlauben.",
+    copyFailed:
+      "Der Text konnte nicht kopiert werden. Die Zwischenablage wird möglicherweise von einem anderen Programm verwendet oder ist von Ihrer Organisation gesperrt.",
     wordUnavailable:
-      "Zum Öffnen von Word-Dokumenten muss Word, WPS oder LibreOffice installiert sein.",
+      "Zum Öffnen von Word-Dokumenten muss Word oder LibreOffice installiert sein.",
     wordConverting: "{{name}} wird in PDF konvertiert…",
     wordConvertStop: "Stoppen",
     wordConvertStopping: "Wird gestoppt…",
@@ -560,7 +592,11 @@ const de = {
     adding: "Dateien werden gelesen…",
     unreadable_one: "{{names}} konnte nicht gelesen werden.",
     unreadable_other: "{{count}} Dateien konnten nicht gelesen werden: {{names}}.",
-    converterMissing: "Zum Hinzufügen von Word-Dokumenten muss Word, WPS oder LibreOffice installiert sein.",
+    notPdf_one:
+      "{{names}} ist kein PDF, das TFolio lesen kann. Wenn Ihre Organisation Dokumente verschlüsselt, bitten Sie Ihren Administrator, TFolio das Öffnen zu erlauben.",
+    notPdf_other:
+      "{{count}} Dateien sind keine PDFs, die TFolio lesen kann: {{names}}. Wenn Ihre Organisation Dokumente verschlüsselt, bitten Sie Ihren Administrator, TFolio das Öffnen zu erlauben.",
+    converterMissing: "Zum Hinzufügen von Word-Dokumenten muss Word oder LibreOffice installiert sein.",
     tooManyFiles: "Es lassen sich höchstens 256 Dateien mit zusammen 512 MiB auf einmal hinzufügen.",
     merging: "[{{current}}/{{total}}] {{name}}",
     limitTitle: "Zu viele Dateien auf einmal",
@@ -673,6 +709,7 @@ const de = {
     downloading: "Wird heruntergeladen…",
     checking: "Suche nach Updates…",
     checkFailed: "Es konnte nicht nach Updates gesucht werden.",
+    updatesManaged: "Updates werden von Ihrem Administrator verwaltet.",
     openReleases: "Manuell herunterladen",
     copyright: "Copyright © 2026 Roy Tian",
   },

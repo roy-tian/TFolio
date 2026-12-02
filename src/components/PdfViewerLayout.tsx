@@ -67,6 +67,7 @@ type LayoutProps = {
   onPagePaint: (pageNumber: number, renderEpoch: number) => void
   /** The blank pages a Save As will add, shown where it will put them. */
   padding: readonly PaddingSheet[]
+  pageKeys: readonly number[]
   pages: PdfPageInfo[]
   renderEpochs: RenderEpochs
   renderScale: number
@@ -180,6 +181,7 @@ function SingleLayout({
   onDismissPadding,
   onPagePaint,
   padding,
+  pageKeys,
   pages,
   renderEpochs,
   renderScale,
@@ -191,7 +193,7 @@ function SingleLayout({
   const blanks = new Map(padding.map((sheet) => [sheet.after, sheet]))
 
   return pages.map((page, index) => (
-    <Fragment key={`${documentId}-${index + 1}`}>
+    <Fragment key={`${documentId}-${pageKeys[index] ?? index + 1}`}>
       <PdfPage
         documentId={documentId}
         drafts={draftsByPage.get(index + 1) ?? NO_DRAFTS}
@@ -227,6 +229,7 @@ function BookLayout({
   onDismissPadding,
   onPagePaint,
   padding,
+  pageKeys,
   pages,
   renderEpochs,
   renderScale,
@@ -249,7 +252,11 @@ function BookLayout({
       <div
         className="flex scroll-mt-5 items-center"
         data-book-spread
-        key={`${documentId}-spread-${row[0]!.kind === "page" ? row[0]!.pageNumber : 0}`}
+        key={`${documentId}-spread-${
+          row[0]!.kind === "page"
+            ? (pageKeys[row[0]!.pageNumber - 1] ?? row[0]!.pageNumber)
+            : `padding-${row[0]!.after}`
+        }`}
         // Sized for a full spread even when holding a single trailing page, which
         // keeps that page in the left cell instead of centring it in the column.
         style={{
@@ -272,7 +279,7 @@ function BookLayout({
               drafts={draftsByPage.get(sheet.pageNumber) ?? NO_DRAFTS}
               notes={notesByPage.get(sheet.pageNumber) ?? NO_NOTES}
               onPagePaint={onPagePaint}
-              key={`${documentId}-${sheet.pageNumber}`}
+              key={`${documentId}-${pageKeys[sheet.pageNumber - 1] ?? sheet.pageNumber}`}
               page={pages[sheet.pageNumber - 1]}
               pageNumber={sheet.pageNumber}
               renderEpoch={renderEpochs[sheet.pageNumber] ?? 0}
@@ -302,6 +309,7 @@ type PdfViewerLayoutProps = {
   onPagePaint: (pageNumber: number, renderEpoch: number) => void
   fileName: string
   padding: readonly PaddingSheet[]
+  pageKeys: readonly number[]
   pages: PdfPageInfo[]
   renderEpochs: RenderEpochs
   scale: number
@@ -333,6 +341,7 @@ export function PdfViewerLayout({
   onPagePaint,
   fileName,
   padding,
+  pageKeys,
   pages,
   renderEpochs,
   scale,
@@ -366,6 +375,7 @@ export function PdfViewerLayout({
     onDismissPadding,
     onPagePaint,
     padding,
+    pageKeys,
     pages,
     renderEpochs,
     renderScale,

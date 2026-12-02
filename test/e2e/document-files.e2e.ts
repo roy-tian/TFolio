@@ -200,6 +200,26 @@ describe("TFolio files added to an open document", () => {
     await refreshApp()
   })
 
+  // What a process an endpoint agent does not decrypt for reads of a PDF it
+  // keeps encrypted, named apart from a file that is simply broken.
+  it("names added files that hold no PDF apart from unreadable ones", async () => {
+    await openPdfFromDisk("own.pdf", minimalPdf(2))
+    await waitForPages(2)
+
+    await addFilesFromPicker([
+      writeScratchPdf("encrypted.pdf", new Uint8Array([0x62, 0x14, 0x23, 0x65, 0x00, 0x7f])),
+      writeScratchPdf("broken.pdf", new TextEncoder().encode("%PDF-1.7\nno body")),
+    ])
+
+    await expect($("[data-notice='filesNotPdf']")).toHaveText(
+      expect.stringContaining("encrypted.pdf is not a PDF TFolio can read"),
+    )
+    await expect($("[data-notice='filesUnreadable']")).toHaveText(
+      expect.stringContaining("broken.pdf"),
+    )
+    await waitForPages(2)
+  })
+
   it("adds files at the end as files of their own, one undo away", async () => {
     await openPdfFromDisk("own.pdf", minimalPdf(2))
     await waitForPages(2)

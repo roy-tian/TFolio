@@ -12,6 +12,12 @@ authors = ["Roy Tian"]
 license = "MIT"
 edition = "2021"
 
+# Version-info names a document-control agent may know tfolio.exe by, standing
+# through a rename as its signature would; tauri-build sets neither.
+[package.metadata.tauri-winres]
+OriginalFilename = "tfolio.exe"
+InternalName = "tfolio"
+
 [lib]
 name = "tfolio_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
@@ -20,6 +26,9 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 e2e = ["dep:tauri-plugin-wdio", "dep:tauri-plugin-wdio-webdriver"]
 
 [build-dependencies]
+# Hashes the bundled pdfium.dll for the check before it is loaded; the engine's
+# own checksums use the same crate.
+sha2 = "0.11"
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
@@ -72,6 +81,15 @@ window-vibrancy = "0.8.1"
 # backdrop. Already in the tree under window-vibrancy, which asks the same.
 [target.'cfg(target_os = "windows")'.dependencies]
 windows-version = "0.1.7"
+# Turning off WebView2's own browser keys: the settings interface Tauri's
+# controller leads to, and the cast to its newer version. Both already in the
+# tree under wry, at these versions.
+webview2-com = "0.39"
+windows-core = "0.62"
+# The administrator's policies, under HKLM. Already in the tree.
+windows-registry = "0.6"
+# Win32 clipboard writes from this process. Already in the tree.
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_DataExchange", "Win32_System_Memory", "Win32_System_Ole"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2-app-kit = { version = "0.3.2", default-features = false, features = ["NSAppearance", "NSPasteboard", "NSWindow"] }

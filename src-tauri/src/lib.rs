@@ -1,12 +1,18 @@
+#[cfg(target_os = "windows")]
+mod browser_keys;
+mod clipboard;
 mod handoff;
 mod launch;
 mod native_menu;
 mod pdfium;
+mod policy;
 mod quit;
 mod recent;
 mod settings;
 mod store;
 mod update;
+#[cfg(any(target_os = "windows", test))]
+mod webview_overrides;
 mod window_background;
 mod window_state;
 mod windows;
@@ -49,6 +55,10 @@ use windows::{find_open_file, open_new_window, AppWindows, DocumentOwners};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // Debug builds keep them for debugging the page.
+    #[cfg(all(target_os = "windows", not(debug_assertions)))]
+    webview_overrides::refuse();
+
     let builder = tauri::Builder::default();
 
     // Registered first: a second instance just hands its file over and exits.
@@ -84,6 +94,10 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build());
 
+    // Debug builds keep F12 for DevTools.
+    #[cfg(all(target_os = "windows", not(debug_assertions)))]
+    let builder = builder.plugin(browser_keys::init());
+
     // Cmd+Q must reach the unsaved check; the Dock's Quit and a logout still
     // end the app unasked, since tao gives no hook to refuse them.
     #[cfg(target_os = "macos")]
@@ -112,6 +126,7 @@ pub fn run() {
             app.manage(DocumentOwners::default());
             app.manage(native_menu::NativeMenuState::default());
             app.manage(UpdateState::default());
+            app.manage(policy::AdminPolicy::load());
             app.manage(WindowState::load(app.handle()));
             // Not in the GUI suite: a spec may not reach the network, and
             // nothing a spec drives may install anything over this build.
@@ -158,7 +173,8 @@ pub fn run() {
             window_background::set_workspace_background,
             native_menu::sync_macos_menu,
             native_menu::popup_context_menu,
-            native_menu::write_clipboard_text,
+            clipboard::write_clipboard_text,
+            policy::admin_policy,
             create_pdf,
             open_pdf,
             open_pdf_from_path,

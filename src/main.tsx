@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import App from "./App"
 import { initializeI18n } from "./i18n"
+import { routeLeftoverCopies } from "./lib/clipboard"
 import { suppressNativeContextMenu } from "./lib/contextMenu"
 import { applyScrollbarEmulation } from "./lib/overlayScrollbars"
 import { loadSettings, watchSettings } from "./lib/settings"
@@ -22,6 +23,7 @@ async function bootstrap() {
   await initializeTheme()
   applyScrollbarEmulation()
   suppressNativeContextMenu()
+  routeLeftoverCopies()
 
   if (import.meta.env.MODE === "e2e") {
     await import("@wdio/tauri-plugin")

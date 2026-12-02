@@ -81,6 +81,29 @@ const es = {
       "Aún hay una edición o exportación en curso en un documento abierto. Si sales, se detendrá.",
     stopAndClose: "Detener y cerrar",
     stopAndQuit: "Detener y salir",
+    saving: "Guardando",
+    savingCloseTitle: "¿Cerrar antes de que termine de guardarse?",
+    savingQuitTitle: "¿Salir antes de que termine de guardarse?",
+    savingTabDescription:
+      "Este documento todavía se está guardando. Cerrar su pestaña ahora interrumpirá el guardado y los cambios recientes podrían no conservarse.",
+    savingTabsDescription:
+      "Uno o más de estos documentos todavía se están guardando. Cerrar sus pestañas ahora interrumpirá el guardado y los cambios recientes podrían no conservarse.",
+    savingAllDescription:
+      "Uno o más documentos abiertos todavía se están guardando. Cerrarlos ahora interrumpirá el guardado y los cambios recientes podrían no conservarse.",
+    savingWindowDescription:
+      "Uno o más documentos abiertos todavía se están guardando. Cerrar la ventana ahora interrumpirá el guardado y los cambios recientes podrían no conservarse.",
+    savingQuitDescription:
+      "Uno o más documentos abiertos todavía se están guardando. Salir ahora interrumpirá el guardado y los cambios recientes podrían no conservarse.",
+    savingQuitElsewhereDescription:
+      "Otra ventana todavía está guardando un documento. Salir ahora interrumpirá el guardado y los cambios recientes podrían no conservarse.",
+    savingAndUnsavedQuitDescription:
+      "Un documento todavía se está guardando y hay otros cambios sin guardar. Salir ahora interrumpirá el guardado y descartará los cambios sin guardar.",
+    waitForSave: "Esperar a que termine",
+    closeTabWhileSaving: "Cerrar pestaña de todos modos",
+    closeTabsWhileSaving: "Cerrar pestañas de todos modos",
+    closeAllWhileSaving: "Cerrar todo de todos modos",
+    closeWindowWhileSaving: "Cerrar ventana de todos modos",
+    quitWhileSaving: "Salir de todos modos",
     moveToNewWindow: "Mover a una ventana nueva",
     hoverTitle: "Suelta para mover «{{name}}» aquí",
     hoverHint: "Sus páginas, ediciones e historial se mueven con ella",
@@ -333,6 +356,8 @@ const es = {
     noteFontFetch: "Descargar",
     noteFontFetching: "Descargando…",
     noteFontFailed: "No se pudo descargar la fuente. Comprueba la conexión y vuelve a intentarlo.",
+    noteFontBlocked:
+      "Ninguna fuente instalada puede mostrar este texto, y tu administrador ha desactivado la descarga de fuentes.",
     textNote: "Añadir una nota",
     textNoteInput: "Texto de la nota",
     textNoteColor: "Color del texto",
@@ -347,6 +372,9 @@ const es = {
     saveOwnedContent:
       "Un documento con marca de agua o números de página añadidos en esta sesión solo puede exportarse como copia: una vez cerrado el archivo, ya no se pueden quitar",
     saveFailed: "No se pudo guardar este PDF.",
+    saving: "Guardando {{name}}…",
+    saved: "Se guardó {{name}}",
+    savingHint: "Guardando…",
     exportFilter: "Archivo PDF",
     exportFailed: "No se pudo exportar este PDF.",
     exportTargetOpen:
@@ -490,8 +518,12 @@ const es = {
     fileTooLarge: "Los archivos PDF no pueden superar los 512 MiB.",
     invalidFile: "Elige un PDF, una imagen o un documento de Word.",
     openFailed: "No se pudo abrir este archivo.",
+    notAPdf:
+      "Este archivo no es un PDF que TFolio pueda leer. Si tu organización cifra los documentos, pide a tu administrador que permita a TFolio abrirlos.",
+    copyFailed:
+      "No se pudo copiar el texto. Puede que otro programa esté usando el portapapeles o que tu organización lo haya bloqueado.",
     wordUnavailable:
-      "Para abrir documentos de Word necesitas tener instalado Word, WPS o LibreOffice.",
+      "Para abrir documentos de Word necesitas tener instalado Word o LibreOffice.",
     wordConverting: "Convirtiendo {{name}} a PDF…",
     wordConvertStop: "Detener",
     wordConvertStopping: "Deteniendo…",
@@ -559,7 +591,11 @@ const es = {
     adding: "Leyendo los archivos…",
     unreadable_one: "No se pudo leer {{names}}.",
     unreadable_other: "No se pudieron leer {{count}} archivos: {{names}}.",
-    converterMissing: "Para añadir documentos de Word necesitas tener instalado Word, WPS o LibreOffice.",
+    notPdf_one:
+      "{{names}} no es un PDF que TFolio pueda leer. Si tu organización cifra los documentos, pide a tu administrador que permita a TFolio abrirlos.",
+    notPdf_other:
+      "{{count}} archivos no son PDF que TFolio pueda leer: {{names}}. Si tu organización cifra los documentos, pide a tu administrador que permita a TFolio abrirlos.",
+    converterMissing: "Para añadir documentos de Word necesitas tener instalado Word o LibreOffice.",
     tooManyFiles: "Se pueden añadir como máximo 256 archivos a la vez, 512 MiB en total.",
     merging: "[{{current}}/{{total}}] {{name}}",
     limitTitle: "Demasiados archivos a la vez",
@@ -672,6 +708,7 @@ const es = {
     downloading: "Descargando…",
     checking: "Buscando actualizaciones…",
     checkFailed: "No se pudo comprobar si hay actualizaciones.",
+    updatesManaged: "Las actualizaciones las gestiona tu administrador.",
     openReleases: "Descargar manualmente",
     copyright: "Copyright © 2026 Roy Tian",
   },

@@ -88,10 +88,10 @@ impl PdfiumEngine {
             .pages_mut()
             .get(page_number - 1)
             .map_err(|error| format!("PDFium could not load page {page_number}: {error}"))?;
-        let unrotated_height = unrotated_page_height(&page);
+        let visible_box = visible_unrotated_box(&page);
         let rects = quads
             .iter()
-            .map(|quad| page_rect_to_pdfium(quad, unrotated_height))
+            .map(|quad| page_rect_to_pdfium(quad, visible_box))
             .collect::<Vec<_>>();
         // PDFium draws a markup annotation from its quad points, but readers
         // expect `/Rect` to enclose them, so it is set from the run as a whole.
@@ -168,8 +168,7 @@ impl PdfiumEngine {
             rotation,
             displayed_width,
             displayed_height,
-            unrotated_width,
-            unrotated_height,
+            visible_box,
             captured_page_id,
             captured_revision,
         ) = {
@@ -194,11 +193,8 @@ impl PdfiumEngine {
                 return Err("a rectangle effect needs a page with usable dimensions".into());
             }
 
-            let (unrotated_width, unrotated_height) = if rotation == 90.0 || rotation == 270.0 {
-                (displayed_height, displayed_width)
-            } else {
-                (displayed_width, displayed_height)
-            };
+            let visible_box = visible_unrotated_box(&page);
+            let (_, _, unrotated_width, unrotated_height) = visible_box;
 
             if bounds.left < 0.0
                 || bounds.top < 0.0
@@ -217,13 +213,13 @@ impl PdfiumEngine {
                 rotation,
                 displayed_width,
                 displayed_height,
-                unrotated_width,
-                unrotated_height,
+                visible_box,
                 page_id,
                 entry.revisions.get(&page_id).copied().unwrap_or(0),
             )
         };
 
+        let (_, _, unrotated_width, unrotated_height) = visible_box;
         let displayed = rect_in_display_space(bounds, unrotated_width, unrotated_height, rotation);
         let scale_x = rendered.width() as f32 / displayed_width;
         let scale_y = rendered.height() as f32 / displayed_height;
@@ -306,7 +302,7 @@ impl PdfiumEngine {
             return Err("the page changed while its rectangle effect was being prepared".into());
         }
 
-        let rect = page_rect_to_pdfium(bounds, unrotated_height);
+        let rect = page_rect_to_pdfium(bounds, visible_box);
         let mut image = PdfPageImageObject::new_with_size(
             &entry.document,
             &placeholder,
@@ -407,17 +403,17 @@ impl PdfiumEngine {
         entry.ensure_editable()?;
         let page_id = entry.page_id(page_number)?;
 
-        // Loaded only for its unrotated height, then dropped: the path below
+        // Loaded only for its visible box, then dropped: the path below
         // borrows `&entry.document`, which a live page would hold borrowed.
-        let unrotated_height = {
+        let visible_box = {
             let page = entry
                 .document
                 .pages()
                 .get(page_number - 1)
                 .map_err(|error| format!("PDFium could not load page {page_number}: {error}"))?;
-            unrotated_page_height(&page)
+            visible_unrotated_box(&page)
         };
-        let rect = page_rect_to_pdfium(bounds, unrotated_height);
+        let rect = page_rect_to_pdfium(bounds, visible_box);
 
         // A free object until added below, so a failure leaves nothing to take
         // off; traced on the bounds, so the fill lands where the preview drew.
@@ -545,14 +541,14 @@ impl PdfiumEngine {
         entry.ensure_editable()?;
         let page_id = entry.page_id(page_number)?;
 
-        let unrotated_height = {
+        let visible_box = {
             let page = entry
                 .document
                 .pages()
                 .get(page_number - 1)
                 .map_err(|error| format!("PDFium could not load page {page_number}: {error}"))?;
 
-            unrotated_page_height(&page)
+            visible_unrotated_box(&page)
         };
 
         // Text the standard 14 cover costs no embedded bytes at all, which is
@@ -605,12 +601,10 @@ impl PdfiumEngine {
             // text should start — hence the ascent, from the font, not guessed.
             let baseline =
                 origin.top + ascent + index as f32 * style.font_size * TEXT_NOTE_LINE_HEIGHT;
+            let (x, y) = page_point_to_pdfium(origin.left, baseline, visible_box);
 
             object
-                .translate(
-                    PdfPoints::new(origin.left),
-                    PdfPoints::new(unrotated_height - baseline),
-                )
+                .translate(PdfPoints::new(x), PdfPoints::new(y))
                 .map_err(|error| format!("PDFium could not place the note: {error}"))?;
 
             let placed = object
@@ -796,8 +790,7 @@ impl PdfiumEngine {
         let base = owned_tail_base(page_number, annotations.len(), marks.len())?;
         // The point arrives in unrotated page points from the top left, as every
         // annotation payload does; PDFium counts from the bottom left.
-        let x = point.left;
-        let y = unrotated_page_height(&page) - point.top;
+        let (x, y) = page_point_to_pdfium(point.left, point.top, visible_unrotated_box(&page));
 
         for (position, mark_id) in marks.iter().enumerate().rev() {
             let annotation = annotations

@@ -28,7 +28,7 @@ export function isSourceChanged(error: unknown) {
 /** What the backend learns of a file read for its pages; `id` is absent where
     it could not be read, and `error` then says why where "unreadable" would not. */
 export type FileSourceInfo = {
-  error?: "converterMissing" | "conversionFailed"
+  error?: "converterMissing" | "conversionFailed" | "notAPdf"
   id?: number
   kind: "pdf" | "image" | "word"
   outline: PdfOutlineItem[]
@@ -147,16 +147,24 @@ export async function readFileSources(
       paths,
     })
     const refused = infos.filter((info) => info.id === undefined)
+    // Named apart: their way on is the administrator, not the file.
+    const notPdf = refused.filter((info) => info.error === "notAPdf")
+    const unread = refused.filter((info) => info.error !== "notAPdf")
+    const named = (files: FileSourceInfo[]) => ({
+      count: files.length,
+      names: files.map((info) => fileNameFromPath(info.path)).join(", "),
+    })
 
-    if (refused.length > 0) {
+    if (notPdf.length > 0) {
+      raise("filesNotPdf", named(notPdf))
+    }
+
+    if (unread.length > 0) {
       raise(
-        refused.some((info) => info.error === "converterMissing")
+        unread.some((info) => info.error === "converterMissing")
           ? "filesConverterMissing"
           : "filesUnreadable",
-        {
-          count: refused.length,
-          names: refused.map((info) => fileNameFromPath(info.path)).join(", "),
-        },
+        named(unread),
       )
     }
 

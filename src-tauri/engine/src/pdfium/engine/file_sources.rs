@@ -6,6 +6,7 @@ use serde::Serialize;
 use super::io::{
     fingerprint, load_merge_source, merge_bytes_limit_error, merge_file_limit_error,
     read_merge_source, Fingerprint, MergeDraft, SourceFile, MAX_MERGE_BYTES, MAX_MERGE_FILES,
+    NOT_A_PDF_ERROR,
 };
 use super::page_import::{lent_copy, ImportRollback};
 use super::page_ops::page_index;
@@ -261,8 +262,17 @@ impl PdfiumEngine {
             return None;
         }
 
-        let Ok(document) = load_merge_source(self.pdfium, file, &read_from) else {
-            return refused(unreadable);
+        // Only what the reader knows as a PDF: a .docx read as one, with no
+        // converter on offer, is plain unreadable.
+        let named_pdf = path
+            .extension()
+            .is_some_and(|extension| extension.eq_ignore_ascii_case("pdf"));
+        let document = match load_merge_source(self.pdfium, file, &read_from) {
+            Ok(document) => document,
+            Err(error) if error == NOT_A_PDF_ERROR && named_pdf => {
+                return refused(Some(MergeSourceError::NotAPdf))
+            }
+            Err(_) => return refused(unreadable),
         };
         let mut layout = document_layout(&document);
 

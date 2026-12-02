@@ -8,12 +8,6 @@ pub(super) fn page_rotation_degrees(page: &PdfPage<'_>) -> f32 {
         .unwrap_or(0.0)
 }
 
-/// `height()` is the displayed height, `/Rotate` already applied, so a
-/// 90°/270° page's unrotated height is its displayed width.
-pub(super) fn unrotated_page_height(page: &PdfPage<'_>) -> f32 {
-    unrotated_page_size(page).1
-}
-
 pub(super) fn unrotated_page_size(page: &PdfPage<'_>) -> (f32, f32) {
     let rotation = page_rotation_degrees(page);
 
@@ -54,9 +48,25 @@ fn intersect_page_boxes(
 }
 
 /// The visible page box `(left, bottom, width, height)` in unrotated user
-/// space: the intersection of `/CropBox` and `/MediaBox` when both exist, so
-/// objects placed relative to it stay inside cropped pages.
+/// space: PDFium's resolved intersection of `/CropBox` and `/MediaBox`
+/// (including inherited boxes), so coordinates map onto what PDFium renders.
 pub(super) fn visible_unrotated_box(page: &PdfPage<'_>) -> (f32, f32, f32, f32) {
+    if let Ok(box_) = page.boundaries().bounding() {
+        let (left, bottom, right, top) = normalize_rect(box_.bounds);
+        let width = right - left;
+        let height = top - bottom;
+
+        if left.is_finite()
+            && bottom.is_finite()
+            && width.is_finite()
+            && height.is_finite()
+            && width > 0.0
+            && height > 0.0
+        {
+            return (left, bottom, width, height);
+        }
+    }
+
     let (fallback_width, fallback_height) = unrotated_page_size(page);
     let media = page.boundaries().media().ok().map(|box_| box_.bounds);
     let crop = page.boundaries().crop().ok().map(|box_| box_.bounds);
@@ -116,13 +126,29 @@ pub(super) fn a4_placement(width: f32, height: f32) -> A4Placement {
     }
 }
 
+/// Maps a top-left visible-page point into PDFium's unrotated bottom-left user space.
+pub(super) fn page_point_to_pdfium(
+    left: f32,
+    top: f32,
+    visible_box: (f32, f32, f32, f32),
+) -> (f32, f32) {
+    let (origin_x, origin_y, _, visible_height) = visible_box;
+
+    (origin_x + left, origin_y + visible_height - top)
+}
+
 /// The exact inverse of the flip `extract_text` applies on the way out.
-pub(super) fn page_rect_to_pdfium(rect: &PagePointsRect, unrotated_height: f32) -> PdfRect {
+pub(super) fn page_rect_to_pdfium(
+    rect: &PagePointsRect,
+    visible_box: (f32, f32, f32, f32),
+) -> PdfRect {
+    let (origin_x, origin_y, _, visible_height) = visible_box;
+
     PdfRect::new_from_values(
-        unrotated_height - (rect.top + rect.height),
-        rect.left,
-        unrotated_height - rect.top,
-        rect.left + rect.width,
+        origin_y + visible_height - (rect.top + rect.height),
+        origin_x + rect.left,
+        origin_y + visible_height - rect.top,
+        origin_x + rect.left + rect.width,
     )
 }
 
@@ -305,7 +331,7 @@ mod tests {
                 top: 20.0,
                 width: 80.0,
             },
-            300.0,
+            (0.0, 0.0, 200.0, 300.0),
         );
 
         assert_eq!(rect.left().value, 10.0);
@@ -313,6 +339,25 @@ mod tests {
         // 20pt down from the top of a 300pt page is 280pt up from its bottom.
         assert_eq!(rect.top().value, 280.0);
         assert_eq!(rect.bottom().value, 268.0);
+
+        let cropped = page_rect_to_pdfium(
+            &PagePointsRect {
+                height: 12.0,
+                left: 10.0,
+                top: 20.0,
+                width: 80.0,
+            },
+            (100.0, 150.0, 200.0, 300.0),
+        );
+
+        assert_eq!(cropped.left().value, 110.0);
+        assert_eq!(cropped.right().value, 190.0);
+        assert_eq!(cropped.top().value, 430.0);
+        assert_eq!(cropped.bottom().value, 418.0);
+        assert_eq!(
+            page_point_to_pdfium(10.0, 20.0, (100.0, 150.0, 200.0, 300.0)),
+            (110.0, 430.0)
+        );
     }
 
     #[test]

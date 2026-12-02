@@ -10,6 +10,7 @@ import { ToolbarTooltip } from "@/components/ToolbarTooltip"
 import { WindowControls } from "@/components/WindowControls"
 import { Button } from "@/components/ui/button"
 import { ButtonGroup } from "@/components/ui/button-group"
+import { Spinner } from "@/components/ui/spinner"
 import { Toggle } from "@/components/ui/toggle"
 import type { useAnnotations } from "@/hooks/useAnnotations"
 import { useSidebar, useSidebarSized } from "@/hooks/useSidebar"
@@ -35,6 +36,7 @@ type SessionHeaderProps = {
       watermarked/numbered, or an edited signed file — switches the save button
       and its shortcut automatically to Save As. */
   saveAsOnly: boolean
+  saving?: boolean
   searchOpen: boolean
   tool: {
     activeTool: AnnotationTool
@@ -66,6 +68,7 @@ export function SessionHeader({
   onUndo,
   saveAsOnly,
   saveLabel,
+  saving = false,
   searchOpen,
   tool,
 }: SessionHeaderProps) {
@@ -117,18 +120,19 @@ export function SessionHeader({
             </ToolbarTooltip>
             <ToolbarTooltip
               label={saveLabel}
-              shortcut={saveAsOnly || canSave ? shortcuts.save : undefined}
+              shortcut={!saving && (saveAsOnly || canSave) ? shortcuts.save : undefined}
             >
               <Button
                 aria-label={saveAsOnly ? t("menu.saveAs") : t("annotate.save")}
                 data-save-as-only={saveAsOnly ? "" : undefined}
+                data-saving={saving ? "" : undefined}
                 data-slot="pdf-save-trigger"
-                disabled={!saveAsOnly && !canSave}
+                disabled={saving || (!saveAsOnly && !canSave)}
                 onClick={saveAsOnly ? onSaveAs : onSave}
                 size="icon-sm"
                 variant="outline"
               >
-                {saveAsOnly ? <Upload /> : <Save />}
+                {saving ? <Spinner /> : saveAsOnly ? <Upload /> : <Save />}
               </Button>
             </ToolbarTooltip>
           </ButtonGroup>

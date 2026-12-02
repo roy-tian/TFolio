@@ -156,13 +156,17 @@ pub enum MergeSourceKind {
     Word,
 }
 
-/// Why a Word document could not become a PDF. The workspace words these itself;
-/// the detail an engine reported stays in the error it came with.
+/// Why a file read for a document could not be read, where "unreadable" would
+/// not say. The workspace words these itself; the detail an engine reported
+/// stays in the error it came with.
 #[derive(Clone, Copy, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum MergeSourceError {
     ConverterMissing,
     ConversionFailed,
+    /// A `.pdf` with no PDF header near its start: most often a file a
+    /// document-control agent keeps encrypted.
+    NotAPdf,
 }
 
 #[derive(Debug, Serialize)]

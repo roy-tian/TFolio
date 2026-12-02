@@ -5248,6 +5248,7 @@ dependencies = [
  "objc2-foundation",
  "serde",
  "serde_json",
+ "sha2 0.11.1",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",
@@ -5258,7 +5259,11 @@ dependencies = [
  "tauri-plugin-wdio-webdriver",
  "tfolio-engine",
  "toml 1.2.1+spec-1.1.0",
+ "webview2-com",
  "window-vibrancy",
+ "windows-core",
+ "windows-registry",
+ "windows-sys 0.61.2",
  "windows-version",
 ]
 
@@ -5278,7 +5283,9 @@ dependencies = [
  "same-file",
  "serde",
  "sha2 0.11.1",
+ "windows",
  "windows-registry",
+ "windows-sys 0.61.2",
  "zip",
 ]
 

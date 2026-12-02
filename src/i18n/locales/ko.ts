@@ -82,6 +82,29 @@ const ko = {
       "열려 있는 문서에서 편집 또는 내보내기가 아직 진행 중입니다. 종료하면 작업이 중지됩니다.",
     stopAndClose: "중지하고 닫기",
     stopAndQuit: "중지하고 종료",
+    saving: "저장 중",
+    savingCloseTitle: "저장이 완료되기 전에 닫으시겠습니까?",
+    savingQuitTitle: "저장이 완료되기 전에 종료하시겠습니까?",
+    savingTabDescription:
+      "이 문서는 아직 저장 중입니다. 지금 탭을 닫으면 저장이 중단되어 최근 변경 사항이 파일에 기록되지 않을 수 있습니다.",
+    savingTabsDescription:
+      "이 문서 중 하나 이상이 아직 저장 중입니다. 지금 탭을 닫으면 저장이 중단되어 최근 변경 사항이 파일에 기록되지 않을 수 있습니다.",
+    savingAllDescription:
+      "열린 문서 중 하나 이상이 아직 저장 중입니다. 지금 모두 닫으면 저장이 중단되어 최근 변경 사항이 파일에 기록되지 않을 수 있습니다.",
+    savingWindowDescription:
+      "열린 문서 중 하나 이상이 아직 저장 중입니다. 지금 창을 닫으면 저장이 중단되어 최근 변경 사항이 파일에 기록되지 않을 수 있습니다.",
+    savingQuitDescription:
+      "열린 문서 중 하나 이상이 아직 저장 중입니다. 지금 종료하면 저장이 중단되어 최근 변경 사항이 파일에 기록되지 않을 수 있습니다.",
+    savingQuitElsewhereDescription:
+      "다른 창이 아직 문서를 저장 중입니다. 지금 종료하면 저장이 중단되어 최근 변경 사항이 파일에 기록되지 않을 수 있습니다.",
+    savingAndUnsavedQuitDescription:
+      "문서가 아직 저장 중이며 저장되지 않은 다른 변경 사항도 있습니다. 지금 종료하면 저장이 중단되고 저장되지 않은 변경 사항이 폐기됩니다.",
+    waitForSave: "저장이 끝날 때까지 대기",
+    closeTabWhileSaving: "그래도 탭 닫기",
+    closeTabsWhileSaving: "그래도 탭 닫기",
+    closeAllWhileSaving: "그래도 모두 닫기",
+    closeWindowWhileSaving: "그래도 창 닫기",
+    quitWhileSaving: "그래도 종료",
     moveToNewWindow: "새 창으로 이동",
     hoverTitle: "놓으면 ‘{{name}}’ 탭이 여기로 이동합니다",
     hoverHint: "페이지, 편집 내용, 실행 취소 기록이 함께 이동합니다",
@@ -332,6 +355,8 @@ const ko = {
     noteFontFetch: "다운로드",
     noteFontFetching: "다운로드 중…",
     noteFontFailed: "글꼴을 다운로드하지 못했습니다. 연결을 확인한 뒤 다시 시도하세요.",
+    noteFontBlocked:
+      "이 텍스트를 표시할 수 있는 글꼴이 설치되어 있지 않으며, 관리자가 글꼴 다운로드를 사용 중지했습니다.",
     textNote: "메모 추가",
     textNoteInput: "메모 내용",
     textNoteColor: "글자 색",
@@ -346,6 +371,9 @@ const ko = {
     saveOwnedContent:
       "이번 세션에서 워터마크나 페이지 번호를 추가한 문서는 파일을 닫으면 이를 다시 제거할 수 없으므로 사본으로만 내보낼 수 있습니다",
     saveFailed: "이 PDF를 저장하지 못했습니다.",
+    saving: "{{name}} 저장 중…",
+    saved: "{{name}} 저장됨",
+    savingHint: "저장 중…",
     exportFilter: "PDF 파일",
     exportFailed: "이 PDF를 내보내지 못했습니다.",
     exportTargetOpen:
@@ -489,8 +517,12 @@ const ko = {
     fileTooLarge: "PDF 파일은 512 MiB 이하여야 합니다.",
     invalidFile: "PDF, 이미지 또는 Word 문서를 선택하세요.",
     openFailed: "이 파일을 열지 못했습니다.",
+    notAPdf:
+      "이 파일은 TFolio에서 읽을 수 있는 PDF가 아닙니다. 조직에서 문서를 암호화하고 있다면 TFolio에서 열 수 있도록 관리자에게 요청하세요.",
+    copyFailed:
+      "텍스트를 복사할 수 없습니다. 다른 프로그램이 클립보드를 사용 중이거나 관리자가 차단했을 수 있습니다.",
     wordUnavailable:
-      "Word 문서를 열려면 Word, WPS 또는 LibreOffice가 설치되어 있어야 합니다.",
+      "Word 문서를 열려면 Word 또는 LibreOffice가 설치되어 있어야 합니다.",
     wordConverting: "{{name}} 파일을 PDF로 변환하는 중…",
     wordConvertStop: "중지",
     wordConvertStopping: "중지하는 중…",
@@ -559,7 +591,11 @@ const ko = {
     adding: "파일을 읽는 중…",
     unreadable_one: "파일 {{count}}개를 읽지 못했습니다: {{names}}",
     unreadable_other: "파일 {{count}}개를 읽지 못했습니다: {{names}}",
-    converterMissing: "Word 문서를 추가하려면 Word, WPS 또는 LibreOffice가 설치되어 있어야 합니다.",
+    notPdf_one:
+      "{{names}}은(는) TFolio에서 읽을 수 있는 PDF가 아닙니다. 조직에서 문서를 암호화하고 있다면 TFolio에서 열 수 있도록 관리자에게 요청하세요.",
+    notPdf_other:
+      "파일 {{count}}개가 TFolio에서 읽을 수 있는 PDF가 아닙니다: {{names}}. 조직에서 문서를 암호화하고 있다면 TFolio에서 열 수 있도록 관리자에게 요청하세요.",
+    converterMissing: "Word 문서를 추가하려면 Word 또는 LibreOffice가 설치되어 있어야 합니다.",
     tooManyFiles: "한 번에 최대 256개의 파일, 합계 512 MiB까지 추가할 수 있습니다.",
     merging: "[{{current}}/{{total}}] {{name}}",
     limitTitle: "한 번에 처리할 수 있는 한도를 넘었습니다",
@@ -672,6 +708,7 @@ const ko = {
     downloading: "다운로드 중…",
     checking: "업데이트 확인 중…",
     checkFailed: "업데이트를 확인하지 못했습니다.",
+    updatesManaged: "업데이트는 관리자가 관리합니다.",
     openReleases: "수동 다운로드",
     copyright: "Copyright © 2026 Roy Tian",
   },

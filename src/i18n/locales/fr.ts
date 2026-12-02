@@ -81,6 +81,29 @@ const fr = {
       "Une modification ou une exportation est en cours sur un document ouvert. Quitter l’interrompra.",
     stopAndClose: "Arrêter et fermer",
     stopAndQuit: "Arrêter et quitter",
+    saving: "Enregistrement",
+    savingCloseTitle: "Fermer avant la fin de l’enregistrement ?",
+    savingQuitTitle: "Quitter avant la fin de l’enregistrement ?",
+    savingTabDescription:
+      "Ce document est encore en cours d’enregistrement. Fermer son onglet maintenant interrompra l’enregistrement et les modifications récentes risquent d’être perdues.",
+    savingTabsDescription:
+      "Un ou plusieurs de ces documents sont encore en cours d’enregistrement. Fermer leurs onglets maintenant interrompra l’enregistrement et les modifications récentes risquent d’être perdues.",
+    savingAllDescription:
+      "Un ou plusieurs documents ouverts sont encore en cours d’enregistrement. Les fermer maintenant interrompra l’enregistrement et les modifications récentes risquent d’être perdues.",
+    savingWindowDescription:
+      "Un ou plusieurs documents ouverts sont encore en cours d’enregistrement. Fermer la fenêtre maintenant interrompra l’enregistrement et les modifications récentes risquent d’être perdues.",
+    savingQuitDescription:
+      "Un ou plusieurs documents ouverts sont encore en cours d’enregistrement. Quitter maintenant interrompra l’enregistrement et les modifications récentes risquent d’être perdues.",
+    savingQuitElsewhereDescription:
+      "Une autre fenêtre enregistre encore un document. Quitter maintenant interrompra l’enregistrement et les modifications récentes risquent d’être perdues.",
+    savingAndUnsavedQuitDescription:
+      "Un document est encore en cours d’enregistrement et d’autres modifications ne sont pas enregistrées. Quitter maintenant interrompra l’enregistrement et annulera les modifications non enregistrées.",
+    waitForSave: "Attendre la fin",
+    closeTabWhileSaving: "Fermer l’onglet quand même",
+    closeTabsWhileSaving: "Fermer les onglets quand même",
+    closeAllWhileSaving: "Tout fermer quand même",
+    closeWindowWhileSaving: "Fermer la fenêtre quand même",
+    quitWhileSaving: "Quitter quand même",
     moveToNewWindow: "Déplacer vers une nouvelle fenêtre",
     hoverTitle: "Déposez pour déplacer « {{name}} » ici",
     hoverHint: "Ses pages, ses modifications et son historique l’accompagnent",
@@ -333,6 +356,8 @@ const fr = {
     noteFontFetch: "Télécharger",
     noteFontFetching: "Téléchargement…",
     noteFontFailed: "La police n’a pas pu être téléchargée. Vérifiez la connexion et réessayez.",
+    noteFontBlocked:
+      "Aucune police installée ne peut afficher ce texte, et votre administrateur a désactivé le téléchargement de polices.",
     textNote: "Ajouter une note",
     textNoteInput: "Texte de la note",
     textNoteColor: "Couleur du texte",
@@ -347,6 +372,9 @@ const fr = {
     saveOwnedContent:
       "Un document auquel un filigrane ou des numéros de page ont été ajoutés pendant cette session ne peut être exporté que sous forme de copie — ils ne pourront plus être retirés une fois le fichier fermé",
     saveFailed: "Ce PDF n’a pas pu être enregistré.",
+    saving: "Enregistrement de {{name}}…",
+    saved: "{{name}} enregistré",
+    savingHint: "Enregistrement en cours…",
     exportFilter: "Fichier PDF",
     exportFailed: "Ce PDF n’a pas pu être exporté.",
     exportTargetOpen:
@@ -490,8 +518,12 @@ const fr = {
     fileTooLarge: "Les fichiers PDF ne doivent pas dépasser 512 MiB.",
     invalidFile: "Choisissez un PDF, une image ou un document Word.",
     openFailed: "Ce fichier n’a pas pu être ouvert.",
+    notAPdf:
+      "Ce fichier n’est pas un PDF que TFolio peut lire. Si votre organisation chiffre ses documents, demandez à votre administrateur d’autoriser TFolio à les ouvrir.",
+    copyFailed:
+      "Impossible de copier le texte. Le presse-papiers est peut-être utilisé par un autre programme ou bloqué par votre organisation.",
     wordUnavailable:
-      "Pour ouvrir des documents Word, installez Word, WPS ou LibreOffice.",
+      "Pour ouvrir des documents Word, installez Word ou LibreOffice.",
     wordConverting: "Conversion de {{name}} en PDF…",
     wordConvertStop: "Arrêter",
     wordConvertStopping: "Arrêt…",
@@ -560,7 +592,11 @@ const fr = {
     adding: "Lecture des fichiers…",
     unreadable_one: "Impossible de lire {{names}}.",
     unreadable_other: "Impossible de lire {{count}} fichiers : {{names}}.",
-    converterMissing: "Pour ajouter des documents Word, installez Word, WPS ou LibreOffice.",
+    notPdf_one:
+      "{{names}} n’est pas un PDF que TFolio peut lire. Si votre organisation chiffre ses documents, demandez à votre administrateur d’autoriser TFolio à les ouvrir.",
+    notPdf_other:
+      "{{count}} fichiers ne sont pas des PDF que TFolio peut lire : {{names}}. Si votre organisation chiffre ses documents, demandez à votre administrateur d’autoriser TFolio à les ouvrir.",
+    converterMissing: "Pour ajouter des documents Word, installez Word ou LibreOffice.",
     tooManyFiles: "256 fichiers au plus, 512 MiB en tout, peuvent être ajoutés à la fois.",
     merging: "[{{current}}/{{total}}] {{name}}",
     limitTitle: "Trop de fichiers à la fois",
@@ -673,6 +709,7 @@ const fr = {
     downloading: "Téléchargement…",
     checking: "Recherche de mises à jour…",
     checkFailed: "Impossible de rechercher les mises à jour.",
+    updatesManaged: "Les mises à jour sont gérées par votre administrateur.",
     openReleases: "Télécharger manuellement",
     copyright: "Copyright © 2026 Roy Tian",
   },

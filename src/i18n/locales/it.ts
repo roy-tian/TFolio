@@ -81,6 +81,29 @@ const it = {
       "Su un documento aperto è ancora in corso una modifica o un’esportazione. Uscendo, verrà interrotta.",
     stopAndClose: "Interrompi e chiudi",
     stopAndQuit: "Interrompi ed esci",
+    saving: "Salvataggio",
+    savingCloseTitle: "Chiudere prima del completamento del salvataggio?",
+    savingQuitTitle: "Uscire prima del completamento del salvataggio?",
+    savingTabDescription:
+      "Questo documento è ancora in fase di salvataggio. Chiudendo la scheda ora il salvataggio verrà interrotto e le modifiche recenti potrebbero non essere salvate.",
+    savingTabsDescription:
+      "Uno o più di questi documenti sono ancora in fase di salvataggio. Chiudendo le schede ora il salvataggio verrà interrotto e le modifiche recenti potrebbero non essere salvate.",
+    savingAllDescription:
+      "Uno o più documenti aperti sono ancora in fase di salvataggio. Chiudendoli ora il salvataggio verrà interrotto e le modifiche recenti potrebbero non essere salvate.",
+    savingWindowDescription:
+      "Uno o più documenti aperti sono ancora in fase di salvataggio. Chiudendo la finestra ora il salvataggio verrà interrotto e le modifiche recenti potrebbero non essere salvate.",
+    savingQuitDescription:
+      "Uno o più documenti aperti sono ancora in fase di salvataggio. Uscendo ora il salvataggio verrà interrotto e le modifiche recenti potrebbero non essere salvate.",
+    savingQuitElsewhereDescription:
+      "Un’altra finestra sta ancora salvando un documento. Uscendo ora il salvataggio verrà interrotto e le modifiche recenti potrebbero non essere salvate.",
+    savingAndUnsavedQuitDescription:
+      "Un documento è ancora in fase di salvataggio e ci sono altre modifiche non salvate. Uscendo ora il salvataggio verrà interrotto e le modifiche non salvate andranno perse.",
+    waitForSave: "Attendi il salvataggio",
+    closeTabWhileSaving: "Chiudi scheda comunque",
+    closeTabsWhileSaving: "Chiudi schede comunque",
+    closeAllWhileSaving: "Chiudi tutto comunque",
+    closeWindowWhileSaving: "Chiudi finestra comunque",
+    quitWhileSaving: "Esci comunque",
     moveToNewWindow: "Sposta in una nuova finestra",
     hoverTitle: "Rilascia per spostare qui “{{name}}”",
     hoverHint: "Pagine, modifiche e cronologia si spostano con la scheda",
@@ -332,6 +355,8 @@ const it = {
     noteFontFetch: "Scarica",
     noteFontFetching: "Download in corso…",
     noteFontFailed: "Impossibile scaricare il font. Controlla la connessione e riprova.",
+    noteFontBlocked:
+      "Nessun font installato può mostrare questo testo e il tuo amministratore ha disattivato il download dei font.",
     textNote: "Aggiungi una nota",
     textNoteInput: "Testo della nota",
     textNoteColor: "Colore testo",
@@ -346,6 +371,9 @@ const it = {
     saveOwnedContent:
       "Un documento a cui in questa sessione sono stati aggiunti una filigrana o i numeri di pagina può essere esportato solo come copia — una volta chiuso il file, non è più possibile rimuoverli",
     saveFailed: "Impossibile salvare questo PDF.",
+    saving: "Salvataggio di {{name}}…",
+    saved: "{{name}} salvato",
+    savingHint: "Salvataggio in corso…",
     exportFilter: "File PDF",
     exportFailed: "Impossibile esportare questo PDF.",
     exportTargetOpen:
@@ -489,8 +517,12 @@ const it = {
     fileTooLarge: "I file PDF non possono superare i 512 MiB.",
     invalidFile: "Scegli un PDF, un’immagine o un documento Word.",
     openFailed: "Impossibile aprire questo file.",
+    notAPdf:
+      "Questo file non è un PDF che TFolio può leggere. Se la tua organizzazione cifra i documenti, chiedi al tuo amministratore di consentire a TFolio di aprirli.",
+    copyFailed:
+      "Impossibile copiare il testo. Gli appunti potrebbero essere in uso da un altro programma o bloccati dalla tua organizzazione.",
     wordUnavailable:
-      "Per aprire documenti Word occorre avere installato Word, WPS o LibreOffice.",
+      "Per aprire documenti Word occorre avere installato Word o LibreOffice.",
     wordConverting: "Conversione di {{name}} in PDF…",
     wordConvertStop: "Interrompi",
     wordConvertStopping: "Interruzione…",
@@ -558,7 +590,11 @@ const it = {
     adding: "Lettura dei file…",
     unreadable_one: "Impossibile leggere {{names}}.",
     unreadable_other: "Impossibile leggere {{count}} file: {{names}}.",
-    converterMissing: "Per aggiungere documenti Word occorre avere installato Word, WPS o LibreOffice.",
+    notPdf_one:
+      "{{names}} non è un PDF che TFolio può leggere. Se la tua organizzazione cifra i documenti, chiedi al tuo amministratore di consentire a TFolio di aprirli.",
+    notPdf_other:
+      "{{count}} file non sono PDF che TFolio può leggere: {{names}}. Se la tua organizzazione cifra i documenti, chiedi al tuo amministratore di consentire a TFolio di aprirli.",
+    converterMissing: "Per aggiungere documenti Word occorre avere installato Word o LibreOffice.",
     tooManyFiles: "Si possono aggiungere al massimo 256 file alla volta, 512 MiB in tutto.",
     merging: "[{{current}}/{{total}}] {{name}}",
     limitTitle: "Troppi file in una volta",
@@ -671,6 +707,7 @@ const it = {
     downloading: "Download in corso…",
     checking: "Ricerca di aggiornamenti…",
     checkFailed: "Impossibile verificare la disponibilità di aggiornamenti.",
+    updatesManaged: "Gli aggiornamenti sono gestiti dal tuo amministratore.",
     openReleases: "Scarica manualmente",
     copyright: "Copyright © 2026 Roy Tian",
   },

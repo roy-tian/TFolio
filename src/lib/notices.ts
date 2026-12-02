@@ -63,6 +63,7 @@ export const noticeCatalogue = {
     textKey: "annotate.failed",
     tone: "danger",
   },
+  copyFailed: { life: "transient", textKey: "viewer.copyFailed", tone: "danger" },
   createFailed: { life: "transient", textKey: "menu.newFailed", tone: "danger" },
   extractFailed: { life: "transient", textKey: "tabs.extractFailed", tone: "danger" },
   exportCopyOnly: {
@@ -143,12 +144,18 @@ export const noticeCatalogue = {
     textKey: "annotate.noteFontFailed",
     tone: "danger",
   },
+  noteFontBlocked: {
+    life: "transient",
+    textKey: "annotate.noteFontBlocked",
+    tone: "warning",
+  },
   noteFontMissing: {
     life: "standing",
     slot: "noteFont",
     textKey: "annotate.noteFontMissing",
     tone: "warning",
   },
+  notAPdf: { life: "transient", textKey: "viewer.notAPdf", tone: "warning" },
   openFailed: { life: "transient", textKey: "viewer.openFailed", tone: "danger" },
   // A layer undo or redo, standing while it rebuilds the pages it covers.
   pageNumbersRebuilding: {
@@ -218,10 +225,23 @@ export const noticeCatalogue = {
     textKey: "home.revealFailed",
     tone: "danger",
   },
+  saved: {
+    life: "transient",
+    slot: "save",
+    textKey: "annotate.saved",
+    tone: "success",
+  },
   saveFailed: {
     life: "transient",
     textKey: "annotate.saveFailed",
     tone: "danger",
+  },
+  saving: {
+    life: "standing",
+    running: true,
+    slot: "save",
+    textKey: "annotate.saving",
+    tone: "info",
   },
   // A remembered answer given in the reader's place: said every time, since
   // nothing else shows the signatures were just let go.
@@ -320,6 +340,11 @@ export const noticeCatalogue = {
     textKey: "files.tooManyFiles",
     tone: "warning",
   },
+  filesNotPdf: {
+    life: "transient",
+    textKey: "files.notPdf",
+    tone: "warning",
+  },
   filesUnreadable: {
     life: "transient",
     textKey: "files.unreadable",
@@ -408,6 +433,7 @@ export const documentRefusals = [
   "exportSignedChanged",
   "exportTargetMissing",
   "exportTargetOpen",
+  "noteFontBlocked",
   "noteFontFailed",
   "noteFontMissing",
   "saveFailed",
@@ -423,6 +449,7 @@ export const transientDocumentRefusals = documentRefusals.filter(
 export const openRefusals = [
   "fileTooLarge",
   "invalidFile",
+  "notAPdf",
   "openFailed",
   "tabMoveBusy",
   "tabMoveFailed",
