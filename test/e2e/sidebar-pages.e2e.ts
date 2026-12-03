@@ -865,4 +865,53 @@ describe("TFolio sidebar pages", () => {
     }, session)
     expect(page4Visible).toEqual({ visible: true, width: precedingBefore.width })
   })
+
+  it("does not jump the thumbnail scroll to the end when adding or deleting earlier pages in a large PDF", async () => {
+    await openPdfFromDisk("large-steady-thumbs.pdf", minimalPdf(60))
+    await $(preview(60)).waitForExist({ timeout: 30_000 })
+
+    // Navigate to the last page so currentPage sits at the end of the document.
+    const pageInput = $("input[aria-label='Page number']")
+    await pageInput.click()
+    await pageInput.setValue("60")
+    await browser.keys("Enter")
+    await browser.waitUntil(async () => (await pageStatus()) === "Page 60 of 60", {
+      timeout: 15_000,
+    })
+    await browser.pause(350)
+
+    // Scroll the thumbnail sidebar back to the top to add/delete near page 2.
+    const thumbScrollTop = () =>
+      browser.execute(
+        (scope: string) =>
+          Math.round(
+            document.querySelector<HTMLElement>(`${scope} [data-thumbnail-scroll-root]`)!
+              .scrollTop,
+          ),
+        activeSidebar,
+      )
+
+    await scrollPagesTo(1)
+    await browser.waitUntil(async () => (await thumbScrollTop()) < 100)
+
+    await sidebarPageAction(2, "insert-blank-before")
+    await browser.waitUntil(async () => (await pageCount()) === 61)
+    await browser.waitUntil(async () => (await pageStatus()) === "Page 61 of 61")
+    await browser.pause(400)
+    expect(await thumbScrollTop()).toBeLessThan(200)
+
+    await sidebarPageAction(2, "delete-pages")
+    await browser.waitUntil(async () => (await pageCount()) === 60)
+    await browser.waitUntil(async () => (await pageStatus()) === "Page 60 of 60")
+    await browser.pause(400)
+    expect(await thumbScrollTop()).toBeLessThan(200)
+
+    // Explicit navigation afterwards still brings the active thumbnail into view.
+    await pageInput.click()
+    await pageInput.setValue("60")
+    await browser.keys("Enter")
+    await browser.waitUntil(async () => (await thumbScrollTop()) > 1000, {
+      timeout: 15_000,
+    })
+  })
 })

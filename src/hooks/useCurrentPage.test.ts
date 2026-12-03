@@ -7,18 +7,25 @@ describe("createCurrentPage", () => {
     const page = createCurrentPage(1)
 
     expect(page.jumpCount()).toBe(0)
+    expect(page.moveCount()).toBe(0)
+    page.set(1)
+    expect(page.moveCount()).toBe(0)
     page.set(2)
     expect(page.jumpCount()).toBe(0)
+    expect(page.moveCount()).toBe(1)
 
     page.goTo(2)
     expect(page.jumpCount()).toBe(1)
+    expect(page.moveCount()).toBe(2)
     expect(page.jump?.page).toBe(2)
 
     page.reland()
     expect(page.jumpCount()).toBe(1)
+    expect(page.moveCount()).toBe(2)
 
     page.renumbered(3, true)
     expect(page.jumpCount()).toBe(1)
+    expect(page.moveCount()).toBe(2)
     expect(page.get()).toBe(3)
   })
 
@@ -31,11 +38,13 @@ describe("createCurrentPage", () => {
 
     page.goTo(5)
     expect(page.jumpCount()).toBe(1)
+    expect(page.moveCount()).toBe(1)
     // Simulates the tracker expiring the jump after JUMP_ARRIVAL_MS and
     // reverting currentPage before delayed search highlights mount.
     page.jump = null
     page.set(2)
     expect(page.get()).toBe(2)
+    expect(page.moveCount()).toBe(2)
 
     const before = notifications
     page.reland(5)
@@ -43,6 +52,7 @@ describe("createCurrentPage", () => {
     expect(page.get()).toBe(5)
     expect(page.jump).toMatchObject({ landedTop: null, page: 5 })
     expect(page.jumpCount()).toBe(1)
+    expect(page.moveCount()).toBe(3)
     expect(notifications).toBe(before + 1)
 
     // Without a target page, reland remains a no-op once the jump has gone.
@@ -50,6 +60,7 @@ describe("createCurrentPage", () => {
     const after = notifications
     page.reland()
     expect(page.jump).toBeNull()
+    expect(page.moveCount()).toBe(3)
     expect(notifications).toBe(after)
   })
 })

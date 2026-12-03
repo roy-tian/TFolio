@@ -18,6 +18,10 @@ export type CurrentPage = {
   /** Incremented by every `goTo` call, even onto the same page, so sidebars
       that follow explicit jumps know one happened when `get()` stays put. */
   jumpCount: () => number
+  /** Incremented only when navigation moves the reading position (`set`, `goTo`,
+      or target-restoring `reland`), never on `renumbered`: sidebars ignore
+      page-number shifts caused solely by structure edits. */
+  moveCount: () => number
   /** A move of the view the app made itself, as a turn that shortens the
       document clamping the scroll, or a zoom or resize re-anchoring it: the
       jump lands again where it leaves its page, rather than read as the
@@ -37,6 +41,7 @@ export type CurrentPage = {
 export function createCurrentPage(initial: number): CurrentPage {
   let pageNumber = initial
   let jumps = 0
+  let moves = 0
   const listeners = new Set<() => void>()
   const notify = () => {
     for (const listener of listeners) {
@@ -48,6 +53,7 @@ export function createCurrentPage(initial: number): CurrentPage {
       return
     }
 
+    moves += 1
     pageNumber = next
     notify()
   }
@@ -56,6 +62,7 @@ export function createCurrentPage(initial: number): CurrentPage {
     get: () => pageNumber,
     goTo: (next) => {
       jumps += 1
+      moves += 1
       store.jump = { landedTop: null, page: next, since: performance.now() }
       pageNumber = next
       // Told even when the page stays: the tracker lands a jump that scrolls
@@ -64,11 +71,16 @@ export function createCurrentPage(initial: number): CurrentPage {
     },
     jump: null,
     jumpCount: () => jumps,
+    moveCount: () => moves,
     reland: (target?: number) => {
       if (store.jump) {
         store.jump = { ...store.jump, landedTop: null, since: performance.now() }
         notify()
       } else if (target !== undefined) {
+        if (target !== pageNumber) {
+          moves += 1
+        }
+
         store.jump = { landedTop: null, page: target, since: performance.now() }
         pageNumber = target
         notify()
