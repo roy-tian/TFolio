@@ -436,6 +436,7 @@ const zhCN = {
     previewOdd: "奇数页",
     previewEven: "偶数页",
     position: "页码位置",
+    positionBottomLeft: "固定左下",
     positionBottomCenter: "固定中下",
     positionBottomRight: "固定右下",
     positionAuto: "自动匹配",

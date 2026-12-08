@@ -311,6 +311,33 @@ fn duplex_mirrors_odd_and_even_pages() {
 
 #[test]
 #[ignore = "requires `bun run fonts:download`"]
+fn fixed_bottom_left_anchors_every_page_on_the_left() {
+    let engine = test_engine();
+    let document = engine
+        .open(wide_two_page_pdf())
+        .expect("PDFium should open the wide fixture");
+    let mut config = page_numbers_config();
+    config.mode = PageNumbersMode::Single;
+    config.position = PageNumbersPosition::BottomLeft;
+
+    engine
+        .apply_page_numbers(document.id, config)
+        .expect("PDFium should number every page on the left");
+
+    let left_band = (10, 470, 110, 515);
+    let right_band = (300, 470, 390, 515);
+    for page_number in [1, 2] {
+        let (left, _) = ink_inside_and_outside(engine, document.id, page_number, left_band);
+        let (right, _) = ink_inside_and_outside(engine, document.id, page_number, right_band);
+        assert!(
+            left > 0 && right == 0,
+            "page {page_number} should bind bottom-left"
+        );
+    }
+}
+
+#[test]
+#[ignore = "requires `bun run fonts:download`"]
 fn smart_colour_flips_on_the_backdrop() {
     let engine = test_engine();
     let mut config = page_numbers_config();

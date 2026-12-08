@@ -170,7 +170,7 @@ export function PageNumbersSettings({
 
       <div className="min-w-0 flex-1">
         <FieldGroup>
-          {/* One choice, not two: single-sided is the two fixed places and
+          {/* One choice, not two: single-sided is the three fixed places and
               double-sided is `auto`, so a separate ask only took a choice back. */}
           <Field>
             <SettingLabel
@@ -182,6 +182,7 @@ export function PageNumbersSettings({
             </SettingLabel>
             <ToggleGroup
               aria-labelledby={positionId}
+              className="max-w-full items-stretch"
               onValueChange={([value]) => {
                 if (value && isPlacement(value)) {
                   onDraftChange(draftWithPlacement(draft, value))
@@ -192,13 +193,28 @@ export function PageNumbersSettings({
               value={[draftPlacement(draft)]}
               variant="outline"
             >
-              <ToggleGroupItem value="bottomCenter">
+              <ToggleGroupItem
+                className="h-auto min-h-7 shrink whitespace-normal py-1 text-center"
+                value="bottomLeft"
+              >
+                {t("pageNumbers.positionBottomLeft")}
+              </ToggleGroupItem>
+              <ToggleGroupItem
+                className="h-auto min-h-7 shrink whitespace-normal py-1 text-center"
+                value="bottomCenter"
+              >
                 {t("pageNumbers.positionBottomCenter")}
               </ToggleGroupItem>
-              <ToggleGroupItem value="bottomRight">
+              <ToggleGroupItem
+                className="h-auto min-h-7 shrink whitespace-normal py-1 text-center"
+                value="bottomRight"
+              >
                 {t("pageNumbers.positionBottomRight")}
               </ToggleGroupItem>
-              <ToggleGroupItem value="auto">
+              <ToggleGroupItem
+                className="h-auto min-h-7 shrink whitespace-normal py-1 text-center"
+                value="auto"
+              >
                 {t("pageNumbers.positionAuto")}
               </ToggleGroupItem>
             </ToggleGroup>

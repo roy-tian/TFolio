@@ -450,6 +450,7 @@ const zhTW = {
     previewOdd: "奇數頁",
     previewEven: "偶數頁",
     position: "位置",
+    positionBottomLeft: "固定靠左",
     positionBottomCenter: "固定置中",
     positionBottomRight: "固定靠右",
     positionAuto: "自動",

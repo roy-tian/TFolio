@@ -429,6 +429,15 @@ mod tests {
             ),
             Some(page_numbers())
         );
+        let bottom_left = replaced_page_numbers(
+            r#"{"pageNumbers":{"mode":"single","position":"bottomLeft",
+            "smartColor":true,"blankNumbered":true,"blankCounted":true}}"#,
+        )
+        .expect("bottomLeft should read back");
+        assert_eq!(
+            serde_json::to_value(bottom_left).expect("preferences should serialize")["position"],
+            "bottomLeft"
+        );
         // Missing, malformed, and holding a value outside the schema.
         assert!(replaced_page_numbers("{}").is_none());
         assert!(replaced_page_numbers("{ not json").is_none());

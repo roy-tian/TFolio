@@ -454,6 +454,7 @@ const de = {
     previewOdd: "Ungerade Seiten",
     previewEven: "Gerade Seiten",
     position: "Position",
+    positionBottomLeft: "Fest links",
     positionBottomCenter: "Fest mittig",
     positionBottomRight: "Fest rechts",
     positionAuto: "Automatisch",

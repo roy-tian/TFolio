@@ -452,6 +452,7 @@ const it = {
     previewOdd: "Pagine dispari",
     previewEven: "Pagine pari",
     position: "Posizione",
+    positionBottomLeft: "Fissa a sinistra",
     positionBottomCenter: "Fissa al centro",
     positionBottomRight: "Fissa a destra",
     positionAuto: "Automatica",

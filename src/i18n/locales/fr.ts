@@ -453,6 +453,7 @@ const fr = {
     previewOdd: "Pages impaires",
     previewEven: "Pages paires",
     position: "Position",
+    positionBottomLeft: "Fixe, à gauche",
     positionBottomCenter: "Fixe, au centre",
     positionBottomRight: "Fixe, à droite",
     positionAuto: "Automatique",

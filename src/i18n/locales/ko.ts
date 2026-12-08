@@ -452,6 +452,7 @@ const ko = {
     previewOdd: "홀수 페이지",
     previewEven: "짝수 페이지",
     position: "위치",
+    positionBottomLeft: "왼쪽 고정",
     positionBottomCenter: "가운데 고정",
     positionBottomRight: "오른쪽 고정",
     positionAuto: "자동",

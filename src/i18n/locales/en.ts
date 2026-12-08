@@ -451,6 +451,7 @@ const en = {
     previewOdd: "Odd pages",
     previewEven: "Even pages",
     position: "Position",
+    positionBottomLeft: "Fixed left",
     positionBottomCenter: "Fixed center",
     positionBottomRight: "Fixed right",
     positionAuto: "Automatic",

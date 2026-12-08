@@ -1,7 +1,7 @@
 import { rememberSettings, storedSettings } from "@/lib/settings"
 
 export type PageNumbersMode = "single" | "duplex"
-export type PageNumbersPosition = "bottomCenter" | "bottomRight"
+export type PageNumbersPosition = "bottomLeft" | "bottomCenter" | "bottomRight"
 export type PageNumberAnchor = "bottomCenter" | "bottomRight" | "bottomLeft"
 
 /** The label a virtual padding blank carries when page numbers count and show
@@ -56,6 +56,7 @@ export const PAGE_NUMBERS_MAX_START = 99_999
 
 export const pageNumbersModes: readonly PageNumbersMode[] = ["single", "duplex"]
 export const pageNumbersPositions: readonly PageNumbersPosition[] = [
+  "bottomLeft",
   "bottomCenter",
   "bottomRight",
 ]

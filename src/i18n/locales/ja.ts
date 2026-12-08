@@ -453,6 +453,7 @@ const ja = {
     previewOdd: "奇数ページ",
     previewEven: "偶数ページ",
     position: "位置",
+    positionBottomLeft: "左に固定",
     positionBottomCenter: "中央に固定",
     positionBottomRight: "右に固定",
     positionAuto: "自動",

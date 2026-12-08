@@ -55,9 +55,12 @@ pub enum PageNumbersMode {
     Duplex,
 }
 
+// Every fixed position sits along the bottom edge, so the shared prefix is the point.
+#[allow(clippy::enum_variant_names)]
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub enum PageNumbersPosition {
+    BottomLeft,
     BottomCenter,
     BottomRight,
 }
@@ -154,6 +157,7 @@ impl PageNumbersConfig {
     pub(super) fn anchor(&self, page_number: i32) -> PageNumberAnchor {
         match self.mode {
             PageNumbersMode::Single => match self.position {
+                PageNumbersPosition::BottomLeft => PageNumberAnchor::BottomLeft,
                 PageNumbersPosition::BottomCenter => PageNumberAnchor::BottomCenter,
                 PageNumbersPosition::BottomRight => PageNumberAnchor::BottomRight,
             },
@@ -605,6 +609,14 @@ mod tests {
     #[test]
     fn single_mode_uses_the_chosen_position_everywhere() {
         let mut value = config();
+        value.position = PageNumbersPosition::BottomLeft;
+        assert_eq!(value.anchor(1), PageNumberAnchor::BottomLeft);
+        assert_eq!(value.anchor(2), PageNumberAnchor::BottomLeft);
+
+        value.position = PageNumbersPosition::BottomCenter;
+        assert_eq!(value.anchor(1), PageNumberAnchor::BottomCenter);
+        assert_eq!(value.anchor(2), PageNumberAnchor::BottomCenter);
+
         value.position = PageNumbersPosition::BottomRight;
         assert_eq!(value.anchor(1), PageNumberAnchor::BottomRight);
         assert_eq!(value.anchor(2), PageNumberAnchor::BottomRight);

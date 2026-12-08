@@ -106,19 +106,28 @@ type PageNumbersPreviewProps = {
   printed: number
 }
 
+function fixedAnchor(placement: Exclude<PageNumbersPlacement, "auto">): Anchor {
+  switch (placement) {
+    case "bottomLeft":
+      return "left"
+    case "bottomCenter":
+      return "center"
+    case "bottomRight":
+      return "right"
+  }
+}
+
 export function PageNumbersPreview({
   captions,
   placement,
   printed,
 }: PageNumbersPreviewProps) {
-  const auto = placement === "auto"
-
   return (
     // Share one grid cell with an invisible mirrored pair in fixed placements
     // so switching never resizes the dialog, while keeping hidden captions out
     // of the preview element whose `textContent` e2e inspects.
     <div className="grid grid-cols-1">
-      {auto ? null : (
+      {placement === "auto" ? null : (
         <div
           aria-hidden="true"
           className="invisible col-start-1 row-start-1 flex flex-col gap-3"
@@ -132,7 +141,7 @@ export function PageNumbersPreview({
         className="col-start-1 row-start-1 flex flex-col gap-3"
         data-testid="page-numbers-preview"
       >
-        {auto ? (
+        {placement === "auto" ? (
           <>
             <Sheet
               anchor="right"
@@ -144,7 +153,7 @@ export function PageNumbersPreview({
           </>
         ) : (
           <Sheet
-            anchor={placement === "bottomRight" ? "right" : "center"}
+            anchor={fixedAnchor(placement)}
             caption={captions.every}
             printed={printed}
             testId="page-numbers-sample"

@@ -454,6 +454,7 @@ const pt = {
     previewOdd: "Páginas ímpares",
     previewEven: "Páginas pares",
     position: "Posição",
+    positionBottomLeft: "Fixa à esquerda",
     positionBottomCenter: "Fixa no centro",
     positionBottomRight: "Fixa à direita",
     positionAuto: "Automática",

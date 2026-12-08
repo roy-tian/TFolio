@@ -452,6 +452,7 @@ const th = {
     previewOdd: "หน้าคี่",
     previewEven: "หน้าคู่",
     position: "ตำแหน่ง",
+    positionBottomLeft: "ด้านซ้ายคงที่",
     positionBottomCenter: "กึ่งกลางคงที่",
     positionBottomRight: "ด้านขวาคงที่",
     positionAuto: "อัตโนมัติ",
