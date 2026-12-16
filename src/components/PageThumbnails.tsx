@@ -182,6 +182,9 @@ type PageThumbnailsProps = {
   onExtractPages: (pages: number[]) => void
   /** Whether focus is in the column: the clipboard keys are its only then. */
   onFocusChange: (focused: boolean) => void
+  /** Down the sidebar beside the reading view, or across the main area as the
+      page grid, which lies over that view. */
+  home?: "grid" | "sidebar"
   /** The files whose pages are folded away under their names. */
   foldedFiles: ReadonlySet<number>
   onFoldFiles: (sections: readonly number[], folded: boolean) => void
@@ -209,6 +212,9 @@ type PageThumbnailsProps = {
   /** A plain click on a page, or on a file's name, goes there; so does an
       arrow key, which says `stay`: the sidebar keeps the keys it is given. */
   onNavigate: (pageNumber: number, stay?: boolean) => void
+  /** The grid's: a double-click or Enter on a page reads it in the view the
+      grid lies over. */
+  onOpen?: (pageNumber: number) => void
   onPastePages: (index: number, section?: number) => void
   /** From a file's name: every page of the file, out of the document. */
   onRemoveFile: (section: number) => void
@@ -243,8 +249,10 @@ type PageThumbnailsProps = {
 }
 
 /** The document's pages in the sidebar, down one column or, widened, in rows
-    of several: where the reader finds a page, and where pages are chosen,
-    reordered, turned and removed, a file of several folded to its name. */
+    of several, or across the main area as the page grid: where the reader
+    finds a page, and where pages are chosen, reordered, turned and removed, a
+    file of several folded to its name. One home at a time: the sidebar keeps
+    to the outline while the grid shows. */
 export const PageThumbnails = forwardRef<PageThumbnailsHandle, PageThumbnailsProps>(
   function PageThumbnails({
   active,
@@ -260,6 +268,7 @@ export const PageThumbnails = forwardRef<PageThumbnailsHandle, PageThumbnailsPro
   isEditingNow,
   fileOptions,
   foldedFiles,
+  home = "sidebar",
   onFileOptionsChange,
   onFocusChange,
   onFoldFiles,
@@ -267,6 +276,7 @@ export const PageThumbnails = forwardRef<PageThumbnailsHandle, PageThumbnailsPro
   onInsertCarriedPages,
   onMenuPage,
   onNavigate,
+  onOpen,
   onPastePages,
   onRemoveFile,
   onRenameFile,
@@ -1409,7 +1419,10 @@ export const PageThumbnails = forwardRef<PageThumbnailsHandle, PageThumbnailsPro
         severalFiles={sections.length > 1}
         targets={{ count: selectedPages.size, first: lowestPage(selectedPages), of: numPages }}
       />
-      <div className="relative min-h-0 flex-1" data-sidebar-drop-list>
+      <div
+        className="relative min-h-0 flex-1"
+        data-sidebar-drop-list={home === "sidebar" ? "" : undefined}
+      >
         <ContextMenu
           onOpenChange={(open) => {
             if (!open) {
@@ -1429,12 +1442,21 @@ export const PageThumbnails = forwardRef<PageThumbnailsHandle, PageThumbnailsPro
           <ContextMenuTrigger
             render={
               <div
-                aria-label={t("sidebar.thumbnails")}
+                aria-label={home === "grid" ? t("statusBar.viewModeGrid") : t("sidebar.thumbnails")}
                 // Room at the sides for the first of a row's way in to a
                 // blank, which stands in the gap before its page.
                 className="overlay-scroll-viewport h-full overflow-y-auto overscroll-contain px-6 pt-5 pb-8 outline-none select-none"
-                data-slot="sidebar-thumbnails"
+                data-slot={home === "grid" ? "page-grid" : "sidebar-thumbnails"}
                 data-thumbnail-scroll-root
+                onDoubleClick={(event) => {
+                  const paper = (event.target as Element).closest<HTMLElement>(
+                    "[data-thumbnail-page]",
+                  )
+
+                  if (onOpen && paper) {
+                    onOpen(Number(paper.dataset.thumbnailPage))
+                  }
+                }}
                 onBlur={(event) => {
                   if (!event.currentTarget.contains(event.relatedTarget)) {
                     onFocusChange(false)
@@ -1595,6 +1617,18 @@ export const PageThumbnails = forwardRef<PageThumbnailsHandle, PageThumbnailsPro
                     return
                   }
 
+                  // Ahead of the button's own click, which would only choose it.
+                  const paper =
+                    event.key === "Enter"
+                      ? (event.target as Element).closest<HTMLElement>("[data-thumbnail-page]")
+                      : null
+
+                  if (onOpen && paper) {
+                    event.preventDefault()
+                    onOpen(Number(paper.dataset.thumbnailPage))
+                    return
+                  }
+
                   if (event.key === "Delete" || event.key === "Backspace") {
                     // None chosen, nothing: as the bar over the pages is grey.
                     if (selectionRef.current.size > 0) {
@@ -1717,7 +1751,11 @@ export const PageThumbnails = forwardRef<PageThumbnailsHandle, PageThumbnailsPro
                     isLast={pageNumber === numPages}
                     isSelected={selectedPages.has(pageNumber)}
                     key={key}
-                    label={t("sidebar.thumbnailLabel", { pageNumber })}
+                    label={
+                      home === "grid"
+                        ? t("viewer.pageLabel", { pageNumber })
+                        : t("sidebar.thumbnailLabel", { pageNumber })
+                    }
                     onAction={act}
                     onInsertBlank={insertBlank}
                     onSelect={select}

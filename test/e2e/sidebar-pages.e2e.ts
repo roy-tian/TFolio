@@ -1,4 +1,4 @@
-import { $, $$, browser, expect } from "@wdio/globals"
+import { $, browser, expect } from "@wdio/globals"
 import "@wdio/tauri-service"
 
 import {
@@ -513,12 +513,11 @@ describe("TFolio sidebar pages", () => {
     await browser.waitUntil(async () => (await pageStatus()) === "Page 5 of 6", {
       timeoutMsg: "the click never went to page 5",
     })
-    // The pages are worked on beside the view they are read in, which keeps
-    // its scale, its turn and its drawing tools: there is no view of the
-    // pages alone to switch to.
+    // Beside the view they are read in, which keeps its scale and its
+    // drawing tools, the pages stay where they are: the grid is a choice.
     await expect($(`${session} [data-slot='zoom-controls']`)).toExist()
     await expect($(`${session} button[aria-label='Highlight text']`)).toBeEnabled()
-    await expect($$(`${session} [aria-label='View mode'] button`)).toBeElementsArrayOfSize(2)
+    await expect($(`${session} [data-slot='page-grid']`)).not.toExist()
   })
 
   it("drags a page across a row of the widened sidebar", async () => {

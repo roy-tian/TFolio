@@ -260,6 +260,7 @@ const fr = {
     viewMode: "Mode d’affichage",
     viewModeSingle: "Page unique",
     viewModeBook: "Livre",
+    viewModeGrid: "Vignettes",
     bookNeedsPages: "La vue Livre demande au moins deux pages",
     pageStatus: "Page {{current}} sur {{total}}",
     pageNumberInput: "Numéro de page",
@@ -542,6 +543,7 @@ const fr = {
     pageError: "Impossible d’afficher la page {{pageNumber}}",
     copyText: "Copier",
     highlightText: "Surligner",
+    readingViewOnly: "{{name}} (en vue Page unique ou Livre)",
   },
   pageEdit: {
     insertBefore: "Insérer une page vierge avant la page {{pageNumber}}",
@@ -662,6 +664,7 @@ const fr = {
     panels: "Contenu de la barre latérale",
     outline: "Plan",
     thumbnails: "Vignettes",
+    pagesInGrid: "Les pages sont affichées dans la vue Vignettes",
     noBookmarks: "Ce document ne contient aucun signet",
     noDocument: "Ouvrez un PDF pour voir ici ses pages et ses signets.",
     mergeHint: "Ou déposez ici plusieurs fichiers pour les combiner en un nouveau PDF.",

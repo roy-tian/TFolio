@@ -40,6 +40,7 @@ const payload: MovedTabPayload = {
   savable: false,
   saveRequired: false,
   seed: {
+    grid: true,
     history: {
       ...emptyHistory,
       past: [
@@ -187,6 +188,17 @@ describe("parseMovedTabPayload", () => {
     expect(parsed?.recentView).toBeUndefined()
     expect(parsed?.saveAsDefaultName).toBeUndefined()
     expect(parsed?.seed.marks).toEqual([[1, [11, 12, 13]]])
+  })
+
+  it("keeps the grid only where the leaving tab said it showed", () => {
+    const parsed = parseMovedTabPayload(JSON.parse(JSON.stringify(payload)))
+    const unsaid = parseMovedTabPayload({
+      ...JSON.parse(JSON.stringify(payload)),
+      seed: { ...payload.seed, grid: "yes" },
+    })
+
+    expect(parsed?.seed.grid).toBe(true)
+    expect(unsaid?.seed.grid).toBe(false)
   })
 
   it("refuses a payload whose document or seed came apart", () => {

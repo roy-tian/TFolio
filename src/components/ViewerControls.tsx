@@ -13,8 +13,12 @@ import type { ViewMode } from "@/lib/viewMode"
 
 type ViewerControlsProps = {
   bookApplies: boolean
+  /** The page grid lies over the reading view, which it shows the pages of
+      as the file has them, at no scale of the view's. */
+  gridShown: boolean
   onChangeViewMode: (mode: ViewMode) => void
   onRotate: () => void
+  onShowGrid: () => void
   page: {
     count: number
     current: CurrentPage
@@ -29,8 +33,10 @@ type ViewerControlsProps = {
     bar to what they edit. */
 export function ViewerControls({
   bookApplies,
+  gridShown,
   onChangeViewMode,
   onRotate,
+  onShowGrid,
   page,
   viewMode,
   zoom,
@@ -49,17 +55,31 @@ export function ViewerControls({
         />
       }
     >
-      <ViewModeToggle bookApplies={bookApplies} onChange={onChangeViewMode} value={viewMode} />
+      <ViewModeToggle
+        bookApplies={bookApplies}
+        gridShown={gridShown}
+        onChange={onChangeViewMode}
+        onShowGrid={onShowGrid}
+        value={viewMode}
+      />
       <StatusBarDivider />
-      <ZoomControls zoom={zoom} />
+      <ZoomControls gridShown={gridShown} zoom={zoom} />
       <StatusBarDivider />
       {/* Turns only the way the pages are looked at (D2); the sidebar's bar
           turns the pages themselves, under the plain arrow this one must not
-          be taken for: its hint says the file stays as it is. */}
-      <ToolbarTooltip label={t("statusBar.rotateViewHint")}>
+          be taken for: its hint says the file stays as it is. The grid, where
+          pages are turned for good, shows them as the file has them. */}
+      <ToolbarTooltip
+        label={
+          gridShown
+            ? t("viewer.readingViewOnly", { name: rotateLabel })
+            : t("statusBar.rotateViewHint")
+        }
+      >
         <Button
           aria-label={rotateLabel}
           data-slot="view-rotate"
+          disabled={gridShown}
           onClick={onRotate}
           size="icon-sm"
           variant="ghost"

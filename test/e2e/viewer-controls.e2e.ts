@@ -41,12 +41,13 @@ describe("TFolio viewer controls", () => {
     const titleBar = await labelsIn(`${session} [data-slot='toolbar']`)
     const level = await $(`${bar} [data-slot='zoom-controls-readout']`).getText()
 
-    // The order reads left to right: the page, then layout, zoom and its
+    // The order reads left to right: the page, then the views, zoom and its
     // level (which resets it, named by what it shows), the fits, the turn.
     const viewing = [
       "Page number",
       "Single page",
       "Book",
+      "Thumbnails",
       "Zoom out",
       "Zoom",
       "Zoom in",

@@ -260,6 +260,7 @@ const es = {
     viewMode: "Modo de vista",
     viewModeSingle: "Una página",
     viewModeBook: "Libro",
+    viewModeGrid: "Miniaturas",
     bookNeedsPages: "La vista Libro necesita al menos dos páginas",
     pageStatus: "Página {{current}} de {{total}}",
     pageNumberInput: "Número de página",
@@ -542,6 +543,7 @@ const es = {
     pageError: "No se pudo mostrar la página {{pageNumber}}",
     copyText: "Copiar",
     highlightText: "Resaltar",
+    readingViewOnly: "{{name}} (en la vista Una página o Libro)",
   },
   pageEdit: {
     insertBefore: "Insertar una página en blanco antes de la página {{pageNumber}}",
@@ -661,6 +663,7 @@ const es = {
     panels: "Contenido de la barra lateral",
     outline: "Esquema",
     thumbnails: "Miniaturas",
+    pagesInGrid: "Las páginas se muestran en la vista Miniaturas",
     noBookmarks: "Este documento no tiene marcadores",
     noDocument: "Abre un PDF para ver aquí sus páginas y marcadores.",
     mergeHint: "O suelta aquí varios archivos para combinarlos en un PDF nuevo.",

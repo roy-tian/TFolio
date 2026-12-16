@@ -258,6 +258,7 @@ const zhTW = {
     viewMode: "檢視模式",
     viewModeSingle: "單頁檢視",
     viewModeBook: "書本檢視",
+    viewModeGrid: "縮圖檢視",
     bookNeedsPages: "書本檢視需要至少兩頁",
     pageStatus: "第 {{current}} 頁，共 {{total}} 頁",
     pageNumberInput: "頁碼",
@@ -538,6 +539,7 @@ const zhTW = {
     pageError: "無法顯示第 {{pageNumber}} 頁",
     copyText: "複製",
     highlightText: "醒目提示",
+    readingViewOnly: "{{name}}（在單頁或書本檢視中可用）",
   },
   pageEdit: {
     insertBefore: "在第 {{pageNumber}} 頁前插入空白頁",
@@ -656,6 +658,7 @@ const zhTW = {
     panels: "側欄內容",
     outline: "大綱",
     thumbnails: "縮圖",
+    pagesInGrid: "頁面已顯示在縮圖檢視中",
     noBookmarks: "此文件沒有書籤",
     noDocument: "開啟 PDF 後，這裡會顯示它的頁面和書籤。",
     mergeHint: "也可以把多個檔案拖到這裡，合併為一個新的 PDF。",

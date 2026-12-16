@@ -29,12 +29,14 @@ const fits: Array<{
 ]
 
 type ZoomControlsProps = {
+  /** The page grid covers the view the zoom scales: the fits grey. */
+  gridShown: boolean
   zoom: ReturnType<typeof useZoom>
 }
 
 /** The zoom half of the status bar: minus, slider, plus and the level, which
     goes back to 100% when pressed, then the fits. */
-export function ZoomControls({ zoom }: ZoomControlsProps) {
+export function ZoomControls({ gridShown, zoom }: ZoomControlsProps) {
   const { t } = useTranslation()
   const active = isZoomFit(zoom.zoomMode) ? zoom.zoomMode : null
   const percentAt = (step: number) => zoomToPercent(sliderValueToZoom(step))
@@ -47,6 +49,7 @@ export function ZoomControls({ zoom }: ZoomControlsProps) {
       <SliderStepper
         canDecrease={zoom.canZoomOut}
         canIncrease={zoom.canZoomIn}
+        disabled={gridShown}
         decrease={{
           atLimit: t("statusBar.zoomAtMin"),
           label: t("statusBar.zoomOut"),
@@ -94,20 +97,24 @@ export function ZoomControls({ zoom }: ZoomControlsProps) {
           }
         }}
         spacing={0}
-        value={active ? [active] : []}
+        value={active && !gridShown ? [active] : []}
       >
         {fits.map((fit) => {
           const Icon = fit.icon
           const label = t(fit.labelKey)
 
           return (
-            <ToolbarTooltip key={fit.value} label={label}>
+            <ToolbarTooltip
+              key={fit.value}
+              label={gridShown ? t("viewer.readingViewOnly", { name: label }) : label}
+            >
               <ToggleGroupItem
                 aria-label={label}
                 className={cn(
                   toolbarSelectionBarClassName,
                   "h-7 min-w-7 group-data-[spacing=0]/toggle-group:px-1.5",
                 )}
+                disabled={gridShown}
                 value={fit.value}
               >
                 <Icon />

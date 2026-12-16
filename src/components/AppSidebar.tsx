@@ -62,8 +62,16 @@ const panelOptions = [
 
 /** Which of a document's panels the sidebar shows: every panel stays in one
     menu so adding more never crowds the opening width, and the toggle beside it
-    keeps its place across docked, overlay and hidden states. */
-export function SidebarPanelSwitch({ panel }: { panel: SidebarPanel }) {
+    keeps its place across docked, overlay and hidden states. While the page
+    grid shows the pages, the thumbnails stay in the menu, greyed, saying where
+    they are. */
+export function SidebarPanelSwitch({
+  panel,
+  thumbnailsApply = true,
+}: {
+  panel: SidebarPanel
+  thumbnailsApply?: boolean
+}) {
   const { t } = useTranslation()
   const sidebar = useSidebar()
   const labelRef = useRef<HTMLSpanElement>(null)
@@ -79,6 +87,7 @@ export function SidebarPanelSwitch({ panel }: { panel: SidebarPanel }) {
     },
     items: panelOptions.map((option) => ({
       checked: option.value === panel,
+      enabled: option.value !== "thumbnails" || thumbnailsApply,
       id: option.value,
       kind: "item",
       label: t(option.labelKey),
@@ -123,16 +132,28 @@ export function SidebarPanelSwitch({ panel }: { panel: SidebarPanel }) {
         >
           {panelOptions.map((option) => {
             const OptionIcon = option.icon
+            const off = option.value === "thumbnails" && !thumbnailsApply
 
             return (
               <DropdownMenuRadioItem
+                className={off ? "items-start" : undefined}
                 closeOnClick
                 data-sidebar-panel={option.value}
+                disabled={off}
                 key={option.value}
                 value={option.value}
               >
-                <OptionIcon />
-                {t(option.labelKey)}
+                <OptionIcon className={off ? "mt-0.5" : undefined} />
+                {off ? (
+                  <span className="flex flex-col">
+                    {t(option.labelKey)}
+                    <span className="text-xs text-muted-foreground">
+                      {t("sidebar.pagesInGrid")}
+                    </span>
+                  </span>
+                ) : (
+                  t(option.labelKey)
+                )}
               </DropdownMenuRadioItem>
             )
           })}

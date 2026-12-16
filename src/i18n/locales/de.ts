@@ -260,6 +260,7 @@ const de = {
     viewMode: "Ansicht",
     viewModeSingle: "Einzelseite",
     viewModeBook: "Buchansicht",
+    viewModeGrid: "Miniaturen",
     bookNeedsPages: "Die Buchansicht braucht mindestens zwei Seiten",
     pageStatus: "Seite {{current}} von {{total}}",
     pageNumberInput: "Seitennummer",
@@ -543,6 +544,7 @@ const de = {
     pageError: "Seite {{pageNumber}} konnte nicht dargestellt werden",
     copyText: "Kopieren",
     highlightText: "Hervorheben",
+    readingViewOnly: "{{name}} (in der Einzelseiten- oder Buchansicht)",
   },
   pageEdit: {
     insertBefore: "Leere Seite vor Seite {{pageNumber}} einfügen",
@@ -662,6 +664,7 @@ const de = {
     panels: "Inhalt der Seitenleiste",
     outline: "Gliederung",
     thumbnails: "Miniaturen",
+    pagesInGrid: "Die Seiten werden in der Miniaturansicht angezeigt",
     noBookmarks: "Dieses Dokument hat keine Lesezeichen",
     noDocument: "Öffnen Sie ein PDF, um hier seine Seiten und Lesezeichen zu sehen.",
     mergeHint: "Oder legen Sie mehrere Dateien hier ab, um sie zu einem neuen PDF zusammenzuführen.",

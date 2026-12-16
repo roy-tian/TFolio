@@ -260,6 +260,7 @@ const th = {
     viewMode: "โหมดมุมมอง",
     viewModeSingle: "หน้าเดียว",
     viewModeBook: "หนังสือ",
+    viewModeGrid: "ภาพย่อ",
     bookNeedsPages: "มุมมองหนังสือต้องมีอย่างน้อยสองหน้า",
     pageStatus: "หน้า {{current}} จาก {{total}}",
     pageNumberInput: "เลขหน้า",
@@ -541,6 +542,7 @@ const th = {
     pageError: "ไม่สามารถแสดงหน้า {{pageNumber}} ได้",
     copyText: "คัดลอก",
     highlightText: "ไฮไลต์",
+    readingViewOnly: "{{name}} (ใช้ได้ในมุมมองหน้าเดียวหรือหนังสือ)",
   },
   pageEdit: {
     insertBefore: "แทรกหน้าว่างก่อนหน้าที่ {{pageNumber}}",
@@ -659,6 +661,7 @@ const th = {
     panels: "เนื้อหาแถบด้านข้าง",
     outline: "โครงร่าง",
     thumbnails: "ภาพย่อ",
+    pagesInGrid: "หน้าต่างๆ แสดงอยู่ในมุมมองภาพย่อ",
     noBookmarks: "เอกสารนี้ไม่มีบุ๊กมาร์ก",
     noDocument: "เปิด PDF เพื่อดูหน้าและบุ๊กมาร์กที่นี่",
     mergeHint: "หรือลากหลายไฟล์มาวางที่นี่เพื่อรวมเป็น PDF ใหม่",

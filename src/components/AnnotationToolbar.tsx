@@ -37,6 +37,9 @@ export type AnnotationTool = "highlight" | "rect" | "textNote" | "eraser" | null
 
 type AnnotationToolbarProps = {
   activeTool: AnnotationTool
+  /** The page grid has no page to draw on: the tools grey and say where
+      they work. */
+  drawingApplies: boolean
   highlightColor: HexColor
   onHighlightColorChange: (color: HexColor) => void
   onRectStyleChange: (style: RectStyle, transient?: boolean) => void
@@ -49,6 +52,7 @@ type AnnotationToolbarProps = {
 
 export function AnnotationToolbar({
   activeTool,
+  drawingApplies,
   highlightColor,
   onHighlightColorChange,
   onPageNumbers,
@@ -63,6 +67,8 @@ export function AnnotationToolbar({
   const rectLabel = t("annotate.rect")
   const textNoteLabel = t("annotate.textNote")
   const eraserLabel = t("annotate.eraser")
+  const toolHint = (name: string) =>
+    drawingApplies ? name : t("viewer.readingViewOnly", { name })
   const watermarkLabel = t("watermark.open")
   const pageNumbersLabel = t("pageNumbers.open")
   // A translucent wash is the colour the reader chose; a blur or a mosaic is
@@ -74,7 +80,7 @@ export function AnnotationToolbar({
       <ButtonGroup>
         {/* A Toggle rather than a Button: unlike the fit control next to it, a
         tool really is on or off, and pressing the active one puts it away. */}
-        <ToolbarTooltip label={highlightLabel}>
+        <ToolbarTooltip label={toolHint(highlightLabel)}>
           <Toggle
             aria-label={highlightLabel}
             className={cn(
@@ -84,6 +90,7 @@ export function AnnotationToolbar({
             onPressedChange={(pressed) =>
               onToolChange(pressed ? "highlight" : null)
             }
+            disabled={!drawingApplies}
             pressed={activeTool === "highlight"}
             style={{ "--tool-ink": highlightColor } as CSSProperties}
             variant="outline"
@@ -128,7 +135,7 @@ export function AnnotationToolbar({
           </PopoverContent>
         </Popover>
 
-        <ToolbarTooltip label={rectLabel}>
+        <ToolbarTooltip label={toolHint(rectLabel)}>
           <Toggle
             aria-label={rectLabel}
             className={cn(
@@ -141,6 +148,7 @@ export function AnnotationToolbar({
             onPressedChange={(pressed) =>
               onToolChange(pressed ? "rect" : null)
             }
+            disabled={!drawingApplies}
             pressed={activeTool === "rect"}
             style={
               rectBarFromColour
@@ -178,7 +186,7 @@ export function AnnotationToolbar({
           </PopoverContent>
         </Popover>
 
-        <ToolbarTooltip label={textNoteLabel}>
+        <ToolbarTooltip label={toolHint(textNoteLabel)}>
           <Toggle
             aria-label={textNoteLabel}
             className={cn(
@@ -189,6 +197,7 @@ export function AnnotationToolbar({
             onPressedChange={(pressed) =>
               onToolChange(pressed ? "textNote" : null)
             }
+            disabled={!drawingApplies}
             pressed={activeTool === "textNote"}
             style={{ "--tool-ink": textNoteColor } as CSSProperties}
             variant="outline"
@@ -199,7 +208,7 @@ export function AnnotationToolbar({
 
         {/* The one that undoes the others' work: it takes off a mark this
             session made, wherever in the stack — what plain undo cannot. */}
-        <ToolbarTooltip label={eraserLabel}>
+        <ToolbarTooltip label={toolHint(eraserLabel)}>
           <Toggle
             aria-label={eraserLabel}
             className={cn(
@@ -210,6 +219,7 @@ export function AnnotationToolbar({
             onPressedChange={(pressed) =>
               onToolChange(pressed ? "eraser" : null)
             }
+            disabled={!drawingApplies}
             pressed={activeTool === "eraser"}
             variant="outline"
           >

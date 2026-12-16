@@ -260,17 +260,24 @@
   drag of pages shows them where its drop would leave them by the same rule (`paddingPositions`,
   kept in step with `SectionBook::padding`); a file carried by its name folds them away with
   every file's pages until it lands.
-- The sidebar's pages are the one place pages are arranged: one column as it opens, rows of
-  fixed-size cells once widened (`ui.sidebarWidth`), every page in a square as wide as a paper's
-  long side, so a turn moves no other page. Each page's hover bar sits on its square's bottom,
-  where a turn leaves it under the pointer, and turns or deletes that page alone, chosen or not.
+- Pages are arranged in one `PageThumbnails`, never mounted twice: down the sidebar beside the
+  reading view, or across the main area as the page grid, the status bar's third view, laid over
+  the reading view (`inert`, still laid out) and a tab's own state that a document never opens on
+  (moved tabs and tabs put in place keep it). While the grid shows, the sidebar shows the outline,
+  its thumbnails choice greyed and the stored choice untouched; the drawing tools, fits and view
+  turn grey, the grid showing pages as the file has them; a click chooses the page and makes it
+  current, a double-click or Enter reads it in the view beneath. The sidebar's pages stand down
+  one column as it opens, in rows of fixed-size cells once widened (`ui.sidebarWidth`), every
+  page in a square as wide as a paper's long side, so a turn moves no other page. Each page's
+  hover bar sits on its square's bottom, where a turn leaves it under the pointer, and turns or
+  deletes that page alone, chosen or not.
   The bar over the pages, and the Delete, cut and copy keys, act on the chosen pages alone, the
   bar greyed with none chosen; a paste with none chosen lands after the page being read, never
   one folded away. A plain click's choice lapses once another page is the page being read, so
   nothing is acted on out of sight. Pages a paste or an add brings are chosen and shown where
   they landed (`showLanded`), the reader left where they are. The pages and the bookmarks (the
   tree of files, for several) are both there for every document: which shows is the window's
-  layout, never a matter of what the document holds.
+  layout, never a matter of what the document holds; only the grid holding the pages overrides it.
 - The page clipboard is the window's, one store (`holdPages` in `lib/pageClipboard.ts`) of
   which each session reads its half and keeps no copy: the last pages cut or copied in any of
   its documents, as that document's page numbers, which it lets go at its next structure edit.

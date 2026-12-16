@@ -259,6 +259,7 @@ const ko = {
     viewMode: "보기 모드",
     viewModeSingle: "한 페이지 보기",
     viewModeBook: "책 보기",
+    viewModeGrid: "축소판 보기",
     bookNeedsPages: "책 보기에는 페이지가 두 개 이상 필요합니다",
     pageStatus: "{{total}}페이지 중 {{current}}페이지",
     pageNumberInput: "페이지 번호",
@@ -541,6 +542,7 @@ const ko = {
     pageError: "{{pageNumber}}페이지를 표시하지 못했습니다",
     copyText: "복사",
     highlightText: "강조 표시",
+    readingViewOnly: "{{name}}(한 페이지 보기 또는 책 보기에서 사용 가능)",
   },
   pageEdit: {
     insertBefore: "{{pageNumber}}페이지 앞에 빈 페이지 삽입",
@@ -661,6 +663,7 @@ const ko = {
     panels: "사이드바 내용",
     outline: "개요",
     thumbnails: "축소판",
+    pagesInGrid: "페이지가 축소판 보기에 표시되어 있습니다",
     noBookmarks: "이 문서에는 책갈피가 없습니다",
     noDocument: "PDF를 열면 여기에 페이지와 책갈피가 표시됩니다.",
     mergeHint: "또는 여러 파일을 여기에 놓아 새 PDF로 결합하세요.",

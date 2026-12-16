@@ -4,6 +4,10 @@ export const viewModes = ["single", "book"] as const
 
 export type ViewMode = (typeof viewModes)[number]
 
+/** The reading view shown, or the page grid, which lies over whichever of
+    the two was shown and gives way to it again. */
+export type ShownView = ViewMode | "grid"
+
 export const defaultViewMode: ViewMode = "single"
 
 /** The long side of a thumbnail's paper, whichever way the page is turned. */

@@ -251,6 +251,7 @@ const zhCN = {
     viewMode: "视图模式",
     viewModeSingle: "单页视图",
     viewModeBook: "书籍视图",
+    viewModeGrid: "缩略图视图",
     bookNeedsPages: "书籍视图需要至少两页",
     pageStatus: "第 {{current}} 页，共 {{total}} 页",
     pageNumberInput: "页码",
@@ -520,6 +521,7 @@ const zhCN = {
     pageError: "第 {{pageNumber}} 页渲染失败",
     copyText: "复制",
     highlightText: "高亮",
+    readingViewOnly: "{{name}}（在单页或书籍视图中可用）",
   },
   pageEdit: {
     insertBefore: "在第 {{pageNumber}} 页前插入空白页",
@@ -639,6 +641,7 @@ const zhCN = {
     panels: "侧栏内容",
     outline: "大纲",
     thumbnails: "缩略图",
+    pagesInGrid: "页面已显示在缩略图视图中",
     noBookmarks: "此文档没有书签",
     noDocument: "打开 PDF 后，这里会显示它的页面和书签。",
     mergeHint: "也可以把多个文件拖到这里，合并为一个新 PDF。",

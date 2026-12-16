@@ -127,6 +127,9 @@ type OpenTab = {
       no fresh open could derive. Read once, at the session's first mount. */
   movedSeed?: MovedTabSeed
   name: string
+  /** The tab this one was put in the place of showed the page grid, and so
+      does this one: read once, like `movedSeed`. */
+  onGrid?: boolean
   path: string
   /** A document-specific name for Save As — a converted document's,
       then the file Save As bound it to; ordinary PDFs use the annotation
@@ -553,9 +556,16 @@ export default function App() {
   )
 
   // A tab closed meanwhile leaves `tab` to append. The old tab's session
-  // closes its document as it unmounts.
+  // closes its document as it unmounts. The page grid is a tab's own: one put
+  // in the place of a tab that showed it carries on there, where a document
+  // opened afresh is read.
   const putInPlaceOf = useCallback(
-    (documentId: number, tab: OpenTab) => {
+    (documentId: number, replacement: OpenTab) => {
+      const tab = {
+        ...replacement,
+        onGrid: sessionRefs.current.get(documentId)?.gridShownNow() === true,
+      }
+
       replaceTabs((current) =>
         current.some((item) => item.id === documentId)
           ? current.map((item) => (item.id === documentId ? tab : item))
@@ -2657,6 +2667,7 @@ export default function App() {
           document={tab.document}
           ensureSourceSignatures={ensureSourceSignatures}
           fileName={tab.name}
+          initialGrid={tab.onGrid}
           initialSaveRequired={tab.initialSaveRequired}
           initialRecentView={tab.recentView}
           // A moved tab keeps the view it was being read in even where no

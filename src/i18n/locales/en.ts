@@ -258,6 +258,7 @@ const en = {
     viewMode: "View mode",
     viewModeSingle: "Single page",
     viewModeBook: "Book",
+    viewModeGrid: "Thumbnails",
     bookNeedsPages: "Book view needs at least two pages",
     pageStatus: "Page {{current}} of {{total}}",
     pageNumberInput: "Page number",
@@ -540,6 +541,7 @@ const en = {
     pageError: "Page {{pageNumber}} could not be rendered",
     copyText: "Copy",
     highlightText: "Highlight",
+    readingViewOnly: "{{name}} (in single page or book view)",
   },
   pageEdit: {
     insertBefore: "Insert a blank page before page {{pageNumber}}",
@@ -659,6 +661,7 @@ const en = {
     panels: "Sidebar contents",
     outline: "Outline",
     thumbnails: "Thumbnails",
+    pagesInGrid: "The pages are shown in the Thumbnails view",
     noBookmarks: "This document has no bookmarks",
     noDocument: "Open a PDF to see its pages and bookmarks here.",
     mergeHint: "Or drop several files here to combine them into a new PDF.",

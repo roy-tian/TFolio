@@ -260,6 +260,7 @@ const ja = {
     viewMode: "表示モード",
     viewModeSingle: "単一ページ",
     viewModeBook: "見開き",
+    viewModeGrid: "サムネイル",
     bookNeedsPages: "見開き表示には 2 ページ以上が必要です",
     pageStatus: "{{total}} ページ中 {{current}} ページ目",
     pageNumberInput: "ページ番号",
@@ -542,6 +543,7 @@ const ja = {
     pageError: "{{pageNumber}} ページ目を表示できませんでした",
     copyText: "コピー",
     highlightText: "ハイライト",
+    readingViewOnly: "{{name}}（単一ページまたは見開き表示で使用できます）",
   },
   pageEdit: {
     insertBefore: "{{pageNumber}} ページ目の前に空白ページを挿入",
@@ -665,6 +667,7 @@ const ja = {
     panels: "サイドバーの内容",
     outline: "アウトライン",
     thumbnails: "サムネイル",
+    pagesInGrid: "ページはサムネイル表示に表示されています",
     noBookmarks: "この文書にはしおりがありません",
     noDocument: "PDF を開くと、ページとしおりがここに表示されます。",
     mergeHint: "複数のファイルをここにドロップして、新しい PDF に結合することもできます。",
