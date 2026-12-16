@@ -1,6 +1,7 @@
 import {
   forwardRef,
   useCallback,
+  useContext,
   useEffect,
   useImperativeHandle,
   useLayoutEffect,
@@ -60,7 +61,7 @@ import { usePageNumbers } from "@/hooks/usePageNumbers"
 import { useRecentView } from "@/hooks/useRecentView"
 import { useRectTool } from "@/hooks/useRectTool"
 import { useSidebar, useSidebarSized } from "@/hooks/useSidebar"
-import { SidebarDropContext } from "@/hooks/useSidebarDrop"
+import { PageGridDropContext, SidebarDropContext } from "@/hooks/useSidebarDrop"
 import { useTextNoteTool } from "@/hooks/useTextNoteTool"
 import { useTextSelectAll } from "@/hooks/useTextSelectAll"
 import { ThumbnailCellContext } from "@/hooks/useThumbnailCell"
@@ -235,7 +236,9 @@ export type DocumentSessionHandle = {
   stopLayerWork: () => void
   /** Files added as files of their own where they were let go, a point on
       screen over the sidebar's pages or the outline's files, or at the end. */
-  addFiles: (paths: string[], point?: { x: number; y: number }) => void
+  /** Let go at `point` (CSS pixels), among the grid's pages (`onGrid`) or
+      the sidebar's list, else at the end. */
+  addFiles: (paths: string[], point?: { x: number; y: number }, onGrid?: boolean) => void
   redo: () => void
   selectAll: () => void
   undo: () => void
@@ -543,6 +546,7 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
     const [gridShown, setGridShown] = useState(() => movedSeed?.grid ?? initialGrid)
     const gridShownRef = useRef(gridShown)
     const gridLayerRef = useRef<HTMLDivElement>(null)
+    const gridDrop = useContext(PageGridDropContext)
     const gridSize = useGridSize(gridLayerRef, active && gridShown)
     const gridSizeRef = useRef(gridSize)
     const gridCell = useMemo(
@@ -2616,13 +2620,16 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
       ref,
       () => ({
         // Whichever of the two lists the sidebar shows: the pages, or the
-        // outline's files. The grid's pages are not the sidebar's.
-        addFiles: (paths, point) =>
+        // outline's files. While the grid shows the pages, they are the
+        // grid's, and only a drop on it lands among them.
+        addFiles: (paths, point, onGrid = false) =>
           void addFiles(
             paths,
             point &&
-              ((gridShownRef.current ? null : thumbnailsRef.current?.fileDropSlot(point)) ??
-                filesTreeRef.current?.fileDropSlot(point)),
+              (onGrid
+                ? thumbnailsRef.current?.fileDropSlot(point)
+                : ((gridShownRef.current ? null : thumbnailsRef.current?.fileDropSlot(point)) ??
+                  filesTreeRef.current?.fileDropSlot(point))),
           ),
         addFilesFromPicker: () => void chooseFiles(),
         appendCarriedPages: (carried) => pageOpsRef.current.appendCarriedPages(carried),
@@ -3129,8 +3136,9 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
                 data-page-grid-layer
                 ref={gridLayerRef}
               >
-                {/* The sidebar's file drops are not the grid's. */}
-                <SidebarDropContext.Provider value={null}>
+                {/* Files held over the grid are its own drop, not the
+                    sidebar's. */}
+                <SidebarDropContext.Provider value={active ? gridDrop : null}>
                   <ThumbnailCellContext.Provider value={gridCell}>
                     <PageThumbnails
                       {...pageThumbnails}

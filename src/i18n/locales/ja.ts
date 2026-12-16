@@ -40,6 +40,8 @@ const ja = {
     unsaved: "未保存の変更あり",
     dropNow: "ドロップしてファイルを開く",
     dropHint: "PDF、画像、Word 文書はそれぞれ別のタブで開きます",
+    dropStripNow: "ドロップして新しいタブで開く",
+    dropStripHint: "新しいタブで開くにはここへドラッグ",
     // Japanese has one plural form, so `_one` never renders: keep it identical to `_other`.
     newFromPages_one: "{{count}} ページから新しい PDF を作成",
     newFromPages_other: "{{count}} ページから新しい PDF を作成",

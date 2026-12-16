@@ -40,6 +40,8 @@ const ko = {
     unsaved: "저장하지 않은 변경 내용",
     dropNow: "놓아서 파일 열기",
     dropHint: "PDF, 이미지, Word 문서가 각각 별도의 탭에서 열립니다",
+    dropStripNow: "놓아서 새 탭에서 열기",
+    dropStripHint: "새 탭에서 열려면 여기로 끌어오세요",
     // Korean has one plural form, so `_one` never renders: keep it identical to `_other`.
     newFromPages_one: "페이지 {{count}}개로 새 PDF 만들기",
     newFromPages_other: "페이지 {{count}}개로 새 PDF 만들기",

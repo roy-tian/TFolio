@@ -40,6 +40,8 @@ const es = {
     unsaved: "Cambios sin guardar",
     dropNow: "Suelta para abrir los archivos",
     dropHint: "Los PDF, imágenes y documentos de Word se abren en pestañas separadas",
+    dropStripNow: "Suelta para abrir en pestañas nuevas",
+    dropStripHint: "Arrastra aquí para abrir en pestañas nuevas",
     newFromPages_one: "PDF nuevo con {{count}} página",
     newFromPages_other: "PDF nuevo con {{count}} páginas",
     pagesFrom: "Páginas de {{name}}",

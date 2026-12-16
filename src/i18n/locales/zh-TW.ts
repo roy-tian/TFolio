@@ -40,6 +40,8 @@ const zhTW = {
     unsaved: "有未儲存的變更",
     dropNow: "放開以開啟檔案",
     dropHint: "PDF、圖片和 Word 文件會分別在各自的分頁中開啟",
+    dropStripNow: "放開以在新分頁中開啟",
+    dropStripHint: "拖到這裡，改為在新分頁中開啟",
     newFromPages_one: "以 {{count}} 頁建立新的 PDF",
     newFromPages_other: "以 {{count}} 頁建立新的 PDF",
     pagesFrom: "{{name}} 的頁面",

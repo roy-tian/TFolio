@@ -40,6 +40,8 @@ const zhCN = {
     unsaved: "有未保存的修改",
     dropNow: "松开以打开文件",
     dropHint: "PDF、图片和 Word 文档将在独立标签页中打开",
+    dropStripNow: "松开以在新标签页中打开",
+    dropStripHint: "拖到这里，改为在新标签页中打开",
     newFromPages_one: "用 {{count}} 页新建 PDF",
     newFromPages_other: "用 {{count}} 页新建 PDF",
     pagesFrom: "{{name}} 的页面",

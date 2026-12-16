@@ -40,6 +40,8 @@ const it = {
     unsaved: "Modifiche non salvate",
     dropNow: "Rilascia per aprire i file",
     dropHint: "PDF, immagini e documenti Word si aprono in schede separate",
+    dropStripNow: "Rilascia per aprire in nuove schede",
+    dropStripHint: "Trascina qui per aprire in nuove schede",
     newFromPages_one: "Nuovo PDF con {{count}} pagina",
     newFromPages_other: "Nuovo PDF con {{count}} pagine",
     pagesFrom: "Pagine da {{name}}",

@@ -40,6 +40,8 @@ const th = {
     unsaved: "มีการเปลี่ยนแปลงที่ยังไม่ได้บันทึก",
     dropNow: "ปล่อยเพื่อเปิดไฟล์",
     dropHint: "PDF รูปภาพ และเอกสาร Word จะเปิดในแท็บแยกกัน",
+    dropStripNow: "ปล่อยเพื่อเปิดในแท็บใหม่",
+    dropStripHint: "ลากมาที่นี่เพื่อเปิดในแท็บใหม่แทน",
     newFromPages_one: "PDF ใหม่จาก {{count}} หน้า",
     newFromPages_other: "PDF ใหม่จาก {{count}} หน้า",
     pagesFrom: "หน้าจาก {{name}}",

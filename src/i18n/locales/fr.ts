@@ -40,6 +40,8 @@ const fr = {
     unsaved: "Modifications non enregistrées",
     dropNow: "Déposez pour ouvrir les fichiers",
     dropHint: "Les PDF, images et documents Word s’ouvrent dans des onglets distincts",
+    dropStripNow: "Déposez pour ouvrir dans de nouveaux onglets",
+    dropStripHint: "Faites glisser ici pour ouvrir plutôt dans de nouveaux onglets",
     newFromPages_one: "Nouveau PDF avec {{count}} page",
     newFromPages_other: "Nouveau PDF avec {{count}} pages",
     pagesFrom: "Pages de {{name}}",

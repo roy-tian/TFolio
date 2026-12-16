@@ -15,6 +15,11 @@ export type SidebarDrop = "offered" | "over" | null
 
 export const SidebarDropContext = createContext<SidebarDrop>(null)
 
+/** The same for the page grid of the shown tab, a target of its own while it
+    shows: its pages take the files where they are let go. Read by the
+    session, which hands it to the grid as the grid's `SidebarDropContext`. */
+export const PageGridDropContext = createContext<SidebarDrop>(null)
+
 export function useSidebarDrop() {
   return useContext(SidebarDropContext)
 }
@@ -28,8 +33,8 @@ function announceDropPoint() {
   dropPointListeners.forEach((listener) => listener())
 }
 
-/** Where a file drag over the sidebar's pages or files stands, in CSS pixels;
-    null off them, where the files would go to the end. */
+/** Where a file drag over the sidebar's pages or files, or the page grid,
+    stands, in CSS pixels; null off them, where the files would go to the end. */
 export function setSidebarDropPoint(point: { x: number; y: number } | null) {
   if (point?.x === dropPoint?.x && point?.y === dropPoint?.y) {
     return

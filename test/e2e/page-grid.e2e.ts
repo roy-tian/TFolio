@@ -1,15 +1,18 @@
-import { $, browser, expect } from "@wdio/globals"
+import { $, $$, browser, expect } from "@wdio/globals"
 import "@wdio/tauri-service"
 
 import {
   activeSidebar,
   bandedPdf,
+  emitDrag,
+  minimalPdf,
   openPdfFromDisk,
   outlinedPdf,
   refreshApp,
   seedSettings,
   settingsHold,
   tooltipOn,
+  writeScratchPdf,
 } from "./helpers"
 
 const session = "[data-document-session][data-active='true']"
@@ -299,6 +302,63 @@ describe("TFolio page grid", () => {
     await expect($(`${session} [data-slot='zoom-controls']`)).toExist()
     await showGrid()
     expect(await paperSide(grid)).toBe(180)
+  })
+
+  it("takes files let go on it where they land, the tab strip offering to open them", async () => {
+    await openPdfFromDisk("own.pdf", minimalPdf(3))
+    await showGrid()
+    await browser.waitUntil(async () => (await pageCount(grid)) === 3)
+    // Over the first page's left edge: in front of it.
+    const point = await browser.execute((selector: string) => {
+      const box = document.querySelector(selector)!.getBoundingClientRect()
+
+      return { x: box.left + 4, y: box.top + box.height / 2 }
+    }, preview(grid, 1))
+    const dropped = writeScratchPdf("dropped.pdf", minimalPdf(2, "0 0 300 200"))
+    const offer = "[data-testid='workspace-file-drop']"
+    const layer = `${session} [data-page-grid-layer]`
+
+    await emitDrag("drag-over", point, [dropped])
+    await expect($(`${layer} [data-testid='sidebar-drop']`)).toHaveAttribute("data-over", "")
+    await expect($(`${layer} [data-testid='pages-drop-marker']`)).toBeDisplayed()
+    await expect($(`${layer} [data-slot='grid-drop-hint']`)).toHaveText(
+      "Drop to add to this document",
+    )
+    // No offer to open lies over the grid: the tab strip makes it.
+    await expect($(offer)).toHaveAttribute("data-strip", "")
+    await expect($(offer)).toHaveText("Drag here to open in new tabs instead")
+    await emitDrag("drag-drop", point, [dropped])
+    await browser.waitUntil(async () => (await pageCount(grid)) === 5, {
+      timeout: 30_000,
+      timeoutMsg: "the dropped file never joined the document",
+    })
+    expect(
+      await browser.execute(
+        (scope: string) =>
+          Array.from(
+            document.querySelectorAll(`${scope} [data-slot='pages-file-name']`),
+            (heading) => heading.textContent ?? "",
+          ),
+        grid,
+      ),
+    ).toEqual(["dropped.pdf", "own.pdf"])
+    expect((await $$("[data-document-tab]").getElements()).length).toBe(1)
+
+    // Let go on the tab strip, files open as tabs of their own.
+    const strip = await browser.execute(() => {
+      const box = document.querySelector("[data-tab-strip]")!.getBoundingClientRect()
+
+      return { x: box.right - 40, y: box.top + box.height / 2 }
+    })
+    const opened = writeScratchPdf("opened.pdf", minimalPdf(1))
+
+    await emitDrag("drag-over", strip, [opened])
+    await expect($(offer)).toHaveText("Drop to open in new tabs")
+    await emitDrag("drag-drop", strip, [opened])
+    await browser.waitUntil(
+      async () => (await $$("[data-document-tab]").getElements()).length === 2,
+      { timeoutMsg: "the file let go on the tab strip never opened" },
+    )
   })
 
   it("shows the pages as a save keeps them, whatever turn the reading view has", async () => {

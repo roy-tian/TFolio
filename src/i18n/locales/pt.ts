@@ -40,6 +40,8 @@ const pt = {
     unsaved: "Alterações não salvas",
     dropNow: "Solte para abrir os arquivos",
     dropHint: "PDFs, imagens e documentos do Word são abertos em guias separadas",
+    dropStripNow: "Solte para abrir em novas guias",
+    dropStripHint: "Arraste até aqui para abrir em novas guias",
     newFromPages_one: "Novo PDF com {{count}} página",
     newFromPages_other: "Novo PDF com {{count}} páginas",
     pagesFrom: "Páginas de {{name}}",

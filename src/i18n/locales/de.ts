@@ -40,6 +40,8 @@ const de = {
     unsaved: "Nicht gespeicherte Änderungen",
     dropNow: "Ablegen, um Dateien zu öffnen",
     dropHint: "PDFs, Bilder und Word-Dokumente werden in eigenen Tabs geöffnet",
+    dropStripNow: "Ablegen, um in neuen Tabs zu öffnen",
+    dropStripHint: "Hierher ziehen, um stattdessen in neuen Tabs zu öffnen",
     newFromPages_one: "Neues PDF aus {{count}} Seite",
     newFromPages_other: "Neues PDF aus {{count}} Seiten",
     pagesFrom: "Seiten aus {{name}}",

@@ -38,6 +38,8 @@ const en = {
     unsaved: "Unsaved changes",
     dropNow: "Drop to open files",
     dropHint: "PDFs, images, and Word documents open in separate tabs",
+    dropStripNow: "Drop to open in new tabs",
+    dropStripHint: "Drag here to open in new tabs instead",
     newFromPages_one: "New PDF from {{count}} page",
     newFromPages_other: "New PDF from {{count}} pages",
     pagesFrom: "Pages from {{name}}",

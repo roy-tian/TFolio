@@ -58,11 +58,15 @@ export function foldedBarKey(firstKey: number) {
 export function PagesDropTarget({
   flowRef,
   grid,
+  label,
   slot,
 }: {
   flowRef: RefObject<HTMLOListElement | null>
   /** Whether the pages stand in rows of several, not down one column. */
   grid: boolean
+  /** What a drop does, said over the page grid's foot: the grid has no
+      sidebar foot of its own to say it in. */
+  label?: string
   /** The cell of the flow the files would go in front of, as the pages
       worked it out; the flow's length for after the last. */
   slot: number | null
@@ -73,6 +77,21 @@ export function PagesDropTarget({
     <SidebarDropEdge>
       {drop === "over" && slot !== null ? (
         <DropMarker flowRef={flowRef} grid={grid} slot={slot} />
+      ) : null}
+      {label ? (
+        <p
+          className="absolute inset-x-0 bottom-3 grid place-items-center px-3"
+          data-slot="grid-drop-hint"
+        >
+          <span
+            className={cn(
+              "max-w-full truncate rounded-full border bg-background/90 px-3 py-1 text-xs font-medium shadow-sm",
+              drop === "over" ? "text-foreground" : "text-muted-foreground",
+            )}
+          >
+            {label}
+          </span>
+        </p>
       ) : null}
     </SidebarDropEdge>
   )

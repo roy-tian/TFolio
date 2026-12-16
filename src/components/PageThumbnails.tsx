@@ -1430,10 +1430,7 @@ export const PageThumbnails = forwardRef<PageThumbnailsHandle, PageThumbnailsPro
         severalFiles={sections.length > 1}
         targets={{ count: selectedPages.size, first: lowestPage(selectedPages), of: numPages }}
       />
-      <div
-        className="relative min-h-0 flex-1"
-        data-sidebar-drop-list={home === "sidebar" ? "" : undefined}
-      >
+      <div className="relative min-h-0 flex-1" data-sidebar-drop-list>
         <ContextMenu
           onOpenChange={(open) => {
             if (!open) {
@@ -1865,6 +1862,7 @@ export const PageThumbnails = forwardRef<PageThumbnailsHandle, PageThumbnailsPro
         <PagesDropTarget
           flowRef={columnRef}
           grid={grid}
+          label={home === "grid" ? t("sidebar.dropFiles") : undefined}
           slot={fileLanding?.slot ?? null}
         />
       </div>
