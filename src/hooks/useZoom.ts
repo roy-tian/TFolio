@@ -13,10 +13,11 @@ import { followPage } from "@/lib/annotations"
 import type { PdfPageInfo } from "@/lib/pdf"
 import { sheetSpreads, sheetsOf, spreadPagesOf, type PaddingSheet } from "@/lib/padding"
 import type { ViewMode } from "@/lib/viewMode"
-import { viewerReadingBounds } from "@/lib/viewerViewport"
+import { centreViewerHorizontally, viewerReadingBounds } from "@/lib/viewerViewport"
 import {
   anchorCorrection,
   anchorOnPage,
+  verticalCentreDelta,
   type ViewportAnchor,
 } from "@/lib/viewportAnchor"
 import {
@@ -63,6 +64,11 @@ type ZoomRequestOptions = {
   announce?: boolean
 }
 
+type ZoomScrollPlan =
+  | { anchor: ViewportAnchor; kind: "anchor" }
+  | { anchor: ViewportAnchor | null; kind: "fit-width" }
+  | { kind: "fit-page"; pageNumber: number }
+
 // One viewer-level timer replaces a former timer in every mounted page; the
 // gesture commits one layout and render once it has been quiet this long.
 const WHEEL_PREVIEW_SETTLE_MS = 150
@@ -106,8 +112,9 @@ export function useZoom({
   // Only zooms asked for away from the status bar's readout — the wheel, a
   // pinch, a key — flash the level over the pages.
   const [zoomAnnouncement, setZoomAnnouncement] = useState(0)
-  // The point the reader is looking at, held still across a zoom.
-  const anchorRef = useRef<ViewportAnchor | null>(null)
+  // How the next zoom commit settles scroll: point-anchored for manual zoom,
+  // horizontally centred for fit-width, and framed on both axes for fit-page.
+  const scrollPlanRef = useRef<ZoomScrollPlan | null>(null)
   const previewRef = useRef<ZoomPreview | null>(null)
   const previewTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(
     undefined,
@@ -183,17 +190,17 @@ export function useZoom({
     previewTimerRef.current = undefined
     previewDeadlineRef.current = 0
     previewRef.current = null
-    anchorRef.current = null
+    scrollPlanRef.current = null
     clearPreviewTransform()
     setZoomPreviewing(false)
   }, [clearPreviewTransform])
 
-  const captureAnchor = useCallback(
-    (clientX: number, clientY: number) => {
+  const readAnchor = useCallback(
+    (clientX: number, clientY: number): ViewportAnchor | null => {
       const viewer = viewerRef.current
 
       if (!viewer) {
-        return
+        return null
       }
 
       const page =
@@ -205,35 +212,50 @@ export function useZoom({
         )
 
       if (!page) {
-        return
+        return null
       }
 
-      const anchor = anchorOnPage(
+      return anchorOnPage(
         Number(page.dataset.pageNumber),
         page.getBoundingClientRect(),
         clientX,
         clientY,
       )
-
-      if (anchor) {
-        anchorRef.current = anchor
-      }
     },
     [currentPage, viewerRef],
   )
 
-  // A button zoom has no pointer to work from, so it holds the middle of the
-  // viewer still.
-  const captureCentreAnchor = useCallback(() => {
+  const captureAnchor = useCallback(
+    (clientX: number, clientY: number) => {
+      const anchor = readAnchor(clientX, clientY)
+
+      if (anchor) {
+        scrollPlanRef.current = { anchor, kind: "anchor" }
+      }
+    },
+    [readAnchor],
+  )
+
+  const readCentreAnchor = useCallback(() => {
     const viewer = viewerRef.current
 
     if (!viewer) {
-      return
+      return null
     }
 
     const rect = viewerReadingBounds(viewer)
-    captureAnchor(rect.left + rect.width / 2, rect.top + rect.height / 2)
-  }, [captureAnchor, viewerRef])
+    return readAnchor(rect.left + rect.width / 2, rect.top + rect.height / 2)
+  }, [readAnchor, viewerRef])
+
+  // A button zoom has no pointer to work from, so it holds the middle of the
+  // viewer still.
+  const captureCentreAnchor = useCallback(() => {
+    const anchor = readCentreAnchor()
+
+    if (anchor) {
+      scrollPlanRef.current = { anchor, kind: "anchor" }
+    }
+  }, [readCentreAnchor])
 
   /**
    * Takes an update of the current state rather than a whole one, so a caller
@@ -258,14 +280,14 @@ export function useZoom({
       return
     }
 
-    const anchor = anchorRef.current
+    const plan = scrollPlanRef.current
     const viewer = viewerRef.current
 
-    if (anchor && viewer) {
+    if (plan?.kind === "anchor" && viewer) {
       // Scrolling moves every transformed point by the opposite viewport delta;
       // carrying it into the anchor now keeps this off scroll-event timing.
-      anchor.clientX -= viewer.scrollLeft - preview.scrollLeft
-      anchor.clientY -= viewer.scrollTop - preview.scrollTop
+      plan.anchor.clientX -= viewer.scrollLeft - preview.scrollLeft
+      plan.anchor.clientY -= viewer.scrollTop - preview.scrollTop
     }
 
     clearTimeout(previewTimerRef.current)
@@ -425,28 +447,78 @@ export function useZoom({
   // Page shells only resize on a zoom, so the anchor can be paid back
   // synchronously against the real post-zoom rect and never be seen.
   useLayoutEffect(() => {
-    const anchor = anchorRef.current
+    const plan = scrollPlanRef.current
     const viewer = viewerRef.current
 
     // Removed in the same layout effect that reconciles the new page boxes,
     // before either state paints, so no unscaled or double-scaled frame shows.
     clearPreviewTransform()
 
-    if (!anchor || !viewer) {
+    if (!plan || !viewer) {
       return
     }
 
-    anchorRef.current = null
+    scrollPlanRef.current = null
+
+    if (plan.kind === "fit-page") {
+      centreViewerHorizontally(viewer)
+
+      const page = viewer.querySelector<HTMLElement>(
+        `[data-page-number="${plan.pageNumber}"]`,
+      )
+      const target = page?.closest<HTMLElement>("[data-book-spread]") ?? page
+
+      if (target) {
+        const deltaTop = verticalCentreDelta(
+          target.getBoundingClientRect(),
+          viewerReadingBounds(viewer),
+        )
+
+        if (Math.abs(deltaTop) >= 0.5 || currentPage.jump !== null) {
+          viewer.scrollTop = Math.round(viewer.scrollTop + deltaTop)
+        }
+      }
+
+      // Instant framing: hold the fitted page while it sits centred (even when
+      // a short landscape page leaves its neighbour visible above it), without
+      // a smooth-scroll arrival lock.
+      currentPage.reland(plan.pageNumber, { settled: true })
+      return
+    }
+
+    if (plan.kind === "fit-width") {
+      centreViewerHorizontally(viewer)
+
+      if (plan.anchor) {
+        const page = viewer.querySelector<HTMLElement>(
+          `[data-page-number="${plan.anchor.pageNumber}"]`,
+        )
+
+        if (page) {
+          const correction = anchorCorrection(
+            plan.anchor,
+            page.getBoundingClientRect(),
+          )
+
+          if (Math.abs(correction.top) >= 0.5) {
+            viewer.scrollTop = Math.round(viewer.scrollTop + correction.top)
+          }
+        }
+      }
+
+      currentPage.reland()
+      return
+    }
 
     const page = viewer.querySelector<HTMLElement>(
-      `[data-page-number="${anchor.pageNumber}"]`,
+      `[data-page-number="${plan.anchor.pageNumber}"]`,
     )
 
     if (!page) {
       return
     }
 
-    const correction = anchorCorrection(anchor, page.getBoundingClientRect())
+    const correction = anchorCorrection(plan.anchor, page.getBoundingClientRect())
     viewer.scrollLeft += correction.left
     viewer.scrollTop += correction.top
     // The offset a jump landed at belongs to the old scale.
@@ -496,19 +568,29 @@ export function useZoom({
       }
 
       cancelPreview()
-      captureCentreAnchor()
+      const pageNumber = currentPage.get()
+
+      if (preset === "fit-page") {
+        scrollPlanRef.current = { kind: "fit-page", pageNumber }
+      } else {
+        scrollPlanRef.current = {
+          anchor: readCentreAnchor(),
+          kind: "fit-width",
+        }
+      }
+
       // The page is fresh even when the fit is already on — "fit" means the
       // page in front, so pressing it again re-measures against that one.
       requestZoom(
         (current) => ({
           ...current,
-          fitPage: currentPage.get(),
+          fitPage: pageNumber,
           mode: preset,
         }),
         announce,
       )
     },
-    [cancelPreview, captureCentreAnchor, currentPage, requestZoom, zoomTo],
+    [cancelPreview, currentPage, readCentreAnchor, requestZoom, zoomTo],
   )
 
   /** An edit moved the pages: the fit keeps measuring the page it was asked

@@ -32,6 +32,7 @@ import {
   type SidebarPanel,
 } from "@/lib/sidebar"
 import { cn } from "@/lib/utils"
+import { VIEWER_WILL_MOVE_EVENT } from "@/lib/viewerViewport"
 
 export function SidebarToggle() {
   const { t } = useTranslation()
@@ -175,6 +176,10 @@ function SidebarResizeHandle() {
 
     // No text selection, and no press on the pages beside it.
     event.preventDefault()
+
+    if (sidebar.mode === "docked") {
+      window.dispatchEvent(new Event(VIEWER_WILL_MOVE_EVENT))
+    }
 
     const startX = event.clientX
     const startWidth = shownWidth(handle)

@@ -47,21 +47,52 @@ export function useCurrentPageTracker(
     const updateCurrentPage = () => {
       cancelAnimationFrame(animationFrame)
       animationFrame = requestAnimationFrame(() => {
-        if (visiblePages.size === 0 || pausedRef.current) {
+        if ((visiblePages.size === 0 && currentPage.jump === null) || pausedRef.current) {
           return
         }
 
         const viewerBounds = viewerReadingBounds(viewer)
         const candidates: PageCandidate[] = []
+        const jumpTarget = currentPage.jump?.page
+        let hasJumpTarget = false
 
         for (const page of visiblePages) {
+          const pageNumber = Number(page.dataset.pageNumber)
           const pageBounds = page.getBoundingClientRect()
+
+          if (pageNumber === jumpTarget) {
+            hasJumpTarget = true
+          }
 
           candidates.push({
             bottom: pageBounds.bottom,
-            pageNumber: Number(page.dataset.pageNumber),
+            pageNumber,
             top: pageBounds.top,
           })
+        }
+
+        // `requestAnimationFrame` runs before `IntersectionObserver` updates
+        // `visiblePages`, so an instant jump (`reland(..., { settled: true })`)
+        // to an off-screen page measures its target directly instead of letting
+        // stale visibility membership clear the hold.
+        if (jumpTarget !== undefined && !hasJumpTarget) {
+          const targetElement = viewer.querySelector<HTMLElement>(
+            `[data-page-number="${jumpTarget}"]`,
+          )
+
+          if (targetElement) {
+            const targetBounds = targetElement.getBoundingClientRect()
+
+            candidates.push({
+              bottom: targetBounds.bottom,
+              pageNumber: jumpTarget,
+              top: targetBounds.top,
+            })
+          }
+        }
+
+        if (candidates.length === 0) {
+          return
         }
 
         const { jump, page } = pickReadingPage(

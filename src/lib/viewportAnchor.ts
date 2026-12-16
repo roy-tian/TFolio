@@ -53,6 +53,64 @@ export function anchorCorrection(anchor: ViewportAnchor, rect: AnchorRect) {
 }
 
 /**
+ * How far the viewer's horizontal centre sits from the pages' column axis, as a
+ * share of the column's content width (padding excluded). Zero means centred —
+ * including whenever the column fits without scrolling, and within half a pixel
+ * of centre so integer scroll offsets never drift across resizes.
+ */
+export function horizontalAxisFraction(
+  scrollLeft: number,
+  scrollWidth: number,
+  clientWidth: number,
+  paddingX: number,
+): number {
+  const overflow = scrollWidth - clientWidth
+  const innerWidth = scrollWidth - paddingX
+
+  if (overflow <= 0 || innerWidth <= 0) {
+    return 0
+  }
+
+  const offset = scrollLeft - overflow / 2
+
+  return Math.abs(offset) <= 0.5 ? 0 : offset / innerWidth
+}
+
+/**
+ * Integer `scrollLeft` that places the saved `fraction` of the column's content
+ * width back at the viewer's horizontal centre, clamped to the scrollable range.
+ * Reports whether clamping occurred so a widening viewport lets go of a pinned
+ * pan instead of snapping back to it on the next narrow.
+ */
+export function scrollLeftForAxisFraction(
+  fraction: number,
+  scrollWidth: number,
+  clientWidth: number,
+  paddingX: number,
+): { clamped: boolean; scrollLeft: number } {
+  const overflow = scrollWidth - clientWidth
+
+  if (overflow <= 0) {
+    return { clamped: true, scrollLeft: 0 }
+  }
+
+  const innerWidth = Math.max(0, scrollWidth - paddingX)
+  const raw = Math.round(overflow / 2 + fraction * innerWidth)
+  const scrollLeft = Math.min(overflow, Math.max(0, raw))
+
+  return { clamped: scrollLeft !== raw, scrollLeft }
+}
+
+/** What to add to `scrollTop` so a page or spread sits vertically centred in
+    the viewer's reading bounds. */
+export function verticalCentreDelta(
+  target: Pick<AnchorRect, "height" | "top">,
+  viewer: Pick<AnchorRect, "height" | "top">,
+): number {
+  return target.top + target.height / 2 - (viewer.top + viewer.height / 2)
+}
+
+/**
  * Where the page being read stands through an edit. Down, the line it is read
  * from: its own top while that shows, else the viewer's top edge, at the same
  * share of the page however a fit rescales it. Across, the column's axis, on

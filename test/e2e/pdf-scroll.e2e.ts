@@ -140,6 +140,238 @@ describe("PDF scrolling", () => {
     expect(Math.abs((await centring()).offCentre)).toBeLessThanOrEqual(1)
   })
 
+  it("keeps alignment across viewport width resize, sidebar resize, and view/fit switches", async () => {
+    await seedSettings({ ui: { language: "en", viewMode: "single" } })
+    await refreshApp()
+    // Page 6 is three times as wide as pages 1–5 so horizontal overflow remains
+    // even when fit-page scales pages 1–5 down to fit vertically.
+    await openPdfFromDisk(
+      "alignment.pdf",
+      minimalPdf(6, (index) => (index === 5 ? "0 0 1800 842" : "0 0 595 842")),
+    )
+    await $("[data-page-number='1'] canvas[data-rendered='true']").waitForExist()
+
+    const session = "[data-document-session][data-active='true']"
+    type Geometry = {
+      bottom: number
+      fractionX: number
+      offCentreX: number
+      offCentreY: number
+      overflow: number
+      top: number
+      viewerBottom: number
+      viewerTop: number
+      viewerWidth: number
+    }
+    const measure = (pageNumber = 1, spread = false) =>
+      browser.executeAsync(
+        (scope: string, num: number, asSpread: boolean, done: (at: Geometry) => void) => {
+          requestAnimationFrame(() =>
+            setTimeout(() => {
+              const viewer = document.querySelector<HTMLElement>(
+                `${scope} [data-pdf-scroll-root]`,
+              )!
+              const box = viewer.getBoundingClientRect()
+              const page = viewer.querySelector<HTMLElement>(`[data-page-number='${num}']`)!
+              const target = asSpread
+                ? (page.closest<HTMLElement>("[data-book-spread]") ?? page)
+                : page
+              const rect = target.getBoundingClientRect()
+              const viewerCentreX = box.left + viewer.clientWidth / 2
+              const viewerCentreY = box.top + viewer.clientHeight / 2
+
+              done({
+                bottom: rect.bottom,
+                fractionX: (viewerCentreX - rect.left) / rect.width,
+                offCentreX: rect.left + rect.width / 2 - viewerCentreX,
+                offCentreY: rect.top + rect.height / 2 - viewerCentreY,
+                overflow: viewer.scrollWidth - viewer.clientWidth,
+                top: rect.top,
+                viewerBottom: box.top + viewer.clientHeight,
+                viewerTop: box.top,
+                viewerWidth: viewer.clientWidth,
+              })
+            }),
+          )
+        },
+        session,
+        pageNumber,
+        spread,
+      )
+
+    try {
+      // 1. Viewport horizontal resize & sidebar width resize keep a centred page centred,
+      //    and preserve an intentional horizontal pan around the viewport's centre.
+      await $(`${session} [data-slot='zoom-controls-readout']`).click()
+      for (let rung = 0; rung < 5; rung += 1) {
+        await $(`${session} button[aria-label='Zoom in']`).click()
+      }
+      await expect($(`${session} [data-slot='zoom-controls']`)).toHaveAttribute(
+        "aria-label",
+        "Zoom 200%",
+      )
+      await browser.execute((scope: string) => {
+        const viewer = document.querySelector<HTMLElement>(`${scope} [data-pdf-scroll-root]`)!
+        viewer.scrollLeft = Math.round((viewer.scrollWidth - viewer.clientWidth) / 2)
+      }, session)
+      const beforeResize = await measure(1)
+      expect(beforeResize.overflow).toBeGreaterThan(0)
+      expect(Math.abs(beforeResize.offCentreX)).toBeLessThanOrEqual(1)
+
+      // Narrow the window horizontally (no pre-resize event exists for OS window resizes).
+      await browser.execute(() => {
+        document.body.style.width = `${document.body.clientWidth - 180}px`
+      })
+      await browser.waitUntil(
+        async () => (await measure(1)).viewerWidth < beforeResize.viewerWidth - 100,
+      )
+      expect(Math.abs((await measure(1)).offCentreX)).toBeLessThanOrEqual(1)
+
+      // Restore window width and verify double-clicking the docked sidebar resize handle.
+      await browser.execute(() => {
+        document.body.style.width = ""
+      })
+      await browser.waitUntil(
+        async () => Math.abs((await measure(1)).viewerWidth - beforeResize.viewerWidth) <= 1,
+      )
+      expect(Math.abs((await measure(1)).offCentreX)).toBeLessThanOrEqual(1)
+
+      await browser.execute((scope: string) => {
+        document
+          .querySelector(`${scope} [data-slot='sidebar-resize']`)!
+          .dispatchEvent(new MouseEvent("dblclick", { bubbles: true }))
+      }, session)
+      await browser.waitUntil(
+        async () => (await measure(1)).viewerWidth < beforeResize.viewerWidth - 100,
+      )
+      expect(Math.abs((await measure(1)).offCentreX)).toBeLessThanOrEqual(1)
+
+      await browser.execute((scope: string) => {
+        document
+          .querySelector(`${scope} [data-slot='sidebar-resize']`)!
+          .dispatchEvent(new MouseEvent("dblclick", { bubbles: true }))
+      }, session)
+      await browser.waitUntil(
+        async () => Math.abs((await measure(1)).viewerWidth - beforeResize.viewerWidth) <= 1,
+      )
+      expect(Math.abs((await measure(1)).offCentreX)).toBeLessThanOrEqual(1)
+
+      // Deliberately panned off-centre: narrowing keeps that point at the viewport centre.
+      await browser.execute((scope: string) => {
+        const viewer = document.querySelector<HTMLElement>(`${scope} [data-pdf-scroll-root]`)!
+        const centre = Math.round((viewer.scrollWidth - viewer.clientWidth) / 2)
+        viewer.scrollLeft = Math.max(0, centre - 240)
+      }, session)
+      const pannedBefore = await measure(1)
+      expect(pannedBefore.offCentreX).toBeGreaterThan(100)
+
+      await browser.execute(() => {
+        document.body.style.width = `${document.body.clientWidth - 140}px`
+      })
+      await browser.waitUntil(
+        async () => (await measure(1)).viewerWidth < pannedBefore.viewerWidth - 100,
+      )
+      const pannedAfter = await measure(1)
+      expect(Math.abs(pannedAfter.fractionX - pannedBefore.fractionX)).toBeLessThan(0.005)
+
+      await browser.execute(() => {
+        document.body.style.width = ""
+      })
+      await browser.waitUntil(
+        async () => Math.abs((await measure(1)).viewerWidth - beforeResize.viewerWidth) <= 1,
+      )
+
+      // 2. Switching single <-> book view at an overflowing zoom centres horizontally both ways.
+      await browser.execute((scope: string) => {
+        const viewer = document.querySelector<HTMLElement>(`${scope} [data-pdf-scroll-root]`)!
+        viewer.scrollLeft = 0
+      }, session)
+      await $(`${session} button[aria-label='Book']`).click()
+      await $(`${session} [data-view-mode='book']`).waitForExist()
+      const bookSpread = await measure(1, true)
+      expect(bookSpread.overflow).toBeGreaterThan(0)
+      expect(Math.abs(bookSpread.offCentreX)).toBeLessThanOrEqual(1)
+
+      await browser.execute((scope: string) => {
+        const viewer = document.querySelector<HTMLElement>(`${scope} [data-pdf-scroll-root]`)!
+        viewer.scrollLeft = viewer.scrollWidth
+      }, session)
+      await $(`${session} button[aria-label='Single page']`).click()
+      await $(`${session} [data-view-mode='single']`).waitForExist()
+      const backToSingle = await measure(1)
+      expect(backToSingle.overflow).toBeGreaterThan(0)
+      expect(Math.abs(backToSingle.offCentreX)).toBeLessThanOrEqual(1)
+
+      // 3. Fit width and fit page centre horizontally even with wider pages elsewhere,
+      //    and fit page also frames the current page vertically centred inside the viewport.
+      const pageInput = $(`${session} input[aria-label='Page number']`)
+      await pageInput.setValue("3")
+      await browser.keys("Enter")
+      await browser.waitUntil(async () => (await pageInput.getValue()) === "3")
+      // Settle on page 3's top edge before toggling fit presets.
+      await browser.execute((scope: string) => {
+        const page = document.querySelector<HTMLElement>(`${scope} [data-page-number='3']`)!
+        page.scrollIntoView({ behavior: "auto", block: "start" })
+      }, session)
+
+      const fitWidth = $(`${session} button[aria-label='Fit width']`)
+      const fitPage = $(`${session} button[aria-label='Fit page']`)
+
+      await fitWidth.click()
+      await expect(fitWidth).toHaveAttribute("aria-pressed", "true")
+      const fittedWidth = await measure(3)
+      expect(fittedWidth.overflow).toBeGreaterThan(0)
+      expect(Math.abs(fittedWidth.offCentreX)).toBeLessThanOrEqual(1)
+
+      // Pan horizontally off-centre while reading page 3's top: re-applying Fit width
+      // re-centres horizontally without jumping vertically away from the reading line.
+      await browser.execute((scope: string) => {
+        const viewer = document.querySelector<HTMLElement>(`${scope} [data-pdf-scroll-root]`)!
+        const page = viewer.querySelector<HTMLElement>("[data-page-number='3']")!
+        page.scrollIntoView({ behavior: "auto", block: "start" })
+        viewer.scrollLeft = 0
+      }, session)
+      const pannedAtTop = await measure(3)
+      expect(Math.abs(pannedAtTop.offCentreX)).toBeGreaterThan(20)
+
+      await fitWidth.click()
+      const recentredWidth = await measure(3)
+      expect(Math.abs(recentredWidth.offCentreX)).toBeLessThanOrEqual(1)
+      expect(Math.abs(recentredWidth.top - pannedAtTop.top)).toBeLessThanOrEqual(1)
+
+      // Pan horizontally off-centre again, then switch to Fit page: centres on both axes.
+      await browser.execute((scope: string) => {
+        const viewer = document.querySelector<HTMLElement>(`${scope} [data-pdf-scroll-root]`)!
+        viewer.scrollLeft = 0
+      }, session)
+      expect(Math.abs((await measure(3)).offCentreX)).toBeGreaterThan(20)
+
+      await fitPage.click()
+      await expect(fitPage).toHaveAttribute("aria-pressed", "true")
+      const fittedPage = await measure(3)
+      expect(fittedPage.overflow).toBeGreaterThan(0)
+      expect(Math.abs(fittedPage.offCentreX)).toBeLessThanOrEqual(1)
+      expect(Math.abs(fittedPage.offCentreY)).toBeLessThanOrEqual(1)
+      expect(fittedPage.top).toBeGreaterThanOrEqual(fittedPage.viewerTop - 1)
+      expect(fittedPage.bottom).toBeLessThanOrEqual(fittedPage.viewerBottom + 1)
+
+      // Switching back from fit page to fit width keeps horizontal centre too.
+      await browser.execute((scope: string) => {
+        const viewer = document.querySelector<HTMLElement>(`${scope} [data-pdf-scroll-root]`)!
+        viewer.scrollLeft = 0
+      }, session)
+      await fitWidth.click()
+      await expect(fitWidth).toHaveAttribute("aria-pressed", "true")
+      const refittedWidth = await measure(3)
+      expect(refittedWidth.overflow).toBeGreaterThan(0)
+      expect(Math.abs(refittedWidth.offCentreX)).toBeLessThanOrEqual(1)
+    } finally {
+      await browser.execute(() => {
+        document.body.style.width = ""
+      })
+    }
+  })
+
   it("keeps page navigation and fit-page below the tabs", async () => {
     await seedSettings({ ui: { language: "en", viewMode: "single" } })
     await refreshApp()

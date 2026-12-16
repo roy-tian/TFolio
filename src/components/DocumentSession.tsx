@@ -561,7 +561,9 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
     const {
       clientBoxRef,
       committedSizeRef,
-      pendingScrollPageRef,
+      hasPendingScroll,
+      queueViewModeScroll,
+      syncHorizontal,
       viewerHeight,
       viewerWidth,
     } = viewport
@@ -1923,6 +1925,22 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
       zoom.scale,
     ])
 
+    // Keep the resize anchor's horizontal offset aligned with non-resize commits
+    // (zoom, view rotation, page/padding edits, recent-view restore) even when
+    // `scrollLeft` stayed put while `scrollWidth` changed.
+    useLayoutEffect(() => {
+      if (!restoringRecentView) {
+        syncHorizontal()
+      }
+    }, [
+      padding,
+      pdfDocument.pages,
+      restoringRecentView,
+      syncHorizontal,
+      viewRotation,
+      zoom.zoomRequest,
+    ])
+
     // A view this document was opened in rather than chosen in is not the
     // reader's preference, so it is not stored — only what they press after is.
     const viewModeChosen = useRef(
@@ -2058,13 +2076,13 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
     // somewhere unrelated; queued here, ahead of the next render's layout effects.
     const changeViewMode = useCallback(
       (mode: ViewMode) => {
-        if (mode !== viewMode) {
-          pendingScrollPageRef.current = currentPage.get()
+        if (effectiveViewMode(mode, pdfDocument.numPages) !== viewMode) {
+          queueViewModeScroll(currentPage.get())
         }
 
         setPreferredViewMode(mode)
       },
-      [currentPage, viewMode],
+      [currentPage, pdfDocument.numPages, queueViewModeScroll, viewMode],
     )
 
     // The reader widened the sidebar to half the window or more: what it leaves
@@ -2100,7 +2118,7 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
         zoom.zoomPreviewing ||
         viewerWidth <= 0 ||
         viewerHeight <= 0 ||
-        pendingScrollPageRef.current !== null ||
+        hasPendingScroll() ||
         !viewer
       ) {
         return null
@@ -2159,6 +2177,7 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
     }, [
       active,
       currentPage,
+      hasPendingScroll,
       pdfDocument.pages,
       preferredViewMode,
       restoringRecentView,

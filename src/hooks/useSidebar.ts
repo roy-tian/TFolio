@@ -181,6 +181,10 @@ export function useSidebarState(): SidebarState {
 
       const widened = docked && shown(widthStore.get()) < half && shown(next) >= half
 
+      if (docked) {
+        window.dispatchEvent(new Event(VIEWER_WILL_MOVE_EVENT))
+      }
+
       widthStore.set(next)
 
       if (widened) {

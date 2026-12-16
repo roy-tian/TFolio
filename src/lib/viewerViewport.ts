@@ -16,13 +16,24 @@ export function viewerTopInset(viewer: HTMLElement) {
 export function viewerReadingBounds(viewer: HTMLElement) {
   const rect = viewer.getBoundingClientRect()
   const inset = viewerTopInset(viewer)
+  // Subtract native scrollbar gutters (0 on overlay scrollbars) while keeping
+  // `getBoundingClientRect`'s subpixel precision on HiDPI displays.
+  const gutterX = viewer.offsetWidth - viewer.clientWidth
+  const gutterY = viewer.offsetHeight - viewer.clientHeight
 
   return new DOMRect(
-    rect.x,
-    rect.y + inset,
-    rect.width,
-    Math.max(0, rect.height - inset),
+    rect.x + viewer.clientLeft,
+    rect.y + viewer.clientTop + inset,
+    Math.max(0, rect.width - gutterX),
+    Math.max(0, rect.height - gutterY - inset),
   )
+}
+
+/** Centres the pages' column horizontally inside the viewer's visible width. */
+export function centreViewerHorizontally(viewer: HTMLElement) {
+  const overflow = viewer.scrollWidth - viewer.clientWidth
+
+  viewer.scrollLeft = overflow > 0 ? Math.round(overflow / 2) : 0
 }
 
 /** Where on screen the pages' column has its axis, on which every page and
