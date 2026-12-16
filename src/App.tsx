@@ -2768,7 +2768,9 @@ export default function App() {
           ref={sizeDropOverlay}
         >
           <FileUp className="size-4 shrink-0" />
-          <span className="truncate">
+          {/* Beside an overlaid sidebar the strip is narrow: two lines fill
+              its height rather than cut the words short. */}
+          <span className="line-clamp-2 min-w-0 text-center leading-4">
             {t(
               gridDrop === "over" || sidebarDrop === "over"
                 ? "tabs.dropStripHint"
