@@ -263,6 +263,8 @@ const es = {
     bookNeedsPages: "La vista Libro necesita al menos dos páginas",
     pageStatus: "Página {{current}} de {{total}}",
     pageNumberInput: "Número de página",
+    rotateView: "Girar la vista a la derecha",
+    rotateViewHint: "Girar la vista a la derecha (no modifica el archivo)",
     viewControls: "Controles de vista",
     zoomOut: "Alejar",
     zoomIn: "Acercar",

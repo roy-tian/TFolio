@@ -79,6 +79,7 @@ import {
   storeRectStyle,
   storeTextNoteStyle,
 } from "@/lib/annotationStyles"
+import { rotateFraction, unrotateFraction } from "@/lib/annotationGeometry"
 import {
   followPage,
   movesPages,
@@ -135,6 +136,7 @@ import {
   type PdfStructureUpdate,
   type SignatureDecision,
 } from "@/lib/pdf"
+import { turnView } from "@/lib/pageRotation"
 import { ParkedPreviews } from "@/lib/parkedPreviews"
 import { isMacOS } from "@/lib/platform"
 import type {
@@ -202,6 +204,8 @@ export type DocumentSessionHandle = {
   openSearch: () => void
   openSplit: () => void
   openWatermark: () => void
+  /** Turns the view, never the file, as the status bar's button does. */
+  rotateView: () => void
   setViewMode: (mode: ViewMode) => void
   toggleTool: (tool: Exclude<AnnotationTool, null>) => void
   zoomFit: (preset: "fit-width" | "fit-page") => void
@@ -361,6 +365,9 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
         ),
       ),
     )
+    const [viewRotation, setViewRotation] = useState(
+      () => movedSeed?.viewRotation ?? 0,
+    )
     const [imageExportOpen, setImageExportOpen] = useState(false)
     const [splitOpen, setSplitOpen] = useState(false)
     const [compressOpen, setCompressOpen] = useState(false)
@@ -502,7 +509,7 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
           viewer.scrollTop = Math.round(viewer.scrollTop + correction.top)
         }
       }
-    }, [padding, pdfDocument.pages])
+    }, [padding, pdfDocument.pages, viewRotation])
 
     // An edit replaces the outline wholesale. Deriving what is shown, rather
     // than switching the sidebar, lets the undo that restores bookmarks restore it.
@@ -576,6 +583,7 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
       padding,
       pages: pdfDocument.pages,
       viewMode,
+      viewRotation,
       viewerRef,
     })
     // The previews are where pages are chosen while they show; hiding them
@@ -1661,6 +1669,7 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
     const finishTextDrag = useTextDragSelection({
       enabled: textSelectable,
       pages: pdfDocument.pages,
+      viewRotation,
       viewerRef,
     })
 
@@ -1679,6 +1688,7 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
       opacity: HIGHLIGHT_OPACITY,
       pages: pdfDocument.pages,
       selectable: textSelectable,
+      viewRotation,
       viewerRef,
     })
 
@@ -1688,6 +1698,7 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
       onCommit: annotations.commit,
       pages: pdfDocument.pages,
       style: rectStyle,
+      viewRotation,
       viewerRef,
     })
 
@@ -1696,6 +1707,7 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
       active: active && erasing,
       onErase: annotations.eraseAt,
       pages: pdfDocument.pages,
+      viewRotation,
       viewerRef,
     })
 
@@ -1706,6 +1718,7 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
       suspended: !active,
       pages: pdfDocument.pages,
       style: textNoteStyle,
+      viewRotation,
       viewerRef,
     })
 
@@ -1880,12 +1893,17 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
         return
       }
 
+      // Kept against the upright page: only a moved tab brings its turn along.
+      const turned = rotateFraction(
+        { x: position.fractionX, y: position.fractionY },
+        viewRotation,
+      )
       const correction = anchorCorrection(
         {
           clientX: viewerRect.left + viewerRect.width / 2,
           clientY: viewerRect.top,
-          fractionX: position.fractionX,
-          fractionY: position.fractionY,
+          fractionX: turned.x,
+          fractionY: turned.y,
           pageNumber: position.pageNumber,
         },
         pageRect,
@@ -1899,6 +1917,7 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
       active,
       restoringRecentView,
       viewMode,
+      viewRotation,
       viewerHeight,
       viewerWidth,
       zoom.scale,
@@ -2015,6 +2034,26 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
       }
     }, [active, currentPage, padding, pdfDocument.numPages, scrollToPage, viewMode])
 
+    // The view's turn reshapes every page as a page's own turn reshapes one:
+    // the page being read holds its line, and the column its axis, the same way.
+    const turnTheView = useCallback(() => {
+      const viewer = viewerRef.current
+      const bounds = viewer ? viewerReadingBounds(viewer) : null
+      const reading = currentPage.get()
+      const box = viewer
+        ?.querySelector<HTMLElement>(`[data-page-number="${reading}"]`)
+        ?.getBoundingClientRect()
+      // Mid-seek the page is off screen, and the jump lands again instead.
+      const anchor =
+        viewer && bounds && box && box.bottom > bounds.top && box.top < bounds.bottom
+          ? editAnchor(reading, box, bounds.top, viewerColumnAxis(viewer))
+          : null
+
+      editScrollPlanRef.current = anchor ? { anchor, kind: "anchor", reading } : null
+      setViewRotation(turnView)
+      currentPage.reland()
+    }, [currentPage])
+
     // Each mode stacks pages to a different height, so the kept offset would land
     // somewhere unrelated; queued here, ahead of the next render's layout effects.
     const changeViewMode = useCallback(
@@ -2101,10 +2140,17 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
         return null
       }
 
+      // The turn is not stored, so a reopened file shows upright: keep the
+      // spot against the upright page, or it would land elsewhere on it.
+      const upright = unrotateFraction(
+        { x: anchor.fractionX, y: anchor.fractionY },
+        viewRotation,
+      )
+
       return {
         position: {
-          fractionX: anchor.fractionX,
-          fractionY: anchor.fractionY,
+          fractionX: upright.x,
+          fractionY: upright.y,
           pageNumber: anchor.pageNumber,
         },
         viewMode: preferredViewMode,
@@ -2118,6 +2164,7 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
       restoringRecentView,
       recentPath,
       viewMode,
+      viewRotation,
       viewerHeight,
       viewerWidth,
       zoom.zoomPreviewing,
@@ -2168,6 +2215,7 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
           history: annotationsSeed.history,
           marks: annotationsSeed.marks,
           viewMode: preferredViewMode,
+          viewRotation,
         },
       }
     }, [
@@ -2175,6 +2223,7 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
       preferredViewMode,
       sampleCurrentView,
       textNote.draft?.text,
+      viewRotation,
     ])
 
     useEffect(() => {
@@ -2484,6 +2533,7 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
           }
         },
         rememberViewNow,
+        rotateView: turnTheView,
         save: saveDocument,
         saveAs: () => void exportPdf(),
         saveFromKey,
@@ -2538,6 +2588,7 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
         openSearch,
         selectAll,
         snapshotForMove,
+        turnTheView,
         undoStep,
         zoom.applyPreset,
         zoom.zoomIn,
@@ -2776,6 +2827,7 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
               sections={sections}
               selectedPages={thumbnailSelection.selectedPages}
               thumbnailKeys={thumbnailKeys}
+              viewRotation={viewRotation}
             />
           )}
         </AppSidebar>
@@ -2906,6 +2958,7 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
                 textSelectAll={textSelectAll.selectedAll}
                 textSelectionDragging={highlightTool.selectionDragging}
                 viewMode={viewMode}
+                viewRotation={viewRotation}
                 viewerWidth={viewerWidth}
                 zoomPreviewing={zoom.zoomPreviewing}
                 zoomRequest={zoom.zoomRequest}
@@ -2916,6 +2969,7 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
             <ViewerControls
               bookApplies={bookApplies}
               onChangeViewMode={changeViewMode}
+              onRotate={turnTheView}
               page={{
                 count: pdfDocument.numPages,
                 current: currentPage,
@@ -2939,6 +2993,7 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
             onTextChange={textNote.setText}
             page={pdfDocument.pages[textNote.draft.pageNumber - 1]!}
             preparing={textNote.preparing}
+            rotation={viewRotation}
             style={textNoteStyle}
             viewerRef={viewerRef}
           />

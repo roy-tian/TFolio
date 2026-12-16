@@ -8,7 +8,11 @@ import { useNearViewport } from "@/hooks/useNearViewport"
 import { usePageBitmap } from "@/hooks/usePageBitmap"
 import { isOutOfSight, prefersReducedMotion, TURN_MOTION } from "@/lib/motion"
 import type { ParkedPreviews } from "@/lib/parkedPreviews"
-import { heldPixelsTransform, MAX_THUMBNAIL_RENDER_WIDTH } from "@/lib/pdf"
+import {
+  dimensionsForRotation,
+  heldPixelsTransform,
+  MAX_THUMBNAIL_RENDER_WIDTH,
+} from "@/lib/pdf"
 import type { SelectionModifiers } from "@/lib/thumbnailSelection"
 import { cn } from "@/lib/utils"
 import { THUMBNAIL_CAPTION_HEIGHT, THUMBNAIL_WIDTH, thumbnailPaper } from "@/lib/viewMode"
@@ -48,6 +52,8 @@ type PdfThumbnailProps = {
   renderEpoch: number
   /** False once the cell is well away from the view: it gives its pixels back. */
   retainBitmap: boolean
+  /** The view's turn, which turns every page at once and snaps. */
+  rotation: number
   /** What the paper is to a screen reader: where a click goes. */
   label: string
   /** The number under the paper, where it is not the page's own: a drag's
@@ -83,6 +89,7 @@ export function PdfThumbnail({
   pageWidth,
   renderEpoch,
   retainBitmap,
+  rotation,
   label,
   caption,
   overlay,
@@ -106,7 +113,6 @@ export function PdfThumbnail({
   // these pixels are turned and fitted to it rather than stretched.
   const [paintedPage, setPaintedPage] = useState(page)
   const shownPageRef = useRef(paintedPage)
-  const paperSize = thumbnailPaper(page)
 
   const { hasRendered, renderFailed } = usePageBitmap({
     canvasRef,
@@ -132,9 +138,11 @@ export function PdfThumbnail({
     priorityBias: SIDEBAR_PRIORITY_BIAS,
     renderEpoch,
     retainBitmap,
-    // The page as it now measures, not as last painted: this sizes the
-    // replacement.
-    targetWidth: paperSize.width,
+    // The bitmap is drawn upright and a turn keeps the thumbnail's scale, so its
+    // upright width serves every rotation and a turn needs no fresh render. The
+    // page as it now measures, not as last painted: this sizes the replacement.
+    rotation: 0,
+    targetWidth: thumbnailPaper({ height: pageHeight, width: pageWidth }).width,
   })
 
   // With no bitmap on show no pixels need the old geometry: the next paint
@@ -152,6 +160,7 @@ export function PdfThumbnail({
     }
     const paper = wrapperRef.current
     const spinner = spinRef.current
+    // Only a page's own turn spins; the view's snaps.
     const turn = ((intrinsicRotation - previous.rotation + 540) % 360) - 180
 
     if (
@@ -171,8 +180,13 @@ export function PdfThumbnail({
       [{ transform: `rotate(${-turn}deg)` }, { transform: "rotate(0deg)" }],
       TURN_MOTION,
     )
-    const oldPaper = thumbnailPaper(previous)
-    const newPaper = thumbnailPaper({ height: pageHeight, width: pageWidth })
+    // The view's turn snaps, leaving the old footprint at the turn standing now.
+    const oldPaper = thumbnailPaper(
+      dimensionsForRotation(rotation, previous.width, previous.height),
+    )
+    const newPaper = thumbnailPaper(
+      dimensionsForRotation(rotation, pageWidth, pageHeight),
+    )
     const resize = paper.animate(
       [
         { height: `${oldPaper.height}px`, width: `${oldPaper.width}px` },
@@ -185,8 +199,10 @@ export function PdfThumbnail({
       spin.cancel()
       resize.cancel()
     }
-  }, [hasRendered, intrinsicRotation, pageHeight, pageWidth])
+  }, [hasRendered, intrinsicRotation, pageHeight, pageWidth, rotation])
 
+  // The view's turn swaps the paper's footprint around the upright bitmap.
+  const paperSize = thumbnailPaper(dimensionsForRotation(rotation, pageWidth, pageHeight))
   // Pixels painted before an edit turned or resized the page: a turn keeps the
   // scale, so they fit exactly once turned along; a resize letterboxes them.
   const preview = thumbnailPaper(paintedPage)
@@ -217,6 +233,7 @@ export function PdfThumbnail({
               "ring-2 ring-primary ring-offset-2 ring-offset-zinc-200/70 hover:ring-primary focus-visible:ring-2 focus-visible:ring-primary dark:ring-offset-zinc-950",
           )}
           data-thumbnail-page={pageNumber}
+          data-rotation={rotation}
           onClick={(event) =>
             onSelect(pageNumber, {
               range: event.shiftKey,
@@ -234,7 +251,7 @@ export function PdfThumbnail({
                 height: preview.height,
                 left: "50%",
                 top: "50%",
-                transform: `translate(-50%, -50%) ${heldPixelsTransform(paintedPage.rotation, intrinsicRotation, preview, paperSize)}`,
+                transform: `translate(-50%, -50%) ${heldPixelsTransform(paintedPage.rotation, intrinsicRotation + rotation, preview, paperSize)}`,
                 width: preview.width,
               }}
             >

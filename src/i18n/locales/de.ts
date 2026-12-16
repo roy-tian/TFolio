@@ -263,6 +263,8 @@ const de = {
     bookNeedsPages: "Die Buchansicht braucht mindestens zwei Seiten",
     pageStatus: "Seite {{current}} von {{total}}",
     pageNumberInput: "Seitennummer",
+    rotateView: "Ansicht im Uhrzeigersinn drehen",
+    rotateViewHint: "Ansicht im Uhrzeigersinn drehen (Datei bleibt unverändert)",
     viewControls: "Ansichtssteuerung",
     zoomOut: "Verkleinern",
     zoomIn: "Vergrößern",

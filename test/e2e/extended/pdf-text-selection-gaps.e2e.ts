@@ -99,35 +99,46 @@ describe("TFolio stable text hit testing", () => {
     expect(await browser.execute(() => window.getSelection()?.toString().replaceAll(/\s/g, ""))).toBe("Selectable")
   })
 
-  it("keeps endpoints aligned after zoom and a page's quarter turn", async () => {
-    const offset = await prepare(fragmentedTextPdf(true))
-    await $("button[aria-label='Zoom in']").click()
-    await $("[data-thumbnail-page='1']").click()
-    await $("[data-slot='pages-rotate-right']").click()
-    await browser.waitUntil(() => browser.execute(() => {
-      const box = document.querySelector("[data-page-number='1']")!.getBoundingClientRect()
-      return box.width > box.height
-    }), { timeoutMsg: "the page never turned" })
-    await $("button[aria-label='Fit page']").click()
-    await $(".pdf-text-layer span").waitForExist()
-    const boxes = await runs()
-    const row = boxes.slice(10, 20)
-    const x = Math.max(...row.map(b => b.right)) - 2
-    pointer({ x: x + offset.x, y: row[0].top + 0.5 + offset.y })
-    pointer({ down: true })
-    try {
-      for (let y = row[0].top + 3; y < row[9].bottom; y += 3) {
-        pointer({ x: x + offset.x, y: y + offset.y })
-        const focus = await browser.execute(() => [...document.querySelectorAll(".pdf-text-layer span")]
-          .indexOf(window.getSelection()?.focusNode?.parentElement as Element))
-        expect(row.map(b => b.index)).toContain(focus)
+  // The page's own turn reaches PDFium; the view's is composed over it here.
+  const quarterTurns = [
+    ["a page's quarter turn", async () => {
+      await $("[data-thumbnail-page='1']").click()
+      await $("[data-slot='pages-rotate-right']").click()
+    }],
+    ["a quarter turn of the view", async () => {
+      await $("button[aria-label='Rotate the view clockwise']").click()
+    }],
+  ] as const
+  for (const [turnName, turn] of quarterTurns) {
+    it(`keeps endpoints aligned after zoom and ${turnName}`, async () => {
+      const offset = await prepare(fragmentedTextPdf(true))
+      await $("button[aria-label='Zoom in']").click()
+      await turn()
+      await browser.waitUntil(() => browser.execute(() => {
+        const box = document.querySelector("[data-page-number='1']")!.getBoundingClientRect()
+        return box.width > box.height
+      }), { timeoutMsg: "the page never turned" })
+      await $("button[aria-label='Fit page']").click()
+      await $(".pdf-text-layer span").waitForExist()
+      const boxes = await runs()
+      const row = boxes.slice(10, 20)
+      const x = Math.max(...row.map(b => b.right)) - 2
+      pointer({ x: x + offset.x, y: row[0].top + 0.5 + offset.y })
+      pointer({ down: true })
+      try {
+        for (let y = row[0].top + 3; y < row[9].bottom; y += 3) {
+          pointer({ x: x + offset.x, y: y + offset.y })
+          const focus = await browser.execute(() => [...document.querySelectorAll(".pdf-text-layer span")]
+            .indexOf(window.getSelection()?.focusNode?.parentElement as Element))
+          expect(row.map(b => b.index)).toContain(focus)
+        }
+        pointer({ x: x + offset.x, y: row[9].bottom - 0.5 + offset.y })
+      } finally {
+        pointer({ down: false })
       }
-      pointer({ x: x + offset.x, y: row[9].bottom - 0.5 + offset.y })
-    } finally {
-      pointer({ down: false })
-    }
-    expect(await browser.execute(() => window.getSelection()?.toString().replaceAll(/\s/g, ""))).toBe("Selectable")
-  })
+      expect(await browser.execute(() => window.getSelection()?.toString().replaceAll(/\s/g, ""))).toBe("Selectable")
+    })
+  }
 
   for (const table of [false, true]) {
     it(`keeps ${table ? "table cells" : "columns"} independent while dragging through whitespace`, async () => {
