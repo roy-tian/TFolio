@@ -272,7 +272,7 @@ export const MAX_PAGE_WIDTH = 896
 // src-tauri/engine/src/pdfium/engine.rs; the backend rejects anything outside them.
 export const MIN_RENDER_WIDTH = 64
 export const MAX_RENDER_WIDTH = 4096
-export const MAX_THUMBNAIL_RENDER_WIDTH = 512
+export const MAX_THUMBNAIL_RENDER_WIDTH = 1024
 
 // Floor for a page's render target, so a page squeezed into a narrow column
 // still resolves well enough to read once the window widens again.

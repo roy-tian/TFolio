@@ -52,6 +52,7 @@ import type { AskSignatures } from "@/hooks/useSignaturePrompt"
 import { useThumbnailSelection } from "@/hooks/useThumbnailSelection"
 import { useDocumentSearch } from "@/hooks/useDocumentSearch"
 import { useEraserTool } from "@/hooks/useEraserTool"
+import { useGridSize } from "@/hooks/useGridSize"
 import { useHighlightTool } from "@/hooks/useHighlightTool"
 import { useSelectionPageText } from "@/hooks/useSelectionPageText"
 import { useTextDragSelection } from "@/hooks/useTextDragSelection"
@@ -62,6 +63,7 @@ import { useSidebar, useSidebarSized } from "@/hooks/useSidebar"
 import { SidebarDropContext } from "@/hooks/useSidebarDrop"
 import { useTextNoteTool } from "@/hooks/useTextNoteTool"
 import { useTextSelectAll } from "@/hooks/useTextSelectAll"
+import { ThumbnailCellContext } from "@/hooks/useThumbnailCell"
 import { useThumbnailPageOps } from "@/hooks/useThumbnailPageOps"
 import { useViewerViewport } from "@/hooks/useViewerViewport"
 import { useWatermark } from "@/hooks/useWatermark"
@@ -540,8 +542,16 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
     // it, so leaving the grid finds the reader's place where it was.
     const [gridShown, setGridShown] = useState(() => movedSeed?.grid ?? initialGrid)
     const gridShownRef = useRef(gridShown)
+    const gridLayerRef = useRef<HTMLDivElement>(null)
+    const gridSize = useGridSize(gridLayerRef, active && gridShown)
+    const gridSizeRef = useRef(gridSize)
+    const gridCell = useMemo(
+      () => ({ cell: gridSize.size, renderCell: gridSize.renderSize }),
+      [gridSize.renderSize, gridSize.size],
+    )
 
     gridShownRef.current = gridShown
+    gridSizeRef.current = gridSize
     // Either panel shows for any document, whatever it holds: which one is
     // how the reader laid the window out. While the grid shows the pages, the
     // sidebar keeps to the outline, the reader's choice left standing.
@@ -2163,8 +2173,6 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
 
     useEffect(() => onWidenedToHalf(() => giveUpBookRef.current()), [onWidenedToHalf])
 
-    const gridLayerRef = useRef<HTMLDivElement>(null)
-
     useLayoutEffect(() => {
       if (gridShown && focusGridRef.current) {
         focusGridRef.current = false
@@ -2555,8 +2563,8 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
         saveAsOnly,
         undoLabel,
         viewMode: gridShown ? "grid" : viewMode,
-        zoomCanIn: !gridShown && zoom.canZoomIn,
-        zoomCanOut: !gridShown && zoom.canZoomOut,
+        zoomCanIn: gridShown ? gridSize.canGrow : zoom.canZoomIn,
+        zoomCanOut: gridShown ? gridSize.canShrink : zoom.canZoomOut,
       })
     }, [
       active,
@@ -2568,6 +2576,8 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
       bookApplies,
       canSave,
       gridShown,
+      gridSize.canGrow,
+      gridSize.canShrink,
       onMenuStateChange,
       openedDocument.id,
       saveAsOnly,
@@ -2657,11 +2667,17 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
             undoStep()
           }
         },
-        // A key leaves the eye on the page, far from the bar's readout. The
-        // grid has no scale of the view's.
+        // A key leaves the eye on the page, far from the bar's readout. Over
+        // the grid, the keys size its cells.
         zoom: (action) => {
           if (gridShownRef.current) {
-            return
+            const cells = gridSizeRef.current
+
+            if (action === "actual-size") {
+              cells.reset()
+            } else {
+              cells.step(action === "in" ? 1 : -1)
+            }
           } else if (action === "in") {
             zoom.zoomIn({ announce: true })
           } else if (action === "out") {
@@ -3115,22 +3131,25 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
               >
                 {/* The sidebar's file drops are not the grid's. */}
                 <SidebarDropContext.Provider value={null}>
-                  <PageThumbnails
-                    {...pageThumbnails}
-                    home="grid"
-                    onNavigate={navigateInGrid}
-                    onOpen={openFromGrid}
-                    // The grid is where pages are turned for good, and shows
-                    // them as the file has them: a turn of the view here would
-                    // pass for one a save keeps.
-                    viewRotation={0}
-                  />
+                  <ThumbnailCellContext.Provider value={gridCell}>
+                    <PageThumbnails
+                      {...pageThumbnails}
+                      home="grid"
+                      onNavigate={navigateInGrid}
+                      onOpen={openFromGrid}
+                      // The grid is where pages are turned for good, and shows
+                      // them as the file has them: a turn of the view here would
+                      // pass for one a save keeps.
+                      viewRotation={0}
+                    />
+                  </ThumbnailCellContext.Provider>
                 </SidebarDropContext.Provider>
               </div>
             ) : null}
             <ViewerControls
               bookApplies={bookApplies}
               gridShown={gridShown}
+              gridSize={gridSize}
               onChangeViewMode={changeViewMode}
               onRotate={turnTheView}
               onShowGrid={showGrid}

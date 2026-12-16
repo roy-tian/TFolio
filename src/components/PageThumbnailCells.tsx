@@ -18,6 +18,7 @@ import { PageSignatureMark } from "@/components/SignatureBadge"
 import { dropEdgeOrigin, SidebarDropEdge } from "@/components/SidebarFileDrop"
 import { useNearViewport } from "@/hooks/useNearViewport"
 import { useSidebarDrop, useSidebarDropPoint } from "@/hooks/useSidebarDrop"
+import { useThumbnailCell } from "@/hooks/useThumbnailCell"
 import type { CarriedPages } from "@/lib/pageCarry"
 import { flowCells } from "@/lib/pageDrag"
 import type { ParkedPreviews } from "@/lib/parkedPreviews"
@@ -26,7 +27,7 @@ import { dimensionsForRotation } from "@/lib/pdf"
 import { THUMBNAIL_COLUMN_GAP, THUMBNAIL_GRID_GAP } from "@/lib/sidebar"
 import type { SelectionModifiers } from "@/lib/thumbnailSelection"
 import { cn } from "@/lib/utils"
-import { THUMBNAIL_CAPTION_HEIGHT, THUMBNAIL_WIDTH, thumbnailPaper } from "@/lib/viewMode"
+import { THUMBNAIL_CAPTION_HEIGHT, thumbnailPaper } from "@/lib/viewMode"
 
 // A column shows a handful of pages; keeping pixels further out than a few
 // screens would hold a long document's every preview for one scroll through.
@@ -169,15 +170,17 @@ export function CarriedHoles({
   rotation: number
   sizes: CarriedPages["sizes"]
 }) {
+  const { cell } = useThumbnailCell()
+
   return sizes.map((size, index) => {
-    const paper = thumbnailPaper(dimensionsForRotation(rotation, size.width, size.height))
+    const paper = thumbnailPaper(dimensionsForRotation(rotation, size.width, size.height), cell)
 
     return (
       <li className="relative" data-flip-key={`${carryKey}${index}`} key={index}>
         <div
           style={{
-            height: `calc(${THUMBNAIL_WIDTH}px + ${THUMBNAIL_CAPTION_HEIGHT})`,
-            width: THUMBNAIL_WIDTH,
+            height: `calc(${cell}px + ${THUMBNAIL_CAPTION_HEIGHT})`,
+            width: cell,
           }}
         />
         <DragHole height={paper.height} width={paper.width} />
@@ -201,13 +204,14 @@ export function PaddingCell({
   rotation: number
   sheet: PaddingSheet
 }) {
-  const paper = thumbnailPaper(dimensionsForRotation(rotation, sheet.width, sheet.height))
+  const { cell } = useThumbnailCell()
+  const paper = thumbnailPaper(dimensionsForRotation(rotation, sheet.width, sheet.height), cell)
 
   return (
     <li className="flex flex-col items-center" data-padding-after={sheet.after}>
       <div
         className="grid place-items-center"
-        style={{ height: THUMBNAIL_WIDTH, width: THUMBNAIL_WIDTH }}
+        style={{ height: cell, width: cell }}
       >
         <HintTooltip label={label}>
           <div
@@ -373,6 +377,8 @@ function InsertGap({
   onInsert: () => void
   side: "before" | "after"
 }) {
+  const { cell } = useThumbnailCell()
+
   return (
     <div
       // Only the button takes a press: down one column the seam reaches a
@@ -383,7 +389,7 @@ function InsertGap({
         grid
           ? {
               [side === "before" ? "left" : "right"]: -THUMBNAIL_GRID_GAP,
-              height: THUMBNAIL_WIDTH,
+              height: cell,
               top: 0,
               width: THUMBNAIL_GRID_GAP,
             }
@@ -473,7 +479,8 @@ export const PageCell = memo(function PageCell({
   // A focused control stays however far the pages scroll from it: unmounting
   // it would drop keyboard focus back to the start of the document.
   const [focusWithin, setFocusWithin] = useState(false)
-  const paper = thumbnailPaper(dimensionsForRotation(rotation, pageWidth, pageHeight))
+  const { cell } = useThumbnailCell()
+  const paper = thumbnailPaper(dimensionsForRotation(rotation, pageWidth, pageHeight), cell)
   const showControls = inView || focusWithin
 
   // A control hidden or removed under focus may send no blur. Check again as

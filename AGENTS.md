@@ -261,16 +261,18 @@
   kept in step with `SectionBook::padding`); a file carried by its name folds them away with
   every file's pages until it lands.
 - Pages are arranged in one `PageThumbnails`, never mounted twice: down the sidebar beside the
-  reading view, or across the main area as the page grid, the status bar's third view, laid over
-  the reading view (`inert`, still laid out) and a tab's own state that a document never opens on
-  (moved tabs and tabs put in place keep it). While the grid shows, the sidebar shows the outline,
-  its thumbnails choice greyed and the stored choice untouched; the drawing tools, fits and view
-  turn grey, the grid showing pages as the file has them; a click chooses the page and makes it
-  current, a double-click or Enter reads it in the view beneath. The sidebar's pages stand down
-  one column as it opens, in rows of fixed-size cells once widened (`ui.sidebarWidth`), every
-  page in a square as wide as a paper's long side, so a turn moves no other page. Each page's
-  hover bar sits on its square's bottom, where a turn leaves it under the pointer, and turns or
-  deletes that page alone, chosen or not.
+  reading view, or across the main area as the page grid, the status bar's third view, laid over the
+  reading view (`inert`, still laid out) and a tab's own state that a document never opens on (moved
+  tabs and tabs put in place keep it). While the grid shows, the sidebar shows the outline, its
+  thumbnails choice greyed and the stored choice untouched; the drawing tools, fits and view turn
+  grey, the grid showing pages as the file has them; a click chooses the page and makes it current,
+  a double-click or Enter reads it in the view beneath. The grid's squares take the reader's size
+  from the zoom's place in the bar, its keys and Ctrl and the wheel (`useGridSize`, one
+  `ui.gridThumbnailSize` for every tab), their renders following once it rests; the sidebar's stay
+  160. The sidebar's pages stand down one column as it opens, in rows of fixed-size cells once
+  widened (`ui.sidebarWidth`), every page in a square as wide as a paper's long side, so a turn
+  moves no other page. Each page's hover bar sits on its square's bottom, where a turn leaves it
+  under the pointer, and turns or deletes that page alone, chosen or not.
   The bar over the pages, and the Delete, cut and copy keys, act on the chosen pages alone, the
   bar greyed with none chosen; a paste with none chosen lands after the page being read, never
   one folded away. A plain click's choice lapses once another page is the page being read, so

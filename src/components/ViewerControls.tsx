@@ -8,14 +8,17 @@ import { ViewModeToggle } from "@/components/ViewModeToggle"
 import { ZoomControls } from "@/components/ZoomControls"
 import { Button } from "@/components/ui/button"
 import type { CurrentPage } from "@/hooks/useCurrentPage"
+import type { GridSize } from "@/hooks/useGridSize"
 import type { useZoom } from "@/hooks/useZoom"
 import type { ViewMode } from "@/lib/viewMode"
 
 type ViewerControlsProps = {
   bookApplies: boolean
   /** The page grid lies over the reading view, which it shows the pages of
-      as the file has them, at no scale of the view's. */
+      as the file has them, at no scale of the view's: the zoom's place in the
+      bar sizes its cells (`gridSize`) instead. */
   gridShown: boolean
+  gridSize: GridSize
   onChangeViewMode: (mode: ViewMode) => void
   onRotate: () => void
   onShowGrid: () => void
@@ -34,6 +37,7 @@ type ViewerControlsProps = {
 export function ViewerControls({
   bookApplies,
   gridShown,
+  gridSize,
   onChangeViewMode,
   onRotate,
   onShowGrid,
@@ -63,7 +67,7 @@ export function ViewerControls({
         value={viewMode}
       />
       <StatusBarDivider />
-      <ZoomControls gridShown={gridShown} zoom={zoom} />
+      <ZoomControls gridShown={gridShown} gridSize={gridSize} zoom={zoom} />
       <StatusBarDivider />
       {/* Turns only the way the pages are looked at (D2); the sidebar's bar
           turns the pages themselves, under the plain arrow this one must not

@@ -52,9 +52,10 @@ pub(super) const POINTS_PER_INCH: f32 = 72.0;
 const MIN_RENDER_WIDTH: i32 = 64;
 const MAX_RENDER_WIDTH: i32 = 4096;
 const MAX_RENDER_HEIGHT: i32 = 4096;
-// Thumbnails are decorative navigation targets, never read at full size, so they
-// get a much tighter ceiling than a full page render.
-const MAX_THUMBNAIL_WIDTH: i32 = 512;
+// Thumbnails are navigation targets, never read at full size, so they get a much
+// tighter ceiling than a full page render: the page grid's largest cell (480 CSS
+// pixels) on a display of twice the density.
+const MAX_THUMBNAIL_WIDTH: i32 = 1024;
 // Each quad is a PDFium call made under the lock every render waits on, and no
 // page has this many runs of text.
 const MAX_HIGHLIGHT_QUADS: usize = 8192;

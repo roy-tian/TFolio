@@ -4,6 +4,7 @@ import {
   useEffect,
   useImperativeHandle,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
@@ -53,6 +54,7 @@ import {
   useDropEdgeScroll,
   useSidebarDrop,
 } from "@/hooks/useSidebarDrop"
+import { ThumbnailCellContext, useThumbnailCell } from "@/hooks/useThumbnailCell"
 import type { RenderEpochs } from "@/lib/annotations"
 import { isTypingTarget } from "@/lib/contextMenu"
 import { storedFileOptions } from "@/lib/fileSources"
@@ -81,7 +83,6 @@ import { isMacOS } from "@/lib/platform"
 import { THUMBNAIL_COLUMN_GAP, THUMBNAIL_GRID_GAP, thumbnailColumns } from "@/lib/sidebar"
 import { lowestPage, type SelectionModifiers } from "@/lib/thumbnailSelection"
 import { cn } from "@/lib/utils"
-import { THUMBNAIL_WIDTH } from "@/lib/viewMode"
 
 // The click a drag ends on belongs to the drag; one later than this is a choice.
 const DRAG_CLICK_GRACE_MS = 300
@@ -510,6 +511,13 @@ export const PageThumbnails = forwardRef<PageThumbnailsHandle, PageThumbnailsPro
   // One standing as the column mounts was shown by the column before it:
   // the sidebar opened again goes to the reader's page, not back there.
   const revealedRef = useRef(reveal?.serial ?? null)
+  const chosen = useThumbnailCell()
+  // The grid's width across, where it is narrower than the reader's cell: a
+  // wider cell would run off its side.
+  const [room, setRoom] = useState(Number.POSITIVE_INFINITY)
+  const cell = Math.min(chosen.cell, room)
+  const renderCell = Math.min(chosen.renderCell, room)
+  const fittedCell = useMemo(() => ({ cell, renderCell }), [cell, renderCell])
   const [columns, setColumns] = useState(1)
   // The columns last fitted, a render ahead of the ones laid out: the
   // reader's page is looked for only once the pages stand in them.
@@ -584,7 +592,10 @@ export const PageThumbnails = forwardRef<PageThumbnailsHandle, PageThumbnailsPro
         return
       }
 
-      const next = thumbnailColumns(width, THUMBNAIL_WIDTH)
+      const fitted = home === "grid" && width < chosen.cell ? Math.floor(width) : Infinity
+      const next = thumbnailColumns(width, Math.min(chosen.cell, fitted))
+
+      setRoom(fitted)
 
       window.clearTimeout(widening)
       widening = 0
@@ -626,7 +637,7 @@ export const PageThumbnails = forwardRef<PageThumbnailsHandle, PageThumbnailsPro
       releaseObserver?.disconnect()
       window.clearTimeout(widening)
     }
-  }, [active])
+  }, [active, chosen.cell, home])
 
   // Read through a ref, so the memoised previews keep one handler across the
   // session's every render.
@@ -705,11 +716,11 @@ export const PageThumbnails = forwardRef<PageThumbnailsHandle, PageThumbnailsPro
     [],
   )
 
-  // New columns put other pages under the same scroll offset, every one of
-  // them to render, and lose the reader's place: the reader's page, else the
-  // first in view, stays where it stood. Before the reader's page is followed,
-  // which wins where both move the column.
-  useReflowAnchor(listRef, columnRef, columns, () => cellOf(current))
+  // New columns or a new size put other pages under the same scroll offset,
+  // every one of them to render, and lose the reader's place: the reader's
+  // page, else the first in view, stays where it stood. Before the reader's
+  // page is followed, which wins where both move the column.
+  useReflowAnchor(listRef, columnRef, `${columns}:${cell}`, () => cellOf(current))
 
   const fileNameOf = useCallback(
     (file: number) =>
@@ -1664,122 +1675,124 @@ export const PageThumbnails = forwardRef<PageThumbnailsHandle, PageThumbnailsPro
           >
             {/* Positioned: the slides read each cell's place off it. As wide as
                 its columns, so a short last row starts at the left. */}
-            <ol
-              className={cn(
-                "relative flex",
-                grid ? "mx-auto flex-wrap" : "flex-col items-center",
-              )}
-              data-thumbnail-columns={columns}
-              ref={columnRef}
-              style={
-                grid
-                  ? {
-                      columnGap: THUMBNAIL_GRID_GAP,
-                      rowGap: THUMBNAIL_GRID_GAP,
-                      width: columns * THUMBNAIL_WIDTH + (columns - 1) * THUMBNAIL_GRID_GAP,
-                    }
-                  : { rowGap: THUMBNAIL_COLUMN_GAP }
-              }
-            >
-              {/* Flat, so each preview keeps its key among the column's rows. */}
-              {[...items, null].flatMap((item) => {
-                const index = item?.index ?? order.length
-                const holesHere =
-                  index === incomingAt ? (
-                    <CarriedHoles
-                      carryKey={CARRY_KEY}
-                      key={CARRY_KEY}
-                      rotation={viewRotation}
-                      sizes={incoming!.carried.sizes}
-                    />
-                  ) : null
-                const blankAfterHoles =
-                  index === incomingAt && blankAfterCarried ? (
-                    <PaddingCell
-                      key={`padding-${CARRY_KEY}`}
-                      label={t("sidebar.paddingPage")}
-                      onDismiss={dismissPadding}
-                      rotation={viewRotation}
-                      sheet={blankAfterCarried}
-                    />
-                  ) : null
-
-                if (item === null) {
-                  return [holesHere, blankAfterHoles]
+            <ThumbnailCellContext.Provider value={fittedCell}>
+              <ol
+                className={cn(
+                  "relative flex",
+                  grid ? "mx-auto flex-wrap" : "flex-col items-center",
+                )}
+                data-thumbnail-columns={columns}
+                ref={columnRef}
+                style={
+                  grid
+                    ? {
+                        columnGap: THUMBNAIL_GRID_GAP,
+                        rowGap: THUMBNAIL_GRID_GAP,
+                        width: columns * cell + (columns - 1) * THUMBNAIL_GRID_GAP,
+                      }
+                    : { rowGap: THUMBNAIL_COLUMN_GAP }
                 }
+              >
+                {/* Flat, so each preview keeps its key among the column's rows. */}
+                {[...items, null].flatMap((item) => {
+                  const index = item?.index ?? order.length
+                  const holesHere =
+                    index === incomingAt ? (
+                      <CarriedHoles
+                        carryKey={CARRY_KEY}
+                        key={CARRY_KEY}
+                        rotation={viewRotation}
+                        sizes={incoming!.carried.sizes}
+                      />
+                    ) : null
+                  const blankAfterHoles =
+                    index === incomingAt && blankAfterCarried ? (
+                      <PaddingCell
+                        key={`padding-${CARRY_KEY}`}
+                        label={t("sidebar.paddingPage")}
+                        onDismiss={dismissPadding}
+                        rotation={viewRotation}
+                        sheet={blankAfterCarried}
+                      />
+                    ) : null
 
-                // A folded file's pages, and the blanks among them, stand
-                // under its name alone.
-                if (item.kind === "bar") {
+                  if (item === null) {
+                    return [holesHere, blankAfterHoles]
+                  }
+
+                  // A folded file's pages, and the blanks among them, stand
+                  // under its name alone.
+                  if (item.kind === "bar") {
+                    return [
+                      holesHere,
+                      blankAfterHoles,
+                      fileHeading(item.section, item.pages[0]!, item.pages),
+                    ]
+                  }
+
+                  const { pageNumber } = item
+                  const page = pages[pageNumber - 1]!
+                  const key = keyOf(pageNumber)
+                  const carriedAhead =
+                    incomingAt !== null && index >= incomingAt ? incoming!.carried.pages.length : 0
+                  const heading =
+                    item.heads === undefined ? null : fileHeading(item.heads, pageNumber)
+                  // Pages carried in that would join this file stand under its
+                  // name, as they will once let go, not over it.
+                  const under =
+                    heading !== null && holesHere !== null && incoming?.joins === item.heads
+
                   return [
+                    under ? heading : null,
                     holesHere,
                     blankAfterHoles,
-                    fileHeading(item.section, item.pages[0]!, item.pages),
-                  ]
-                }
-
-                const { pageNumber } = item
-                const page = pages[pageNumber - 1]!
-                const key = keyOf(pageNumber)
-                const carriedAhead =
-                  incomingAt !== null && index >= incomingAt ? incoming!.carried.pages.length : 0
-                const heading =
-                  item.heads === undefined ? null : fileHeading(item.heads, pageNumber)
-                // Pages carried in that would join this file stand under its
-                // name, as they will once let go, not over it.
-                const under =
-                  heading !== null && holesHere !== null && incoming?.joins === item.heads
-
-                return [
-                  under ? heading : null,
-                  holesHere,
-                  blankAfterHoles,
-                  under ? null : heading,
-                  <PageCell
-                    // Where the page stands in a drag's preview, as it will once
-                    // the pages land.
-                    caption={index + 1 + carriedAhead}
-                    // A document keeps one page; the backend refuses a delete of them all.
-                    deleteDisabled={numPages <= 1}
-                    documentId={documentId}
-                    flipKey={key}
-                    grid={grid}
-                    hole={(holes.has(key) && !carriedOut) || arrived.has(key)}
-                    intrinsicRotation={page.rotation}
-                    isCurrent={current === pageNumber}
-                    isCut={cutPages.has(pageNumber)}
-                    isLast={pageNumber === numPages}
-                    isSelected={selectedPages.has(pageNumber)}
-                    key={key}
-                    label={
-                      home === "grid"
-                        ? t("viewer.pageLabel", { pageNumber })
-                        : t("sidebar.thumbnailLabel", { pageNumber })
-                    }
-                    onAction={act}
-                    onInsertBlank={insertBlank}
-                    onSelect={select}
-                    onToggle={toggle}
-                    pageHeight={page.height}
-                    pageNumber={pageNumber}
-                    pageWidth={page.width}
-                    parked={parkedPreviews}
-                    renderEpoch={renderEpochs[pageNumber] ?? 0}
-                    rotation={viewRotation}
-                    signed={page.signed === true}
-                  />,
-                  blanks.has(pageNumber) ? (
-                    <PaddingCell
-                      key={`padding-${key}`}
-                      label={t("sidebar.paddingPage")}
-                      onDismiss={dismissPadding}
+                    under ? null : heading,
+                    <PageCell
+                      // Where the page stands in a drag's preview, as it will once
+                      // the pages land.
+                      caption={index + 1 + carriedAhead}
+                      // A document keeps one page; the backend refuses a delete of them all.
+                      deleteDisabled={numPages <= 1}
+                      documentId={documentId}
+                      flipKey={key}
+                      grid={grid}
+                      hole={(holes.has(key) && !carriedOut) || arrived.has(key)}
+                      intrinsicRotation={page.rotation}
+                      isCurrent={current === pageNumber}
+                      isCut={cutPages.has(pageNumber)}
+                      isLast={pageNumber === numPages}
+                      isSelected={selectedPages.has(pageNumber)}
+                      key={key}
+                      label={
+                        home === "grid"
+                          ? t("viewer.pageLabel", { pageNumber })
+                          : t("sidebar.thumbnailLabel", { pageNumber })
+                      }
+                      onAction={act}
+                      onInsertBlank={insertBlank}
+                      onSelect={select}
+                      onToggle={toggle}
+                      pageHeight={page.height}
+                      pageNumber={pageNumber}
+                      pageWidth={page.width}
+                      parked={parkedPreviews}
+                      renderEpoch={renderEpochs[pageNumber] ?? 0}
                       rotation={viewRotation}
-                      sheet={blanks.get(pageNumber)!}
-                    />
-                  ) : null,
-                ]
-              })}
-            </ol>
+                      signed={page.signed === true}
+                    />,
+                    blanks.has(pageNumber) ? (
+                      <PaddingCell
+                        key={`padding-${key}`}
+                        label={t("sidebar.paddingPage")}
+                        onDismiss={dismissPadding}
+                        rotation={viewRotation}
+                        sheet={blanks.get(pageNumber)!}
+                      />
+                    ) : null,
+                  ]
+                })}
+              </ol>
+            </ThumbnailCellContext.Provider>
           </ContextMenuTrigger>
           {menuPage !== null ? (
             <PageMenuContent

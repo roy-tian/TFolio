@@ -2,8 +2,8 @@ import { useImperativeHandle, useLayoutEffect, useRef, type Ref } from "react"
 import { FileText } from "lucide-react"
 import { createPortal } from "react-dom"
 
+import { useThumbnailCell } from "@/hooks/useThumbnailCell"
 import { DRAG_MOTION, prefersReducedMotion } from "@/lib/motion"
-import { THUMBNAIL_WIDTH } from "@/lib/viewMode"
 
 export type GhostPaper = {
   /** The pressed preview's pixels, copied once: a bitmap the frontend already
@@ -323,12 +323,14 @@ export function PageDragGhost({
 /** Where the pages in hand will stand: the landing page's own paper, dashed,
     centred in the square every paper stands in. */
 export function DragHole({ height, width }: { height: number; width: number }) {
+  const { cell } = useThumbnailCell()
+
   return (
     <span
       aria-hidden
       className="pointer-events-none absolute left-1/2 -translate-x-1/2 border-2 border-dashed border-primary/60 bg-primary/5"
       data-drag-hole
-      style={{ height, top: (THUMBNAIL_WIDTH - height) / 2, width }}
+      style={{ height, top: (cell - height) / 2, width }}
     />
   )
 }

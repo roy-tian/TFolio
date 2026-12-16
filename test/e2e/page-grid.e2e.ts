@@ -8,6 +8,7 @@ import {
   outlinedPdf,
   refreshApp,
   seedSettings,
+  settingsHold,
   tooltipOn,
 } from "./helpers"
 
@@ -121,6 +122,38 @@ function bandOrder() {
   }, grid)
 }
 
+/** The long side of a page's paper: the cell it is sized to. */
+function paperSide(scope: string, pageNumber = 1) {
+  return browser.execute((selector: string) => {
+    const box = document.querySelector(selector)!.getBoundingClientRect()
+
+    return Math.round(Math.max(box.width, box.height))
+  }, preview(scope, pageNumber))
+}
+
+/** Ctrl and the wheel over the grid, as a mouse sends a notch of it. */
+function wheelOverGrid(deltaY: number) {
+  return browser.execute(
+    (selector: string, delta: number) => {
+      const target = document.querySelector(selector)!
+      const box = target.getBoundingClientRect()
+
+      target.dispatchEvent(
+        new WheelEvent("wheel", {
+          bubbles: true,
+          cancelable: true,
+          clientX: box.left + box.width / 2,
+          clientY: box.top + box.height / 2,
+          ctrlKey: true,
+          deltaY: delta,
+        }),
+      )
+    },
+    preview(grid, 1),
+    deltaY,
+  )
+}
+
 async function settledBands(count: number) {
   let previous: number[] = []
   let current: number[] = []
@@ -220,6 +253,52 @@ describe("TFolio page grid", () => {
     await showGrid()
     await browser.keys(["Control", "f"])
     await $(grid).waitForExist({ reverse: true })
+  })
+
+  it("sizes its pages from the zoom's place, the zoom keys and the wheel, for every tab", async () => {
+    await openPdfFromDisk("sized.pdf", bandedPdf(8))
+    await $(preview(activeSidebar, 1)).waitForExist()
+    expect(await paperSide(activeSidebar)).toBe(160)
+
+    await showGrid()
+    const controls = `${session} [data-slot='grid-size-controls']`
+    const readout = `${session} [data-slot='grid-size-controls-readout']`
+    await $(controls).waitForExist()
+    await expect($(`${session} [data-slot='zoom-controls']`)).not.toExist()
+    await expect($(readout)).toHaveText("100%")
+    expect(await paperSide(grid)).toBe(240)
+
+    await $(`${controls} button[aria-label='Larger thumbnails']`).click()
+    await browser.waitUntil(async () => (await paperSide(grid)) === 300, {
+      timeoutMsg: "the plus button never grew the pages",
+    })
+    await expect($(readout)).toHaveText("125%")
+
+    // The keys that zoom the reading view size the grid's pages.
+    await browser.keys(["Control", "-"])
+    await browser.keys(["Control", "-"])
+    await browser.waitUntil(async () => (await paperSide(grid)) === 180)
+    await browser.keys(["Control", "0"])
+    await browser.waitUntil(async () => (await paperSide(grid)) === 240)
+
+    // A notch of the wheel away from the reader, with Ctrl, grows them a rung.
+    await wheelOverGrid(-100)
+    await browser.waitUntil(async () => (await paperSide(grid)) === 300, {
+      timeoutMsg: "Ctrl and the wheel never grew the pages",
+    })
+    await settingsHold(["gridThumbnailSize = 300"])
+
+    // The sidebar keeps its own size; another tab's grid takes the same.
+    await $(readout).click()
+    await settingsHold(["gridThumbnailSize = 240"])
+    await $(`${controls} button[aria-label='Smaller thumbnails']`).click()
+    await settingsHold(["gridThumbnailSize = 180"])
+    await openPdfFromDisk("other.pdf", bandedPdf(3))
+    await $(preview(activeSidebar, 1)).waitForExist()
+    expect(await paperSide(activeSidebar)).toBe(160)
+    await expect($(`${session} [data-slot='zoom-controls']`)).toExist()
+    await showGrid()
+    expect(await paperSide(grid)).toBe(180)
   })
 
   it("shows the pages as a save keeps them, whatever turn the reading view has", async () => {

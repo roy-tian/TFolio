@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next"
 import { HintTooltip } from "@/components/HintTooltip"
 import { useNearViewport } from "@/hooks/useNearViewport"
 import { usePageBitmap } from "@/hooks/usePageBitmap"
+import { useThumbnailCell } from "@/hooks/useThumbnailCell"
 import { isOutOfSight, prefersReducedMotion, TURN_MOTION } from "@/lib/motion"
 import type { ParkedPreviews } from "@/lib/parkedPreviews"
 import {
@@ -15,7 +16,7 @@ import {
 } from "@/lib/pdf"
 import type { SelectionModifiers } from "@/lib/thumbnailSelection"
 import { cn } from "@/lib/utils"
-import { THUMBNAIL_CAPTION_HEIGHT, THUMBNAIL_WIDTH, thumbnailPaper } from "@/lib/viewMode"
+import { THUMBNAIL_CAPTION_HEIGHT, thumbnailPaper } from "@/lib/viewMode"
 
 // A widened sidebar's row holds many cells; preloading whole rows would queue
 // dozens of PDFium renders at once. Keep the window to what is visible.
@@ -99,6 +100,7 @@ export function PdfThumbnail({
   parkKey,
 }: PdfThumbnailProps) {
   const { t } = useTranslation()
+  const { cell, renderCell } = useThumbnailCell()
   const wrapperRef = useRef<HTMLButtonElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const spinRef = useRef<HTMLDivElement>(null)
@@ -142,7 +144,7 @@ export function PdfThumbnail({
     // upright width serves every rotation and a turn needs no fresh render. The
     // page as it now measures, not as last painted: this sizes the replacement.
     rotation: 0,
-    targetWidth: thumbnailPaper({ height: pageHeight, width: pageWidth }).width,
+    targetWidth: thumbnailPaper({ height: pageHeight, width: pageWidth }, renderCell).width,
   })
 
   // With no bitmap on show no pixels need the old geometry: the next paint
@@ -183,10 +185,9 @@ export function PdfThumbnail({
     // The view's turn snaps, leaving the old footprint at the turn standing now.
     const oldPaper = thumbnailPaper(
       dimensionsForRotation(rotation, previous.width, previous.height),
+      cell,
     )
-    const newPaper = thumbnailPaper(
-      dimensionsForRotation(rotation, pageWidth, pageHeight),
-    )
+    const newPaper = thumbnailPaper(dimensionsForRotation(rotation, pageWidth, pageHeight), cell)
     const resize = paper.animate(
       [
         { height: `${oldPaper.height}px`, width: `${oldPaper.width}px` },
@@ -199,13 +200,13 @@ export function PdfThumbnail({
       spin.cancel()
       resize.cancel()
     }
-  }, [hasRendered, intrinsicRotation, pageHeight, pageWidth, rotation])
+  }, [cell, hasRendered, intrinsicRotation, pageHeight, pageWidth, rotation])
 
   // The view's turn swaps the paper's footprint around the upright bitmap.
-  const paperSize = thumbnailPaper(dimensionsForRotation(rotation, pageWidth, pageHeight))
+  const paperSize = thumbnailPaper(dimensionsForRotation(rotation, pageWidth, pageHeight), cell)
   // Pixels painted before an edit turned or resized the page: a turn keeps the
   // scale, so they fit exactly once turned along; a resize letterboxes them.
-  const preview = thumbnailPaper(paintedPage)
+  const preview = thumbnailPaper(paintedPage, cell)
 
   const paperBox = (
     <div className="relative">
@@ -303,7 +304,7 @@ export function PdfThumbnail({
           "relative grid place-items-center",
           (overlay || cellOverlay) && PAPER_CONTROLS_HOST,
         )}
-        style={{ height: THUMBNAIL_WIDTH, width: THUMBNAIL_WIDTH }}
+        style={{ height: cell, width: cell }}
       >
         {paperBox}
         {cellOverlay}
