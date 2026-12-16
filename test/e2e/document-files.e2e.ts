@@ -253,6 +253,18 @@ describe("TFolio files added to an open document", () => {
     const files = $(`${activeSidebar} [data-slot='file-sections']`)
     await expect(files).toHaveText(expect.stringContaining("second.pdf"))
     await expect(files).toHaveText(expect.stringContaining("Second half"))
+    // Its outline is flat, and still stands a level in from the file's name.
+    expect(
+      await browser.execute((scope: string) => {
+        const left = (selector: string) =>
+          document.querySelector(`${scope} ${selector} svg`)!.getBoundingClientRect().left
+
+        return (
+          left("[data-slot='bookmark-row'] button:not([data-slot='bookmark-fold'])") -
+          left("[data-slot='file-section-title']")
+        )
+      }, activeSidebar),
+    ).toBeGreaterThan(12)
     await switchSidebarPanel("thumbnails")
 
     await browser.keys(["Control", "z"])

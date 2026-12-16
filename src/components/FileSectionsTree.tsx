@@ -49,7 +49,6 @@ import {
   fileRunKey,
   foldableBookmarks,
   foldAllOf,
-  nestsBookmarks,
   sectionOutlineKey,
   toggledFold,
   unfoldBookmarkAncestors,
@@ -646,7 +645,9 @@ function FileRunRow({
               onNavigate={onNavigateBookmark}
               onRename={renameBookmark}
               parentKey={sectionOutlineKey(section.id)}
-              tree={nestsBookmarks(outline)}
+              // A level under the file's arrow: a flat outline keeps the
+              // arrows' room too, or its icons would line up with the name's.
+              tree
             />
           </OutlineActiveContext.Provider>
         </ul>
