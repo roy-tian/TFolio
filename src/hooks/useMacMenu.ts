@@ -388,6 +388,9 @@ export function useMacMenu({
           case "view-zoom-fit-page":
             handlers.activeSession()?.zoomFit("fit-page")
             return
+          case "view-rotate":
+            handlers.activeSession()?.rotateView()
+            return
           default:
             break
         }

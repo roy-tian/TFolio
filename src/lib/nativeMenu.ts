@@ -70,6 +70,7 @@ export type MacMenuStaticLabels = {
   quitApp: string
   recentEmpty: string
   rect: string
+  rotateView: string
   save: string
   saveAll: string
   saveAs: string
@@ -179,6 +180,7 @@ export function buildMacMenuStaticLabels(t: TFunction): MacMenuStaticLabels {
     quitApp: t("menu.quitApp", { app: appName }),
     recentEmpty: t("menu.recentEmpty"),
     rect: t("annotate.rect"),
+    rotateView: t("statusBar.rotateView"),
     save: t("annotate.save"),
     saveAll: t("menu.saveAll"),
     saveAs: t("menu.saveAs"),

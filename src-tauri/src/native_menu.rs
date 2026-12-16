@@ -89,6 +89,7 @@ pub struct MacMenuStaticLabels {
     pub zoom_reset: String,
     pub zoom_fit_width: String,
     pub zoom_fit_page: String,
+    pub rotate_view: String,
     pub enter_full_screen: String,
     pub minimize: String,
     pub maximize: String,
@@ -368,6 +369,7 @@ struct InstalledMacMenu {
     zoom_reset: MenuItem<Wry>,
     zoom_fit_width: MenuItem<Wry>,
     zoom_fit_page: MenuItem<Wry>,
+    rotate_view: MenuItem<Wry>,
 }
 
 #[cfg(target_os = "macos")]
@@ -862,6 +864,13 @@ fn build_installed_menu(
         f.has_document,
         None::<&str>,
     )?;
+    let rotate_view = MenuItem::with_id(
+        app,
+        "view-rotate",
+        &s.rotate_view,
+        f.has_document,
+        None::<&str>,
+    )?;
 
     let view_submenu = Submenu::with_items(
         app,
@@ -878,6 +887,8 @@ fn build_installed_menu(
             &zoom_reset,
             &zoom_fit_width,
             &zoom_fit_page,
+            &PredefinedMenuItem::separator(app)?,
+            &rotate_view,
             &PredefinedMenuItem::separator(app)?,
             &PredefinedMenuItem::fullscreen(app, Some(&s.enter_full_screen))?,
         ],
@@ -949,6 +960,7 @@ fn build_installed_menu(
         zoom_reset,
         zoom_fit_width,
         zoom_fit_page,
+        rotate_view,
     };
 
     Ok((menu, installed))
@@ -1028,6 +1040,7 @@ fn update_installed_menu(
         installed.zoom_reset.set_enabled(f.has_document)?;
         installed.zoom_fit_width.set_enabled(f.has_document)?;
         installed.zoom_fit_page.set_enabled(f.has_document)?;
+        installed.rotate_view.set_enabled(f.has_document)?;
 
         let (close_tab_accel, close_window_accel) = close_accelerators(f.has_document);
         installed.close_tab.set_accelerator(close_tab_accel)?;
@@ -1514,6 +1527,7 @@ mod tests {
             zoom_reset: "Reset Zoom".into(),
             zoom_fit_width: "Fit Width".into(),
             zoom_fit_page: "Fit Page".into(),
+            rotate_view: "Rotate View Clockwise".into(),
             enter_full_screen: "Enter Full Screen".into(),
             window: "Window".into(),
             minimize: "Minimize".into(),
