@@ -29,6 +29,20 @@ export function viewerReadingBounds(viewer: HTMLElement) {
   )
 }
 
+/** Brings a page's top to the viewer's. A spread centres its pages, so the
+    shorter one's top sits below the row's: seeking it would cut off the top of
+    the taller one. */
+export function seekPageTop(
+  viewer: HTMLElement | null,
+  pageNumber: number,
+  behavior: ScrollBehavior,
+) {
+  const page = viewer?.querySelector<HTMLElement>(`[data-page-number="${pageNumber}"]`)
+  const target = page?.closest<HTMLElement>("[data-book-spread]") ?? page
+
+  target?.scrollIntoView({ behavior, block: "start" })
+}
+
 /** Centres the pages' column horizontally inside the viewer's visible width. */
 export function centreViewerHorizontally(viewer: HTMLElement) {
   const overflow = viewer.scrollWidth - viewer.clientWidth

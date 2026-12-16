@@ -13,6 +13,7 @@ import {
 import type { ViewMode } from "@/lib/viewMode"
 import {
   centreViewerHorizontally,
+  seekPageTop,
   VIEWER_WILL_MOVE_EVENT,
   viewerLayoutSize,
   viewerReadingBounds,
@@ -35,7 +36,6 @@ type UseViewerViewportOptions = {
   active: boolean
   currentPage: CurrentPage
   restoringRecentView: boolean
-  scrollToPage: (pageNumber: number, behavior?: ScrollBehavior) => void
   viewMode: ViewMode
   viewerRef: RefObject<HTMLElement | null>
 }
@@ -49,7 +49,6 @@ export function useViewerViewport({
   active,
   currentPage,
   restoringRecentView,
-  scrollToPage,
   viewMode,
   viewerRef,
 }: UseViewerViewportOptions) {
@@ -383,7 +382,10 @@ export function useViewerViewport({
     }
 
     // The jump reads as a view swap rather than a scroll, so it lands instantly.
-    scrollToPage(pending.pageNumber, "auto")
+    // It keeps the reader's page rather than going to one: the sidebar follows a
+    // `goTo`, and would pull back a column the reader scrolled on.
+    currentPage.reland(pending.pageNumber)
+    seekPageTop(viewer, pending.pageNumber, "auto")
 
     if (pending.horizontal === "center") {
       centreViewerHorizontally(viewer)
@@ -398,7 +400,7 @@ export function useViewerViewport({
     if (viewerSizeCommitted(viewer, committedSizeRef.current)) {
       pendingScrollRef.current = null
     }
-  }, [applyHorizontalFraction, scrollToPage, viewerHeight, viewerRef, viewerWidth, viewMode])
+  }, [applyHorizontalFraction, currentPage, viewerHeight, viewerRef, viewerWidth, viewMode])
 
   return {
     clientBoxRef,

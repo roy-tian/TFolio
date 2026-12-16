@@ -162,6 +162,7 @@ import {
 } from "@/lib/viewMode"
 import { isNoteWorthKeeping } from "@/lib/textNoteDraft"
 import {
+  seekPageTop,
   viewerColumnAxis,
   viewerReadingBounds,
   viewerSizeCommitted,
@@ -537,15 +538,8 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
 
     const scrollToPage = useCallback(
       (pageNumber: number, behavior: ScrollBehavior = "smooth") => {
-        const page = viewerRef.current?.querySelector<HTMLElement>(
-          `[data-page-number="${pageNumber}"]`,
-        )
-
         currentPage.goTo(pageNumber)
-        // A spread centres its pages, so the shorter one's top sits below the
-        // row's: seeking it would cut off the top of the taller one.
-        const target = page?.closest<HTMLElement>("[data-book-spread]") ?? page
-        target?.scrollIntoView({ behavior, block: "start" })
+        seekPageTop(viewerRef.current, pageNumber, behavior)
       },
       [currentPage],
     )
@@ -554,7 +548,6 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
       active,
       currentPage,
       restoringRecentView,
-      scrollToPage,
       viewMode,
       viewerRef,
     })
