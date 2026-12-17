@@ -3220,7 +3220,10 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
             <ZoomIndicator flash={zoom.zoomAnnouncement} percent={zoom.zoomPercent} />
             {gridShown ? (
               <div
-                className="workspace-background absolute inset-0 z-10"
+                // Solid ground rather than `.workspace-background`: the grid
+                // lies over the reading view, where Mica's translucent tint
+                // would let the current page show through behind it.
+                className="absolute inset-0 z-10 bg-(--workspace-background)"
                 data-page-grid-layer
                 ref={gridLayerRef}
               >

@@ -286,6 +286,15 @@ describe("TFolio viewer controls", () => {
           !(await isSolid(workspace, "--workspace-background")),
         { timeoutMsg: "Mica surfaces stayed solid once the modal went" },
       )
+
+      // The page grid lies over the reading view rather than the desktop, so
+      // it stays solid under Mica and hides the pages beneath.
+      await $(`${bar} button[data-view='grid']`).click()
+      const gridLayer = `${session} [data-page-grid-layer]`
+      await $(gridLayer).waitForExist()
+      expect(await isSolid(gridLayer, "--workspace-background")).toBe(true)
+      await $(`${bar} button[data-view='single']`).click()
+      await $(gridLayer).waitForExist({ reverse: true })
     } finally {
       await browser.execute(() => {
         document.documentElement.classList.remove("native-workspace")
