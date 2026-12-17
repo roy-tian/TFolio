@@ -62,6 +62,7 @@ import { ThumbnailCellContext, useThumbnailCell } from "@/hooks/useThumbnailCell
 import type { RenderEpochs } from "@/lib/annotations"
 import { isTypingTarget } from "@/lib/contextMenu"
 import { storedFileOptions } from "@/lib/fileSources"
+import { insertGapSideReach } from "@/lib/insertGap"
 import { popupNativeContextMenu } from "@/lib/nativeMenu"
 import { stripSpotAt, type CarriedPages } from "@/lib/pageCarry"
 import {
@@ -82,11 +83,12 @@ import { flowItems } from "@/lib/pageFlow"
 import type { ParkedPreviews } from "@/lib/parkedPreviews"
 import { paddingAroundDropped, paddingPositions, type PaddingSheet } from "@/lib/padding"
 import { fileRuns, isFileBoundary, landingInFile, pagesOfSection } from "@/lib/pageSections"
-import type { FileOptions, PdfPageInfo, PdfSection } from "@/lib/pdf"
+import { dimensionsForRotation, type FileOptions, type PdfPageInfo, type PdfSection } from "@/lib/pdf"
 import { isMacOS } from "@/lib/platform"
 import { THUMBNAIL_COLUMN_GAP, THUMBNAIL_GRID_GAP, thumbnailColumns } from "@/lib/sidebar"
 import { lowestPage, type SelectionModifiers } from "@/lib/thumbnailSelection"
 import { cn } from "@/lib/utils"
+import { thumbnailPaper } from "@/lib/viewMode"
 
 // The click a drag ends on belongs to the drag; one later than this is a choice.
 const DRAG_CLICK_GRACE_MS = 300
@@ -1593,6 +1595,12 @@ export const PageThumbnails = forwardRef<PageThumbnailsHandle, PageThumbnailsPro
                     return
                   }
 
+                  // An insertion gap sits between pages, not on the page beside it.
+                  if ((event.target as Element).closest("[data-insert-gap]")) {
+                    event.preventDefault()
+                    return
+                  }
+
                   // A press on a page's own controls means that page too.
                   const paper = (event.target as Element)
                     .closest("[data-flip-key]")
@@ -1743,99 +1751,157 @@ export const PageThumbnails = forwardRef<PageThumbnailsHandle, PageThumbnailsPro
                 }
               >
                 {/* Flat, so each preview keeps its key among the column's rows. */}
-                {[...items, null].flatMap((item) => {
-                  const index = item?.index ?? order.length
-                  const holesHere =
-                    index === incomingAt ? (
-                      <CarriedHoles
-                        carryKey={CARRY_KEY}
-                        key={CARRY_KEY}
-                        rotation={viewRotation}
-                        sizes={incoming!.carried.sizes}
-                      />
-                    ) : null
-                  const blankAfterHoles =
-                    index === incomingAt && blankAfterCarried ? (
-                      <PaddingCell
-                        key={`padding-${CARRY_KEY}`}
-                        label={t("sidebar.paddingPage")}
-                        onDismiss={dismissPadding}
-                        rotation={viewRotation}
-                        sheet={blankAfterCarried}
-                      />
-                    ) : null
+                {(() => {
+                  let col = 0
+                  let prevHeight = 0
+                  let prevReach = 0
 
-                  if (item === null) {
-                    return [holesHere, blankAfterHoles]
+                  const advance = (width: number, height: number) => {
+                    const paper = thumbnailPaper(
+                      dimensionsForRotation(viewRotation, width, height),
+                      cell,
+                    )
+
+                    col = (col + 1) % columns
+                    prevHeight = col === 0 ? 0 : paper.height
+                    prevReach = col === 0 ? 0 : insertGapSideReach(cell, paper.width)
                   }
 
-                  // A folded file's pages, and the blanks among them, stand
-                  // under its name alone.
-                  if (item.kind === "bar") {
+                  const resetRow = () => {
+                    col = 0
+                    prevHeight = 0
+                    prevReach = 0
+                  }
+
+                  return [...items, null].flatMap((item) => {
+                    const index = item?.index ?? order.length
+                    const holesHere =
+                      index === incomingAt ? (
+                        <CarriedHoles
+                          carryKey={CARRY_KEY}
+                          key={CARRY_KEY}
+                          rotation={viewRotation}
+                          sizes={incoming!.carried.sizes}
+                        />
+                      ) : null
+                    const blankAfterHoles =
+                      index === incomingAt && blankAfterCarried ? (
+                        <PaddingCell
+                          key={`padding-${CARRY_KEY}`}
+                          label={t("sidebar.paddingPage")}
+                          onDismiss={dismissPadding}
+                          rotation={viewRotation}
+                          sheet={blankAfterCarried}
+                        />
+                      ) : null
+
+                    if (item === null) {
+                      return [holesHere, blankAfterHoles]
+                    }
+
+                    // A folded file's pages, and the blanks among them, stand
+                    // under its name alone.
+                    if (item.kind === "bar") {
+                      resetRow()
+                      return [
+                        holesHere,
+                        blankAfterHoles,
+                        fileHeading(item.section, item.pages[0]!, item.pages),
+                      ]
+                    }
+
+                    const { pageNumber } = item
+                    const page = pages[pageNumber - 1]!
+                    const key = keyOf(pageNumber)
+                    const carriedAhead =
+                      incomingAt !== null && index >= incomingAt
+                        ? incoming!.carried.pages.length
+                        : 0
+                    const heading =
+                      item.heads === undefined ? null : fileHeading(item.heads, pageNumber)
+                    // Pages carried in that would join this file stand under its
+                    // name, as they will once let go, not over it.
+                    const under =
+                      heading !== null && holesHere !== null && incoming?.joins === item.heads
+
+                    if (under) {
+                      resetRow()
+                    }
+
+                    if (holesHere !== null) {
+                      for (const size of incoming!.carried.sizes) {
+                        advance(size.width, size.height)
+                      }
+
+                      if (blankAfterCarried) {
+                        advance(blankAfterCarried.width, blankAfterCarried.height)
+                      }
+                    }
+
+                    if (heading !== null && !under) {
+                      resetRow()
+                    }
+
+                    const leadHeight = grid && col > 0 ? prevHeight : 0
+                    const leadReach = grid && col > 0 ? prevReach : 0
+
+                    advance(page.width, page.height)
+
+                    const blank = blanks.get(pageNumber)
+
+                    if (blank) {
+                      advance(blank.width, blank.height)
+                    }
+
                     return [
+                      under ? heading : null,
                       holesHere,
                       blankAfterHoles,
-                      fileHeading(item.section, item.pages[0]!, item.pages),
-                    ]
-                  }
-
-                  const { pageNumber } = item
-                  const page = pages[pageNumber - 1]!
-                  const key = keyOf(pageNumber)
-                  const carriedAhead =
-                    incomingAt !== null && index >= incomingAt ? incoming!.carried.pages.length : 0
-                  const heading =
-                    item.heads === undefined ? null : fileHeading(item.heads, pageNumber)
-                  // Pages carried in that would join this file stand under its
-                  // name, as they will once let go, not over it.
-                  const under =
-                    heading !== null && holesHere !== null && incoming?.joins === item.heads
-
-                  return [
-                    under ? heading : null,
-                    holesHere,
-                    blankAfterHoles,
-                    under ? null : heading,
-                    <PageCell
-                      // Where the page stands in a drag's preview, as it will once
-                      // the pages land.
-                      caption={index + 1 + carriedAhead}
-                      // A document keeps one page; the backend refuses a delete of them all.
-                      deleteDisabled={numPages <= 1}
-                      documentId={documentId}
-                      flipKey={key}
-                      grid={grid}
-                      hole={(holes.has(key) && !carriedOut) || arrived.has(key)}
-                      intrinsicRotation={page.rotation}
-                      isCurrent={current === pageNumber}
-                      isCut={cutPages.has(pageNumber)}
-                      isLast={pageNumber === numPages}
-                      isSelected={selectedPages.has(pageNumber)}
-                      key={key}
-                      label={pageLabel(pageNumber)}
-                      onAction={act}
-                      onInsertBlank={insertBlank}
-                      onSelect={select}
-                      onToggle={toggle}
-                      pageHeight={page.height}
-                      pageNumber={pageNumber}
-                      pageWidth={page.width}
-                      parked={parkedPreviews}
-                      renderEpoch={renderEpochs[pageNumber] ?? 0}
-                      rotation={viewRotation}
-                      signed={page.signed === true}
-                    />,
-                    blanks.has(pageNumber) ? (
-                      <PaddingCell
-                        key={`padding-${key}`}
-                        label={t("sidebar.paddingPage")}
-                        onDismiss={dismissPadding}
+                      under ? null : heading,
+                      <PageCell
+                        afterHeading={heading !== null && !under}
+                        // Where the page stands in a drag's preview, as it will once
+                        // the pages land.
+                        caption={index + 1 + carriedAhead}
+                        // A document keeps one page; the backend refuses a delete of them all.
+                        deleteDisabled={numPages <= 1}
+                        documentId={documentId}
+                        flipKey={key}
+                        grid={grid}
+                        hole={(holes.has(key) && !carriedOut) || arrived.has(key)}
+                        intrinsicRotation={page.rotation}
+                        isCurrent={current === pageNumber}
+                        isCut={cutPages.has(pageNumber)}
+                        isLast={pageNumber === numPages}
+                        isSelected={selectedPages.has(pageNumber)}
+                        key={key}
+                        label={pageLabel(pageNumber)}
+                        leadHeight={leadHeight}
+                        leadReach={leadReach}
+                        onAction={act}
+                        onInsertBlank={insertBlank}
+                        onSelect={select}
+                        onToggle={toggle}
+                        pageHeight={page.height}
+                        pageNumber={pageNumber}
+                        pageWidth={page.width}
+                        parked={parkedPreviews}
+                        renderEpoch={renderEpochs[pageNumber] ?? 0}
                         rotation={viewRotation}
-                        sheet={blanks.get(pageNumber)!}
-                      />
-                    ) : null,
-                  ]
-                })}
+                        signed={page.signed === true}
+                      />,
+                      blank ? (
+                        <PaddingCell
+                          key={`padding-${key}`}
+                          label={t("sidebar.paddingPage")}
+                          onDismiss={dismissPadding}
+                          rotation={viewRotation}
+                          sheet={blank}
+                        />
+                      ) : null,
+                    ]
+                  })
+                })()}
               </ol>
             </ThumbnailCellContext.Provider>
           </ContextMenuTrigger>

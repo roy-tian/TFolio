@@ -14,6 +14,7 @@ import {
   tooltipOn,
   writeScratchPdf,
 } from "./helpers"
+import { calibratePointer, pointer } from "./nativePointer"
 
 const session = "[data-document-session][data-active='true']"
 const grid = `${session} [data-slot='page-grid']`
@@ -500,5 +501,99 @@ describe("TFolio page grid", () => {
       async () => (await bandOrder()).join() === [first, second, third, fourth].join(),
       { timeout: 15_000, timeoutMsg: "undo never put the page back" },
     )
+  })
+
+  it("reveals a page-sized dashed insert guide anywhere in the gap between pages, in both sidebar and grid", async () => {
+    await openPdfFromDisk("insert-gap-hover.pdf", bandedPdf(3))
+    await $(preview(activeSidebar, 2)).waitForExist()
+    const offset = await calibratePointer()
+    const moveTo = (x: number, y: number) => pointer({ x: x + offset.x, y: y + offset.y })
+    const clickAt = (x: number, y: number) =>
+      pointer([
+        { x: x + offset.x, y: y + offset.y },
+        { down: true },
+        { down: false },
+      ])
+    const gapGeometry = (scope: string, pageNumber: number) =>
+      browser.execute(
+        (within: string, page: number) => {
+          const paper = document.querySelector<HTMLElement>(
+            `${within} button[data-thumbnail-page='${page}']`,
+          )!
+          const cell = paper.closest("li")!
+          const gap = cell.querySelector<HTMLElement>("[data-insert-gap='before']")!
+          const guide = gap.querySelector<HTMLElement>("[data-insert-guide]")!
+          const plus = gap.querySelector<HTMLElement>("[data-insert-plus]")!
+          const toRect = (el: HTMLElement) => {
+            const box = el.getBoundingClientRect()
+            return {
+              bottom: box.bottom,
+              height: box.height,
+              left: box.left,
+              right: box.right,
+              top: box.top,
+              width: box.width,
+            }
+          }
+
+          return {
+            gap: toRect(gap),
+            guide: toRect(guide),
+            opacity: getComputedStyle(gap).opacity,
+            paper: toRect(paper),
+            plus: toRect(plus),
+          }
+        },
+        scope,
+        pageNumber,
+      )
+
+    try {
+      // Single-column sidebar: hovering well left of the plus inside the gap
+      // reveals a horizontal dashed guide matching the page's width.
+      const sidebarBox = await gapGeometry(activeSidebar, 2)
+      expect(Math.abs(sidebarBox.guide.width - sidebarBox.paper.width)).toBeLessThanOrEqual(2)
+      const sidebarOffCenterX = sidebarBox.paper.left + 12
+      const sidebarGapY = sidebarBox.gap.top + sidebarBox.gap.height / 2
+      expect(sidebarOffCenterX).toBeLessThan(sidebarBox.plus.left - 10)
+
+      moveTo(sidebarOffCenterX, sidebarGapY)
+      await browser.waitUntil(
+        async () => Number((await gapGeometry(activeSidebar, 2)).opacity) > 0.9,
+        { timeoutMsg: "hovering off-center in the sidebar gap never revealed the insert guide" },
+      )
+      clickAt(sidebarOffCenterX, sidebarGapY)
+      await browser.waitUntil(async () => (await pageCount(activeSidebar)) === 4, {
+        timeoutMsg: "clicking off-center in the sidebar gap never inserted a page",
+      })
+
+      // Main page grid: hovering near the top of the gap (well above the plus)
+      // reveals a vertical dashed guide matching the page's height.
+      await showGrid()
+      await browser.waitUntil(async () => (await pageCount(grid)) === 4)
+      const gridBox = await gapGeometry(grid, 2)
+      expect(Math.abs(gridBox.guide.height - gridBox.paper.height)).toBeLessThanOrEqual(2)
+      expect(
+        Math.abs(
+          gridBox.plus.top + gridBox.plus.height / 2 - (gridBox.guide.top + gridBox.guide.height / 2),
+        ),
+      ).toBeLessThanOrEqual(2)
+
+      const gridGapX = gridBox.gap.left + 8
+      const gridOffCenterY = gridBox.paper.top + 24
+      expect(gridOffCenterY).toBeLessThan(gridBox.plus.top - 40)
+
+      moveTo(gridGapX, gridOffCenterY)
+      await browser.waitUntil(
+        async () => Number((await gapGeometry(grid, 2)).opacity) > 0.9,
+        { timeoutMsg: "hovering near the top of the grid gap never revealed the insert guide" },
+      )
+      clickAt(gridGapX, gridOffCenterY)
+      await browser.waitUntil(async () => (await pageCount(grid)) === 5, {
+        timeoutMsg: "clicking near the top of the grid gap never inserted a page",
+      })
+    } finally {
+      pointer({ x: 0, y: 0 })
+    }
   })
 })
