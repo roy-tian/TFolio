@@ -375,6 +375,7 @@ impl PdfiumEngine {
         // A single page can only fail before removal. A later page in a batch
         // can fail to load after others have gone, so keep rollback for batches.
         let snapshot = (indices.len() > 1).then(|| entry.snapshot()).transpose()?;
+        let undo = entry.take_page_undo(snapshot.as_ref());
         let mut remaining = entry.page_ids.len();
 
         for &index in indices.iter().rev() {
@@ -434,7 +435,7 @@ impl PdfiumEngine {
             },
         );
         entry.needs_compaction = true;
-        entry.invalidate_all_page_revisions();
+        entry.pages_changed(undo);
 
         Ok(structure_update(entry))
     }
@@ -534,37 +535,6 @@ impl PdfiumEngine {
             return Err("the stashed pages do not fit this document".into());
         }
 
-        let snapshot = match entry.snapshot() {
-            Ok(bytes) => bytes,
-            Err(error) => {
-                entry.stashes.insert(stash_id, stash);
-                return Err(error);
-            }
-        };
-        let restored = (|| -> Result<(), String> {
-            for (offset, stashed) in stash.pages.iter().enumerate() {
-                entry
-                    .document
-                    .pages_mut()
-                    .copy_page_from_document(&stash.document, offset as i32, stashed.position - 1)
-                    .map_err(|error| {
-                        format!(
-                            "PDFium could not restore page {}: {error}",
-                            stashed.position
-                        )
-                    })?;
-            }
-
-            Ok(())
-        })();
-
-        if let Err(error) = restored {
-            let cause = self.restore_document_snapshot(entry, snapshot, error);
-
-            entry.stashes.insert(stash_id, stash);
-            return Err(cause);
-        }
-
         let mut next_page_ids = entry.page_ids.clone();
 
         for stashed in &stash.pages {
@@ -593,22 +563,26 @@ impl PdfiumEngine {
             prospective
         });
 
-        // Read back before the stash closes with this undo, which also proves
-        // every owned layer's tail came back through FPDF_ImportPages.
-        let restored =
-            match self.reread_pages(&entry.document, &next_page_ids, prospective.as_ref()) {
-                Ok((document, bytes)) => {
-                    entry.document = document;
-                    entry.needs_compaction = false;
-                    bytes
-                }
+        let cached = entry.page_undo.take().and_then(|base| {
+            let document = base.restore(
+                self.pdfium,
+                &next_page_ids,
+                &entry.page_geometry,
+                prospective.as_ref(),
+            )?;
+            entry.document = document;
+            Some(base)
+        });
+        let mut clean = None;
+        if cached.is_none() {
+            clean = match self.import_stash(entry, &stash, &next_page_ids, prospective.as_ref()) {
+                Ok(snapshot) => snapshot,
                 Err(error) => {
-                    let cause = self.restore_document_snapshot(entry, snapshot, error);
-
                     entry.stashes.insert(stash_id, stash);
-                    return Err(cause);
+                    return Err(error);
                 }
             };
+        }
 
         entry.owned_content = prospective;
         entry.page_ids = next_page_ids;
@@ -628,11 +602,47 @@ impl PdfiumEngine {
             entry.revisions.insert(stashed.page_id, stashed.revision);
         }
 
-        entry.invalidate_all_page_revisions();
-        entry.clean_snapshot = restored;
-        self.relink_restored_bookmarks(entry, &stash.bookmarks);
+        if let Some(base) = cached {
+            base.finish(entry);
+        } else {
+            entry.invalidate_all_page_revisions();
+            entry.clean_snapshot = clean;
+            self.relink_restored_bookmarks(entry, &stash.bookmarks);
+        }
 
         Ok(structure_update(entry))
+    }
+
+    fn import_stash(
+        &self,
+        entry: &mut OpenDocument,
+        stash: &PageStash,
+        next_page_ids: &[u64],
+        owned: Option<&OwnedContentState>,
+    ) -> Result<Option<DocumentSnapshot>, String> {
+        let snapshot = entry.snapshot()?;
+        let restored = (|| {
+            for (offset, stashed) in stash.pages.iter().enumerate() {
+                entry
+                    .document
+                    .pages_mut()
+                    .copy_page_from_document(&stash.document, offset as i32, stashed.position - 1)
+                    .map_err(|error| {
+                        format!(
+                            "PDFium could not restore page {}: {error}",
+                            stashed.position
+                        )
+                    })?;
+            }
+
+            // Detach before the stash closes, checking every owned layer.
+            self.reread_pages(&entry.document, next_page_ids, owned)
+        })();
+        let (document, bytes) =
+            restored.map_err(|error| self.restore_document_snapshot(entry, snapshot, error))?;
+        entry.document = document;
+        entry.needs_compaction = false;
+        Ok(bytes)
     }
 
     /// Inserts a blank page at 1-based `index`, sized from the unrotated
@@ -689,7 +699,11 @@ impl PdfiumEngine {
 
         let measured = measure_page(&page);
         drop(page);
+        let mut undo = entry.take_page_undo(None);
         let page_id = entry.next_page_id;
+        if let Some(base) = &mut undo {
+            base.record_blank(page_id, width, height);
+        }
 
         entry.next_page_id += 1;
         entry.page_geometry.insert(page_id, measured);
@@ -708,7 +722,7 @@ impl PdfiumEngine {
             );
         }
 
-        entry.invalidate_all_page_revisions();
+        entry.pages_changed(undo);
 
         Ok(structure_update(entry))
     }

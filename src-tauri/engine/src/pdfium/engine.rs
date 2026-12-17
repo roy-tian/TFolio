@@ -122,6 +122,7 @@ struct OpenDocument {
     document: PdfDocument<'static>,
     /// Shares the PDFium reader's bytes while they still reflect every edit.
     clean_snapshot: Option<DocumentSnapshot>,
+    page_undo: Option<page_undo::PageUndo>,
     /// Position -> stable page id. Ids are never reused within a session,
     /// which is what lets every id-keyed map below survive structure operations.
     page_ids: Vec<u64>,
@@ -267,6 +268,7 @@ impl OpenDocument {
 
     fn content_changed(&mut self) {
         self.clean_snapshot = None;
+        self.page_undo = None;
         self.loaded_len = None;
         self.content_version += 1;
         self.compress_cache = None;
@@ -665,6 +667,7 @@ impl PdfiumEngine {
             OpenDocument {
                 document,
                 clean_snapshot,
+                page_undo: None,
                 marks: HashMap::new(),
                 merged_page_ids,
                 needs_compaction: false,
@@ -1278,6 +1281,7 @@ mod owned_content;
 mod page_import;
 mod page_ops;
 mod page_reorder;
+mod page_undo;
 mod raster;
 mod sections;
 mod signature_flatten;

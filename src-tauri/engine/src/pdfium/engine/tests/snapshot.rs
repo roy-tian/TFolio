@@ -137,3 +137,96 @@ fn rollback_shares_the_last_read_until_an_edit_changes_the_document() {
     assert_eq!(page_fingerprints(engine, id, 3), before);
     engine.close(id).unwrap();
 }
+
+#[test]
+#[ignore = "requires `bun run pdfium:download`"]
+fn consecutive_undos_share_the_input_through_deletes_and_blanks() {
+    let engine = test_engine();
+    let original = banded_pdf(&[20, 60, 100, 140]);
+    let data = original.as_ptr();
+    let id = engine.open(original).unwrap().id;
+    let before = page_fingerprints(engine, id, 4);
+
+    engine.delete_pages(id, &[2], 1).unwrap();
+    engine.insert_blank_page(id, 2, None).unwrap();
+    let with_blank = page_fingerprints(engine, id, 4);
+    engine.delete_pages(id, &[1, 4], 2).unwrap();
+    engine.delete_pages(id, &[1], 3).unwrap();
+
+    engine.restore_pages(id, 3).unwrap();
+    assert_eq!(page_fingerprints(engine, id, 2), with_blank[1..3]);
+    engine.restore_pages(id, 2).unwrap();
+    assert_eq!(page_fingerprints(engine, id, 4), with_blank);
+    {
+        let documents = engine.lock_documents().unwrap();
+        assert!(documents[&id].clean_snapshot.is_none());
+        assert!(documents[&id].needs_compaction);
+    }
+
+    // Undo the blank insertion, then the original deletion.
+    engine.delete_pages(id, &[2], 4).unwrap();
+    engine.restore_pages(id, 1).unwrap();
+    assert_eq!(page_fingerprints(engine, id, 4), before);
+    {
+        let documents = engine.lock_documents().unwrap();
+        let entry = &documents[&id];
+        assert_eq!(
+            entry.clean_snapshot.as_ref().unwrap().as_ref().as_ptr(),
+            data
+        );
+        assert!(!entry.needs_compaction);
+    }
+    engine.close(id).unwrap();
+}
+
+#[test]
+#[ignore = "requires `bun run pdfium:download`"]
+fn restoring_an_older_stash_keeps_intervening_edits() {
+    let engine = test_engine();
+    let id = engine.open(banded_pdf(&[20, 60, 100, 140])).unwrap().id;
+    let original = page_fingerprints(engine, id, 4);
+
+    engine.delete_pages(id, &[2], 1).unwrap();
+    engine.rotate_pages(id, &[1], 90).unwrap();
+    let rotated = page_fingerprints(engine, id, 3);
+    assert_ne!(rotated[0], original[0]);
+
+    // The batch supplies a new rollback snapshot. The older stash's page
+    // isn't in it, even though its position fits.
+    engine.delete_pages(id, &[2, 3], 2).unwrap();
+    engine.insert_blank_page(id, 2, None).unwrap();
+    engine.restore_pages(id, 1).unwrap();
+    let restored = page_fingerprints(engine, id, 3);
+    assert_eq!(restored[0], rotated[0]);
+    assert_eq!(restored[1], original[1]);
+    assert!(restored[2].iter().all(|&pixel| pixel == 255));
+    engine.close(id).unwrap();
+}
+
+#[test]
+#[ignore = "requires `bun run pdfium:download`"]
+fn undo_preserves_a_blanks_size_under_an_inherited_crop_box() {
+    let engine = test_engine();
+    let bytes = build_pdf(&[
+        "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n".into(),
+        "2 0 obj\n<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 /CropBox [10 20 180 290] >>\nendobj\n".into(),
+        "3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 300] >>\nendobj\n".into(),
+        "4 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 300] >>\nendobj\n".into(),
+    ]);
+    let id = engine.open(bytes).unwrap().id;
+    engine.insert_blank_page(id, 1, None).unwrap();
+    // The structure update reports memoised dimensions even if the actual page shrank.
+    let size = || {
+        with_page(engine, id, 1, |page| {
+            (page.width().value, page.height().value)
+        })
+    };
+    let before = size();
+    assert_eq!(before, (160.0, 250.0));
+
+    engine.delete_pages(id, &[2], 1).unwrap();
+    engine.restore_pages(id, 1).unwrap();
+    assert_eq!(size(), before);
+    assert!(engine.lock_documents().unwrap()[&id].page_undo.is_some());
+    engine.close(id).unwrap();
+}
