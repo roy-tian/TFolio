@@ -258,10 +258,7 @@ impl PdfiumEngine {
 
         // A failed FPDF_MovePages may leave the document in an indeterminate
         // state, so even a pure move takes the M6 snapshot precaution.
-        let snapshot = entry
-            .document
-            .save_to_bytes()
-            .map_err(|error| format!("PDFium could not snapshot the document: {error}"))?;
+        let snapshot = entry.snapshot()?;
 
         if let Err(error) = super::page_reorder::move_pages(&mut entry.document, &indices) {
             return Err(self.restore_document_snapshot(entry, snapshot, error));
@@ -353,10 +350,15 @@ impl PdfiumEngine {
         entry.ensure_editable()?;
         let indices = validate_pages_to_delete(page_numbers, entry.page_ids.len())?;
 
-        let snapshot = entry
-            .document
-            .save_to_bytes()
-            .map_err(|error| format!("PDFium could not snapshot the document: {error}"))?;
+        // A save before undo may close the source. Finish copying and reading
+        // back the entire selection before touching the page tree.
+        let stash_document = detached_pages(
+            self.pdfium,
+            &entry.document,
+            &indices,
+            Headed::Home,
+            entry.linked,
+        )?;
 
         let mut bookmarks = Vec::new();
         bookmarks_on_pages(
@@ -366,36 +368,32 @@ impl PdfiumEngine {
             &mut bookmarks,
         );
 
-        let stashed = (|| -> Result<PdfDocument<'static>, String> {
-            // Detached: a save before the undo reads the document back, closing
-            // the one these pages were copied from.
-            let stash_document = detached_pages(
-                self.pdfium,
-                &entry.document,
-                &indices,
-                Headed::Home,
-                entry.linked,
-            )?;
+        if stash_document.pages().len() as usize != indices.len() {
+            return Err("PDFium did not keep every page in the undo copy".into());
+        }
 
-            // Descending, so each deletion leaves the shallower indices true.
-            for index in indices.iter().rev() {
-                entry
-                    .document
-                    .pages_mut()
-                    .get(*index as i32)
-                    .map_err(|error| format!("PDFium could not load page {}: {error}", index + 1))?
-                    .delete()
-                    .map_err(|error| {
-                        format!("PDFium could not delete page {}: {error}", index + 1)
-                    })?;
+        // A single page can only fail before removal. A later page in a batch
+        // can fail to load after others have gone, so keep rollback for batches.
+        let snapshot = (indices.len() > 1).then(|| entry.snapshot()).transpose()?;
+        let mut remaining = entry.page_ids.len();
+
+        for &index in indices.iter().rev() {
+            remaining -= 1;
+            let removed = entry
+                .document
+                .pages_mut()
+                .get(index as i32)
+                .and_then(|page| page.delete());
+            // FPDFPage_Delete has no return value. Check the tree itself before
+            // shifting the page ids that subsequent edits will trust.
+            if removed.is_err() || entry.document.pages().len() as usize != remaining {
+                let cause = format!("PDFium could not delete page {}", index + 1);
+                return Err(match snapshot {
+                    Some(bytes) => self.restore_document_snapshot(entry, bytes, cause),
+                    None => cause,
+                });
             }
-
-            Ok(stash_document)
-        })();
-        let stash_document = match stashed {
-            Ok(document) => document,
-            Err(error) => return Err(self.restore_document_snapshot(entry, snapshot, error)),
-        };
+        }
 
         let mut pages = Vec::with_capacity(indices.len());
 
@@ -493,6 +491,7 @@ impl PdfiumEngine {
         }
 
         entry.document = reloaded;
+        entry.clean_snapshot = None;
     }
 
     /// Drops the stashes of undone inserts the reader has branched away from:
@@ -535,11 +534,11 @@ impl PdfiumEngine {
             return Err("the stashed pages do not fit this document".into());
         }
 
-        let snapshot = match entry.document.save_to_bytes() {
+        let snapshot = match entry.snapshot() {
             Ok(bytes) => bytes,
             Err(error) => {
                 entry.stashes.insert(stash_id, stash);
-                return Err(format!("PDFium could not snapshot the document: {error}"));
+                return Err(error);
             }
         };
         let restored = (|| -> Result<(), String> {
@@ -596,18 +595,20 @@ impl PdfiumEngine {
 
         // Read back before the stash closes with this undo, which also proves
         // every owned layer's tail came back through FPDF_ImportPages.
-        match self.reread_pages(&entry.document, &next_page_ids, prospective.as_ref()) {
-            Ok(document) => {
-                entry.document = document;
-                entry.needs_compaction = false;
-            }
-            Err(error) => {
-                let cause = self.restore_document_snapshot(entry, snapshot, error);
+        let restored =
+            match self.reread_pages(&entry.document, &next_page_ids, prospective.as_ref()) {
+                Ok((document, bytes)) => {
+                    entry.document = document;
+                    entry.needs_compaction = false;
+                    bytes
+                }
+                Err(error) => {
+                    let cause = self.restore_document_snapshot(entry, snapshot, error);
 
-                entry.stashes.insert(stash_id, stash);
-                return Err(cause);
-            }
-        }
+                    entry.stashes.insert(stash_id, stash);
+                    return Err(cause);
+                }
+            };
 
         entry.owned_content = prospective;
         entry.page_ids = next_page_ids;
@@ -627,8 +628,9 @@ impl PdfiumEngine {
             entry.revisions.insert(stashed.page_id, stashed.revision);
         }
 
-        self.relink_restored_bookmarks(entry, &stash.bookmarks);
         entry.invalidate_all_page_revisions();
+        entry.clean_snapshot = restored;
+        self.relink_restored_bookmarks(entry, &stash.bookmarks);
 
         Ok(structure_update(entry))
     }
@@ -653,10 +655,19 @@ impl PdfiumEngine {
             return Err(format!("a page cannot go to position {index}"));
         };
 
-        // The size is read off the neighbour under the lock, never taken from
-        // the WebView.
+        // A neighbour can be expensive to parse just to size a blank.
         let neighbor_index = slot.min(page_count.saturating_sub(1));
-        let (width, height) = {
+        let measured = entry
+            .page_ids
+            .get(neighbor_index)
+            .and_then(|id| entry.page_geometry.get(id));
+        let (width, height) = if let Some(info) = measured {
+            if info.rotation == 90.0 || info.rotation == 270.0 {
+                (info.height, info.width)
+            } else {
+                (info.width, info.height)
+            }
+        } else {
             let page = entry
                 .document
                 .pages()
@@ -676,11 +687,12 @@ impl PdfiumEngine {
             )
             .map_err(|error| format!("PDFium could not create the blank page: {error}"))?;
 
+        let measured = measure_page(&page);
         drop(page);
-
         let page_id = entry.next_page_id;
 
         entry.next_page_id += 1;
+        entry.page_geometry.insert(page_id, measured);
         entry.page_ids.insert(slot, page_id);
         entry.sections_inserted(slot, 1, section);
 
@@ -838,13 +850,9 @@ impl PdfiumEngine {
 
         entry.sections_inserted(slot, sources.len(), section);
 
-        if let Err(error) = self.reread(entry) {
+        if let Err(error) = self.finish_import(entry) {
             return Err(before.roll_back(self, entry, error));
         }
-
-        // Every page's content now sits in a longer document, so an M5 effect
-        // captured before this must fail its revision check after it.
-        entry.invalidate_all_page_revisions();
 
         Ok(structure_update(entry))
     }
@@ -922,11 +930,9 @@ impl PdfiumEngine {
         entry.sections_inserted(slot, sources.len(), section);
         entry.linked = entry.linked.with(source.linked);
 
-        if let Err(error) = self.reread(entry) {
+        if let Err(error) = self.finish_import(entry) {
             return Err(before.roll_back(self, entry, error));
         }
-
-        entry.invalidate_all_page_revisions();
 
         Ok(structure_update(entry))
     }

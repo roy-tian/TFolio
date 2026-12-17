@@ -47,6 +47,7 @@ import { useFollowCurrentPage } from "@/hooks/useFollowCurrentPage"
 import { useFlipLayout } from "@/hooks/useFlipLayout"
 import { CARRY_KEY, useIncomingPages } from "@/hooks/useIncomingPages"
 import { usePageCarryContext, type CarryLanding } from "@/hooks/usePageCarry"
+import { usePageLabel } from "@/hooks/usePageLabel"
 import { useReflowAnchor } from "@/hooks/useReflowAnchor"
 import {
   setSidebarFileDropLanding,
@@ -301,6 +302,7 @@ export const PageThumbnails = forwardRef<PageThumbnailsHandle, PageThumbnailsPro
   viewRotation,
 }, ref) {
   const { t } = useTranslation()
+  const pageLabel = usePageLabel(home === "grid" ? "viewer.pageLabel" : "sidebar.thumbnailLabel")
   const macOS = isMacOS()
   const listRef = useRef<HTMLDivElement>(null)
   const surfaceRef = useRef<HTMLDivElement>(null)
@@ -1810,11 +1812,7 @@ export const PageThumbnails = forwardRef<PageThumbnailsHandle, PageThumbnailsPro
                       isLast={pageNumber === numPages}
                       isSelected={selectedPages.has(pageNumber)}
                       key={key}
-                      label={
-                        home === "grid"
-                          ? t("viewer.pageLabel", { pageNumber })
-                          : t("sidebar.thumbnailLabel", { pageNumber })
-                      }
+                      label={pageLabel(pageNumber)}
                       onAction={act}
                       onInsertBlank={insertBlank}
                       onSelect={select}

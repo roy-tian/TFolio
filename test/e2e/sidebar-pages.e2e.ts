@@ -436,6 +436,38 @@ describe("TFolio sidebar pages", () => {
     await browser.waitUntil(async () => (await sidebarWidth()) === 256)
   })
 
+  it("keeps distant pages focusable through renumbering without mounting their canvases", async () => {
+    await openPdfFromDisk("distant.pdf", minimalPdf(120))
+    await $(`${preview(2)} canvas[data-rendered='true']`).waitForExist({ timeout: 30_000 })
+    await pressControl(2, "[data-insert-gap='before']")
+    await $(preview(121)).waitForExist()
+    expect(await $(`${preview(121)} canvas`).isExisting()).toBe(false)
+    await expect($(preview(121))).toHaveAttribute("aria-label", "Go to page 121")
+
+    await $(`${preview(1)} canvas[data-rendered='true']`).waitForExist()
+    const released = await browser.executeAsync(
+      (first: string, last: string, done: (released: boolean) => void) => {
+        const canvas = document.querySelector<HTMLCanvasElement>(`${first} canvas`)!
+        document.querySelector<HTMLElement>(last)!.focus()
+        const check = () => {
+          if (canvas.isConnected) {
+            requestAnimationFrame(check)
+          } else {
+            done(canvas.width === 0 && canvas.height === 0)
+          }
+        }
+        requestAnimationFrame(check)
+      },
+      preview(1),
+      preview(121),
+    )
+    expect(released).toBe(true)
+    await $(`${preview(121)} canvas[data-rendered='true']`).waitForExist({ timeout: 30_000 })
+    expect(await $(preview(121)).isFocused()).toBe(true)
+    await browser.execute(() => (document.activeElement as HTMLElement).click())
+    await browser.waitUntil(async () => (await pageStatus()) === "Page 121 of 121")
+  })
+
   it("keeps the pages in view, and the reader's page, where they stood as its columns change", async () => {
     await openPdfFromDisk("long.pdf", bandedPdf(90))
     await $(`${preview(1)} canvas[data-rendered='true']`).waitForExist({ timeout: 30_000 })

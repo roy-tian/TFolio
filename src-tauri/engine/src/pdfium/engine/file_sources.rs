@@ -660,7 +660,7 @@ impl PdfiumEngine {
         let mut documents = self.lock_documents()?;
         let entry = open_entry_mut(&mut documents, document_id)?;
 
-        if let Err(error) = self.reread(entry) {
+        if let Err(error) = self.finish_import(entry) {
             return Err(before.roll_back(self, entry, error));
         }
 
@@ -674,7 +674,6 @@ impl PdfiumEngine {
 
         drop(sources);
         entry.signed_added.extend(signed_paths);
-        entry.invalidate_all_page_revisions();
 
         Ok(structure_update(entry))
     }

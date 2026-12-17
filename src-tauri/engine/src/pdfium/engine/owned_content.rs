@@ -877,34 +877,6 @@ impl PdfiumEngine {
             .map_err(|error| format!("PDFium rejected the page-number colour: {error}"))
     }
 
-    pub(super) fn restore_document_snapshot(
-        &self,
-        entry: &mut OpenDocument,
-        snapshot: Vec<u8>,
-        cause: String,
-    ) -> String {
-        match self.load_document_snapshot(entry, snapshot) {
-            Ok(()) => cause,
-            Err(error) => format!(
-                "{cause}; PDFium also could not roll the document back to its previous bytes: {error}"
-            ),
-        }
-    }
-
-    pub(super) fn load_document_snapshot(
-        &self,
-        entry: &mut OpenDocument,
-        snapshot: Vec<u8>,
-    ) -> Result<(), String> {
-        match self.pdfium.load_pdf_from_byte_vec(snapshot, None) {
-            Ok(document) => {
-                entry.document = document;
-                Ok(())
-            }
-            Err(error) => Err(error.to_string()),
-        }
-    }
-
     /// pdfium-render 0.9.3 double-destroys a dropped removed object, so retired
     /// ones reattach to a scratch page whose delete hands cleanup to PDFium.
     pub(super) fn retire_owned_objects(
@@ -1144,12 +1116,7 @@ impl PdfiumEngine {
             .as_ref()
             .and_then(|state| state.page_numbers_version);
         let snapshot = match on_failure {
-            RebuildFailure::RollBack => Some(
-                entry
-                    .document
-                    .save_to_bytes()
-                    .map_err(|error| format!("PDFium could not snapshot the document: {error}"))?,
-            ),
+            RebuildFailure::RollBack => Some(entry.snapshot()?),
             RebuildFailure::Discard => None,
         };
 

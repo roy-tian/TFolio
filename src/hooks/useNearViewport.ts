@@ -53,6 +53,10 @@ export class ViewportHold {
 export const ViewportHoldContext = createContext<ViewportHold | null>(null)
 
 type NearViewportOptions = {
+  /** An undo has pixels ready before the observer's first delivery. */
+  initiallyNear?: boolean
+  /** Hiding a tab should not discard its painted previews. */
+  retainHidden?: boolean
   /** The viewer's gesture flags; none holds the answer back. */
   hold?: ViewportHold | null
   retainSelection?: boolean
@@ -117,9 +121,14 @@ function observeNearViewport(
 export function useNearViewport(
   ref: RefObject<Element | null>,
   rootMargin = "800px 0px",
-  { hold = null, retainSelection = false }: NearViewportOptions = {},
+  {
+    hold = null,
+    initiallyNear = false,
+    retainHidden = false,
+    retainSelection = false,
+  }: NearViewportOptions = {},
 ) {
-  const [isNearViewport, setIsNearViewport] = useState(false)
+  const [isNearViewport, setIsNearViewport] = useState(initiallyNear)
   const intersectingRef = useRef(false)
   const mountedRef = useRef(false)
   // A page kept mounted off screen — by a selection or a hold — changes no
@@ -163,6 +172,10 @@ export function useNearViewport(
         return
       }
 
+      if (retainHidden && !intersecting && mountedRef.current && !element.getClientRects().length) {
+        return
+      }
+
       setIsNearViewport(
         (mounted) =>
           intersecting ||
@@ -189,7 +202,7 @@ export function useNearViewport(
       stopObserving()
       stopHolding?.()
     }
-  }, [hold, ref, retainSelection, rootMargin])
+  }, [hold, ref, retainHidden, retainSelection, rootMargin])
 
   useEffect(() => {
     const element = ref.current

@@ -9,6 +9,7 @@ import {
   clickAppMenuItem,
   closeAppMenu,
   contextMenuAction,
+  minimalPdf,
   openPathViaDialog,
   openPdfFromDisk,
   pressRedo,
@@ -651,6 +652,28 @@ describe("TFolio page editing in the sidebar", () => {
     await browser.keys(["Control", "z"])
     await waitForThumb(2, second!)
     await waitForThumb(4, fourth!)
+  })
+
+  it("keeps distant pages in a dragged range as holes without canvases", async () => {
+    await openPdfFromDisk("long-range.pdf", minimalPdf(120))
+    await $(`${preview(1)} canvas[data-rendered='true']`).waitForExist()
+    await clickThumb(1)
+    await browser.execute((selector: string) => {
+      document.querySelector(selector)!.scrollIntoView({ block: "center", behavior: "instant" })
+    }, preview(100))
+    await $(`${preview(100)} canvas[data-rendered='true']`).waitForExist()
+    await clickThumb(100, { shift: true })
+    await expect($(preview(50))).toHaveAttribute("aria-pressed", "true")
+    await liftThumb(100)
+    await browser.waitUntil(() =>
+      browser.execute(
+        (scope: string) => document.querySelectorAll(`${scope} [data-drag-hole]`).length === 100,
+        activeSidebar,
+      ),
+    )
+    expect(await $(`${preview(50)} canvas`).isExisting()).toBe(false)
+    await browser.keys("Escape")
+    await $(`${activeSidebar} [data-drag-hole]`).waitForExist({ reverse: true })
   })
 
   it("puts a page back that is let go beside the column", async () => {

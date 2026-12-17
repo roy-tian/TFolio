@@ -977,7 +977,8 @@ impl PdfiumEngine {
             return Ok(());
         }
 
-        self.reread(entry)
+        entry.clean_snapshot = self.reread(entry)?;
+        Ok(())
     }
 
     /// What a Save As of a document other files were added to writes, as

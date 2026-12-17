@@ -5,6 +5,7 @@ import { PaddingDismiss } from "@/components/PaddingDismiss"
 import { PdfPage } from "@/components/PdfPage"
 import { useDebouncedValue } from "@/hooks/useDebouncedValue"
 import { ViewportHold, ViewportHoldContext } from "@/hooks/useNearViewport"
+import { usePageLabel } from "@/hooks/usePageLabel"
 import type { RectDraft } from "@/hooks/useRectTool"
 import type { TextNotePreview } from "@/hooks/useTextNoteTool"
 import type { RenderEpochs } from "@/lib/annotations"
@@ -206,6 +207,7 @@ function SingleLayout({
   textSelectAll,
   viewRotation,
 }: LayoutProps) {
+  const pageLabel = usePageLabel("viewer.pageLabel")
   const blanks = new Map(padding.map((sheet) => [sheet.after, sheet]))
 
   return pages.map((page, index) => (
@@ -213,6 +215,7 @@ function SingleLayout({
       <PdfPage
         documentId={documentId}
         drafts={draftsByPage.get(index + 1) ?? NO_DRAFTS}
+        label={pageLabel(index + 1)}
         notes={notesByPage.get(index + 1) ?? NO_NOTES}
         onPagePaint={onPagePaint}
         page={page}
@@ -257,6 +260,7 @@ function BookLayout({
   textSelectAll,
   viewRotation,
 }: LayoutProps) {
+  const pageLabel = usePageLabel("viewer.pageLabel")
   // Sheets, not pages: a blank a Save As will add takes the right half of the
   // spread, so the next file opens the next spread as it will in print.
   const spreads = sheetSpreads(sheetsOf(pages.length, padding))
@@ -318,6 +322,7 @@ function BookLayout({
               <PdfPage
                 documentId={documentId}
                 drafts={draftsByPage.get(sheet.pageNumber) ?? NO_DRAFTS}
+                label={pageLabel(sheet.pageNumber)}
                 notes={notesByPage.get(sheet.pageNumber) ?? NO_NOTES}
                 onPagePaint={onPagePaint}
                 page={pages[sheet.pageNumber - 1]}

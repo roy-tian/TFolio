@@ -424,17 +424,21 @@ export function FileHeading({
     above it down one column: shown under the pointer or the keyboard's focus
     only, since a row of plus signs would crowd the pages. */
 function InsertGap({
+  caption,
   grid,
-  label,
   onInsert,
   side,
 }: {
+  caption: number
   grid: boolean
-  label: string
   onInsert: () => void
   side: "before" | "after"
 }) {
   const { cell } = useThumbnailCell()
+  const { t } = useTranslation()
+  const label = t(side === "before" ? "pageEdit.insertBefore" : "pageEdit.insertAfter", {
+    pageNumber: caption,
+  })
 
   return (
     <div
@@ -529,9 +533,11 @@ export const PageCell = memo(function PageCell({
   rotation: number
   signed: boolean
 }) {
-  const { t } = useTranslation()
   const itemRef = useRef<HTMLLIElement>(null)
-  const nearView = useNearViewport(itemRef, RETAIN_MARGIN)
+  const nearView = useNearViewport(itemRef, RETAIN_MARGIN, {
+    initiallyNear: parked.has(flipKey),
+    retainHidden: true,
+  })
   const inView = useNearViewport(itemRef, CONTROLS_MARGIN)
   // A focused control stays however far the pages scroll from it: unmounting
   // it would drop keyboard focus back to the start of the document.
@@ -539,6 +545,14 @@ export const PageCell = memo(function PageCell({
   const { cell } = useThumbnailCell()
   const paper = thumbnailPaper(dimensionsForRotation(rotation, pageWidth, pageHeight), cell)
   const showControls = inView || focusWithin
+  const focusPaper = useRef(false)
+
+  useLayoutEffect(() => {
+    if (focusPaper.current) {
+      focusPaper.current = false
+      itemRef.current?.querySelector("button")?.focus({ preventScroll: true })
+    }
+  }, [showControls])
 
   // A control hidden or removed under focus may send no blur. Check again as
   // the page leaves the view, where a stale flag would keep its controls.
@@ -547,6 +561,42 @@ export const PageCell = memo(function PageCell({
       setFocusWithin(false)
     }
   }, [focusWithin, inView])
+
+  // Leave the real hit box and tab stop for reveals, drops and keyboard
+  // navigation. Renumbering distant pages then touches no canvas or caption.
+  if (!nearView && !showControls) {
+    return (
+      <li
+        className="relative grid place-items-center"
+        data-cut={isCut ? "" : undefined}
+        data-flip-key={flipKey}
+        ref={itemRef}
+        style={{ gridTemplateRows: `${cell}px ${THUMBNAIL_CAPTION_HEIGHT}`, width: cell }}
+      >
+        <button
+          aria-current={isCurrent ? "page" : undefined}
+          aria-label={label}
+          aria-pressed={isSelected}
+          className={hole ? "block scroll-mt-5 opacity-0" : "block scroll-mt-5 bg-white shadow-md"}
+          data-rotation={rotation}
+          data-thumbnail-page={pageNumber}
+          onClick={(event) =>
+            onSelect(pageNumber, {
+              range: event.shiftKey,
+              toggle: event.ctrlKey || event.metaKey,
+            })
+          }
+          onFocus={() => {
+            focusPaper.current = true
+            setFocusWithin(true)
+          }}
+          style={paper}
+          type="button"
+        />
+        {hole ? <DragHole height={paper.height} width={paper.width} /> : null}
+      </li>
+    )
+  }
 
   return (
     <li
@@ -611,15 +661,15 @@ export const PageCell = memo(function PageCell({
       {showControls ? (
         <>
           <InsertGap
+            caption={caption}
             grid={grid}
-            label={t("pageEdit.insertBefore", { pageNumber: caption })}
             onInsert={() => onInsertBlank(pageNumber, "before")}
             side="before"
           />
           {isLast ? (
             <InsertGap
+              caption={caption}
               grid={grid}
-              label={t("pageEdit.insertAfter", { pageNumber: caption })}
               onInsert={() => onInsertBlank(pageNumber, "after")}
               side="after"
             />

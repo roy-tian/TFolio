@@ -44,6 +44,7 @@ type PdfPageProps = {
   documentId: number
   /** Live and released rectangles awaiting this page's pixels: its own only. */
   drafts: RectDraft[]
+  label: string
   /** Written notes awaiting this page's pixels: its own only. */
   notes: HeldNote[]
   onPagePaint: (pageNumber: number, renderEpoch: number) => void
@@ -393,6 +394,7 @@ export const PdfPage = memo(function PdfPage({
   activeSearchIndex,
   documentId,
   drafts,
+  label,
   notes,
   onPagePaint,
   page,
@@ -405,7 +407,6 @@ export const PdfPage = memo(function PdfPage({
   textEpoch,
   textSelectAll,
 }: PdfPageProps) {
-  const { t } = useTranslation()
   const wrapperRef = useRef<HTMLDivElement>(null)
   const hold = useContext(ViewportHoldContext)
   const isNearViewport = useNearViewport(wrapperRef, "800px 0px", {
@@ -427,7 +428,7 @@ export const PdfPage = memo(function PdfPage({
 
   return (
     <div
-      aria-label={t("viewer.pageLabel", { pageNumber })}
+      aria-label={label}
       className="relative shrink-0 scroll-mt-5 overflow-hidden bg-white shadow-md ring-1 ring-black/10"
       data-page-number={pageNumber}
       data-rotation={rotation}

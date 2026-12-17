@@ -120,6 +120,8 @@ fn rect_in_display_space(
 
 struct OpenDocument {
     document: PdfDocument<'static>,
+    /// Shares the PDFium reader's bytes while they still reflect every edit.
+    clean_snapshot: Option<DocumentSnapshot>,
     /// Position -> stable page id. Ids are never reused within a session,
     /// which is what lets every id-keyed map below survive structure operations.
     page_ids: Vec<u64>,
@@ -264,6 +266,7 @@ impl OpenDocument {
     }
 
     fn content_changed(&mut self) {
+        self.clean_snapshot = None;
         self.loaded_len = None;
         self.content_version += 1;
         self.compress_cache = None;
@@ -635,9 +638,8 @@ impl PdfiumEngine {
         let bytes_len = bytes.len() as u64;
         let had_header = io::has_pdf_header(&bytes);
         let mut documents = self.lock_documents()?;
-        let document = self
-            .pdfium
-            .load_pdf_from_byte_vec(bytes, None)
+        let (document, clean_snapshot) = DocumentSnapshot::new(bytes)
+            .load(self.pdfium)
             .map_err(|error| io::open_error(had_header, error))?;
         let DocumentLayout {
             num_pages,
@@ -662,6 +664,7 @@ impl PdfiumEngine {
             id,
             OpenDocument {
                 document,
+                clean_snapshot,
                 marks: HashMap::new(),
                 merged_page_ids,
                 needs_compaction: false,
@@ -1279,6 +1282,7 @@ mod raster;
 mod sections;
 mod signature_flatten;
 mod signatures;
+mod snapshot;
 mod text_runs;
 mod watermark_preview;
 
@@ -1294,6 +1298,7 @@ use page_ops::{page_index, PageStash};
 use raster::RawBitmap;
 pub use sections::{FileOptions, PdfPaddingSheet, PdfSection};
 use signatures::OpenedFile;
+use snapshot::DocumentSnapshot;
 
 #[cfg(test)]
 mod tests;

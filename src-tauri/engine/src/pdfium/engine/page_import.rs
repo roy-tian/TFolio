@@ -101,7 +101,7 @@ pub(super) fn lent_copy(
 /// all go in or do not survive being read back: the bytes, and every
 /// page-keyed record an import touches.
 pub(super) struct ImportRollback {
-    snapshot: Vec<u8>,
+    snapshot: DocumentSnapshot,
     page_ids: Vec<u64>,
     owned_content: Option<OwnedContentState>,
     merged_page_ids: HashSet<u64>,
@@ -112,12 +112,9 @@ pub(super) struct ImportRollback {
 }
 
 impl ImportRollback {
-    pub(super) fn of(entry: &OpenDocument) -> Result<Self, String> {
+    pub(super) fn of(entry: &mut OpenDocument) -> Result<Self, String> {
         Ok(Self {
-            snapshot: entry
-                .document
-                .save_to_bytes()
-                .map_err(|error| format!("PDFium could not snapshot the document: {error}"))?,
+            snapshot: entry.snapshot()?,
             page_ids: entry.page_ids.clone(),
             owned_content: entry.owned_content.clone(),
             merged_page_ids: entry.merged_page_ids.clone(),
@@ -158,13 +155,12 @@ impl PdfiumEngine {
         document: &PdfDocument<'static>,
         page_ids: &[u64],
         owned: Option<&OwnedContentState>,
-    ) -> Result<PdfDocument<'static>, String> {
+    ) -> Result<(PdfDocument<'static>, Option<DocumentSnapshot>), String> {
         let bytes = document
             .save_to_bytes()
             .map_err(|error| format!("PDFium could not rewrite the document: {error}"))?;
-        let reread = self
-            .pdfium
-            .load_pdf_from_byte_vec(bytes, None)
+        let (reread, snapshot) = DocumentSnapshot::new(bytes)
+            .load(self.pdfium)
             .map_err(|error| format!("PDFium could not reread the document: {error}"))?;
 
         if let Some(state) = owned {
@@ -174,20 +170,31 @@ impl PdfiumEngine {
             )?;
         }
 
-        Ok(reread)
+        Ok((reread, snapshot))
     }
 
     /// `reread_pages` for a document whose records already name every page.
     /// Every object is then the read-back file's, which a save writes only if
     /// something references it: nothing is left for `collect_orphans`.
-    pub(super) fn reread(&self, entry: &mut OpenDocument) -> Result<(), String> {
-        entry.document = self.reread_pages(
+    pub(super) fn reread(
+        &self,
+        entry: &mut OpenDocument,
+    ) -> Result<Option<DocumentSnapshot>, String> {
+        let (document, snapshot) = self.reread_pages(
             &entry.document,
             &entry.page_ids,
             entry.owned_content.as_ref(),
         )?;
+        entry.document = document;
         entry.needs_compaction = false;
 
+        Ok(snapshot)
+    }
+
+    pub(super) fn finish_import(&self, entry: &mut OpenDocument) -> Result<(), String> {
+        let snapshot = self.reread(entry)?;
+        entry.invalidate_all_page_revisions();
+        entry.clean_snapshot = snapshot;
         Ok(())
     }
 }
