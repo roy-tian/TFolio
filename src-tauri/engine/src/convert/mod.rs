@@ -124,7 +124,7 @@ pub(crate) enum BatchOutcome {
     /// Per file in order: `Err` refuses that one file; the engine stays in the chain.
     Done(Vec<Result<(), String>>),
     /// The engine could not run: the whole batch moves on untried.
-    #[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
+    #[cfg_attr(not(windows), allow(dead_code))]
     Engine(String),
 }
 
