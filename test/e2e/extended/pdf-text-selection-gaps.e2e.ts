@@ -55,6 +55,11 @@ async function sweep(row: RunBox[], offset: { x: number; y: number }, reverse = 
   pointer({ down: true })
   const bands: { top: number; height: number }[] = []
   try {
+    // The press collapses the selection before the next frame clears the
+    // previous row's highlight. Keep that frame out of this drag's samples.
+    await browser.waitUntil(() => browser.execute(() =>
+      window.getSelection()?.isCollapsed === true && !document.querySelector(".pdf-selection-layer span"),
+    ), { interval: 20, timeoutMsg: "the previous selection did not clear on press" })
     for (let distance = 3; distance < Math.abs(finish - start); distance += 3) {
       const x = start + (reverse ? -distance : distance)
       pointer({ x: x + offset.x, y: y + offset.y })
