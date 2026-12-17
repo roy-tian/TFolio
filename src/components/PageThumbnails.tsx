@@ -512,10 +512,14 @@ export const PageThumbnails = forwardRef<PageThumbnailsHandle, PageThumbnailsPro
   // the sidebar opened again goes to the reader's page, not back there.
   const revealedRef = useRef(reveal?.serial ?? null)
   const chosen = useThumbnailCell()
+  // The reader's cell as the column last fitted it, which a background tab
+  // takes only once it shows: laid out afresh while it has no box, its pages
+  // would move under the reader's place, where nothing could measure it.
+  const [laidCell, setLaidCell] = useState(chosen.cell)
   // The grid's width across, where it is narrower than the reader's cell: a
   // wider cell would run off its side.
   const [room, setRoom] = useState(Number.POSITIVE_INFINITY)
-  const cell = Math.min(chosen.cell, room)
+  const cell = Math.min(laidCell, room)
   const renderCell = Math.min(chosen.renderCell, room)
   const fittedCell = useMemo(() => ({ cell, renderCell }), [cell, renderCell])
   const [columns, setColumns] = useState(1)
@@ -587,7 +591,8 @@ export const PageThumbnails = forwardRef<PageThumbnailsHandle, PageThumbnailsPro
       return list.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
     }
     const fit = (width: number, now = false) => {
-      // A background tab's column has no box; it keeps the columns it had.
+      // A background tab's column has no box; it keeps the columns and the
+      // cell it had.
       if (width <= 0) {
         return
       }
@@ -595,6 +600,7 @@ export const PageThumbnails = forwardRef<PageThumbnailsHandle, PageThumbnailsPro
       const fitted = home === "grid" && width < chosen.cell ? Math.floor(width) : Infinity
       const next = thumbnailColumns(width, Math.min(chosen.cell, fitted))
 
+      setLaidCell(chosen.cell)
       setRoom(fitted)
 
       window.clearTimeout(widening)

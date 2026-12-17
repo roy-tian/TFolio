@@ -134,6 +134,20 @@ function paperSide(scope: string, pageNumber = 1) {
   }, preview(scope, pageNumber))
 }
 
+/** How far below the top of the grid's view a page's cell stands. */
+function cellTop(pageNumber: number) {
+  return browser.execute(
+    (scope: string, selector: string) => {
+      const view = document.querySelector(scope)!.getBoundingClientRect()
+      const cell = document.querySelector(selector)!.closest("[data-flip-key]")!
+
+      return Math.round(cell.getBoundingClientRect().top - view.top)
+    },
+    grid,
+    preview(grid, pageNumber),
+  )
+}
+
 /** Ctrl and the wheel over the grid, as a mouse sends a notch of it. */
 function wheelOverGrid(deltaY: number) {
   return browser.execute(
@@ -302,6 +316,39 @@ describe("TFolio page grid", () => {
     await expect($(`${session} [data-slot='zoom-controls']`)).toExist()
     await showGrid()
     expect(await paperSide(grid)).toBe(180)
+  })
+
+  it("keeps a background tab's place in its grid as another tab sizes the pages", async () => {
+    await openPdfFromDisk("long.pdf", bandedPdf(40))
+    await showGrid()
+    await browser.waitUntil(async () => (await pageCount(grid)) === 40)
+    // A row's first page brought near the top, well down the grid.
+    const placed = (await rows())[3]![0]!
+    await browser.execute(
+      (scope: string, selector: string) => {
+        const view = document.querySelector(scope)!
+        const cell = document.querySelector(selector)!.closest("[data-flip-key]")!
+        const top = cell.getBoundingClientRect().top - view.getBoundingClientRect().top
+
+        view.scrollBy({ behavior: "instant", top: top - 12 })
+      },
+      grid,
+      preview(grid, placed),
+    )
+    const top = await cellTop(placed)
+
+    await openPdfFromDisk("short.pdf", bandedPdf(3))
+    await showGrid()
+    await $(
+      `${session} [data-slot='grid-size-controls'] button[aria-label='Larger thumbnails']`,
+    ).click()
+    await settingsHold(["gridThumbnailSize = 300"])
+
+    await $("//button[@role='tab'][normalize-space()='long.pdf']").click()
+    await browser.waitUntil(async () => (await paperSide(grid)) === 300, {
+      timeoutMsg: "the background tab's grid never took the new size",
+    })
+    expect(Math.abs((await cellTop(placed)) - top)).toBeLessThanOrEqual(1)
   })
 
   it("takes files let go on it where they land, the tab strip offering to open them", async () => {
