@@ -29,18 +29,30 @@ export function viewerReadingBounds(viewer: HTMLElement) {
   )
 }
 
-/** Brings a page's top to the viewer's. A spread centres its pages, so the
-    shorter one's top sits below the row's: seeking it would cut off the top of
-    the taller one. */
+/** What lines up for a page: in book view its spread's row, else the page. A
+    spread centres its pages, so the shorter one's top sits below the row's:
+    lining that up would cut off the top of the taller one. */
+export function pageOrSpread(page: HTMLElement): HTMLElement {
+  const cell = page.closest<HTMLElement>("[data-book-row]")
+
+  return (
+    cell?.parentElement?.querySelector<HTMLElement>(
+      `:scope > [data-book-spread="${cell.dataset.bookRow}"]`,
+    ) ?? page
+  )
+}
+
+/** Brings a page's top, or its spread's, to the viewer's. */
 export function seekPageTop(
   viewer: HTMLElement | null,
   pageNumber: number,
   behavior: ScrollBehavior,
 ) {
   const page = viewer?.querySelector<HTMLElement>(`[data-page-number="${pageNumber}"]`)
-  const target = page?.closest<HTMLElement>("[data-book-spread]") ?? page
 
-  target?.scrollIntoView({ behavior, block: "start" })
+  if (page) {
+    pageOrSpread(page).scrollIntoView({ behavior, block: "start" })
+  }
 }
 
 /** Centres the pages' column horizontally inside the viewer's visible width. */

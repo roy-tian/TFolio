@@ -286,13 +286,14 @@ describe("TFolio PDF viewer", () => {
 
     const spread = await browser.execute(() => {
       const rowOf = (pageNumber: number) =>
-        document.querySelector(`[data-page-number='${pageNumber}']`)
-          ?.parentElement
+        document
+          .querySelector(`[data-page-number='${pageNumber}']`)
+          ?.closest<HTMLElement>("[data-book-row]")?.dataset.bookRow
 
       return {
         pairsFirstTwo: rowOf(1) === rowOf(2),
         startsNewRowOnThird: rowOf(1) !== rowOf(3),
-        trailingRowSize: rowOf(9)?.childElementCount,
+        trailingRowSize: document.querySelectorAll(`[data-book-row='${rowOf(9)}']`).length,
       }
     })
     expect(spread.pairsFirstTwo).toBe(true)

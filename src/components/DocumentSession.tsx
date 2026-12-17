@@ -133,6 +133,7 @@ import {
 import {
   exportFailureNotice,
   fileNameFromPath,
+  JUMP_ARRIVAL_MS,
   type FileOptions,
   type PdfDocumentInfo,
   type PdfExportOutcome,
@@ -166,6 +167,7 @@ import {
 } from "@/lib/viewMode"
 import { isNoteWorthKeeping } from "@/lib/textNoteDraft"
 import {
+  pageOrSpread,
   seekPageTop,
   viewerColumnAxis,
   viewerReadingBounds,
@@ -300,6 +302,9 @@ type DocumentSessionProps = {
 
 const NO_FILES: ReadonlySet<number> = new Set()
 const SLOW_SAVE_NOTICE_MS = 400
+// A scroll this recent means the view is still moving: a smooth scroll fires
+// one each frame, and the edit's own work may hold a few back.
+const GLIDING_MS = 100
 
 function closePdf(documentId: number) {
   void invoke("close_pdf", { documentId }).catch(() => undefined)
@@ -460,6 +465,9 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
 
     const bookApplies = hasBookSpread(pdfDocument.numPages)
     const viewMode = effectiveViewMode(preferredViewMode, pdfDocument.numPages)
+    const preferredViewModeRef = useRef(preferredViewMode)
+
+    preferredViewModeRef.current = preferredViewMode
     // The blank pages a Save As will add, shown where it puts them.
     const padding = pdfDocument.padding ?? NO_PADDING
     // Where the page being read stood before an edit: blanks above it coming
@@ -468,6 +476,25 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
     // Left alone, the kept scroll offsets would show another page, or slide a
     // zoomed one off centre; the view holds it there instead.
     const editScrollPlanRef = useRef<StructureScrollPlan | null>(null)
+    // When the view last moved: a jump still gliding as an edit lands finishes
+    // on its page, where holding the line it passed would stop it short.
+    const viewerScrolledAtRef = useRef(Number.NEGATIVE_INFINITY)
+
+    useEffect(() => {
+      const viewer = viewerRef.current
+
+      if (!viewer) {
+        return
+      }
+
+      const scrolled = () => {
+        viewerScrolledAtRef.current = performance.now()
+      }
+
+      viewer.addEventListener("scroll", scrolled, { passive: true })
+
+      return () => viewer.removeEventListener("scroll", scrolled)
+    }, [])
 
     useLayoutEffect(() => {
       const plan = editScrollPlanRef.current
@@ -479,51 +506,74 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
         return
       }
 
-      if (plan.kind === "snap") {
-        const page = viewer.querySelector<HTMLElement>(
-          `[data-page-number="${plan.reading}"]`,
-        )
+      const land = (first: boolean) => {
+        let moved = false
 
-        if (!page) {
-          return
+        if (plan.kind === "snap") {
+          const page = viewer.querySelector<HTMLElement>(
+            `[data-page-number="${plan.reading}"]`,
+          )
+
+          if (!page) {
+            return moved
+          }
+
+          const target = pageOrSpread(page)
+          const scrollMarginTop =
+            Number.parseFloat(getComputedStyle(target).scrollMarginTop) || 0
+          const deltaTop =
+            target.getBoundingClientRect().top -
+            scrollMarginTop -
+            viewerReadingBounds(viewer).top
+
+          // Unconditional assignment stops an in-flight smooth jump before it
+          // settles past the moved target page.
+          if (first || Math.abs(deltaTop) >= 0.5) {
+            viewer.scrollTop = Math.round(viewer.scrollTop + deltaTop)
+            moved = true
+          }
+
+          return moved
         }
 
-        const target = page.closest<HTMLElement>("[data-book-spread]") ?? page
-        const scrollMarginTop =
-          Number.parseFloat(getComputedStyle(target).scrollMarginTop) || 0
-        const deltaTop =
-          target.getBoundingClientRect().top -
-          scrollMarginTop -
-          viewerReadingBounds(viewer).top
+        const page = viewer.querySelector<HTMLElement>(
+          `[data-page-number="${plan.anchor.pageNumber}"]`,
+        )
 
-        // Unconditional assignment stops an in-flight smooth jump before it
-        // settles past the moved target page.
-        viewer.scrollTop = Math.round(viewer.scrollTop + deltaTop)
+        if (page) {
+          const correction = editAnchorCorrection(
+            plan.anchor,
+            page.getBoundingClientRect(),
+            viewerColumnAxis(viewer),
+          )
+
+          // In whole pixels, none for under half of one: WebKit drops a scroll
+          // offset's fraction, so each edit would carry the view a pixel further
+          // the same way.
+          if (Math.abs(correction.left) >= 0.5) {
+            viewer.scrollLeft = Math.round(viewer.scrollLeft + correction.left)
+            moved = true
+          }
+
+          if (Math.abs(correction.top) >= 0.5) {
+            viewer.scrollTop = Math.round(viewer.scrollTop + correction.top)
+            moved = true
+          }
+        }
+
+        return moved
+      }
+
+      if (!land(true)) {
         return
       }
 
-      const page = viewer.querySelector<HTMLElement>(
-        `[data-page-number="${plan.anchor.pageNumber}"]`,
-      )
+      // Chromium gives a smooth scroll the assignment cut short (a jump still
+      // arriving, a wheel's glide) one more step on the next frame, past the
+      // line held: land again after it.
+      const frame = requestAnimationFrame(() => land(false))
 
-      if (page) {
-        const correction = editAnchorCorrection(
-          plan.anchor,
-          page.getBoundingClientRect(),
-          viewerColumnAxis(viewer),
-        )
-
-        // In whole pixels, none for under half of one: WebKit drops a scroll
-        // offset's fraction, so each edit would carry the view a pixel further
-        // the same way.
-        if (Math.abs(correction.left) >= 0.5) {
-          viewer.scrollLeft = Math.round(viewer.scrollLeft + correction.left)
-        }
-
-        if (Math.abs(correction.top) >= 0.5) {
-          viewer.scrollTop = Math.round(viewer.scrollTop + correction.top)
-        }
-      }
+      return () => cancelAnimationFrame(frame)
     }, [padding, pdfDocument.pages, viewRotation])
 
     // An edit replaces the outline wholesale. Deriving what is shown, rather
@@ -1195,9 +1245,16 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
               const firstVisiblePage = firstVisibleElement
                 ? Number(firstVisibleElement.dataset.pageNumber)
                 : null
+              const jump = currentPage.jump
+              const now = performance.now()
+              // Only the jump's own arrival glides on to its page: a scroll the
+              // reader starts later, the jump still held, reads on from it.
               const jumpPage =
-                currentPage.jump && currentPage.jump.landedTop === null
-                  ? currentPage.jump.page
+                jump &&
+                (jump.landedTop === null ||
+                  (now - jump.since < JUMP_ARRIVAL_MS &&
+                    now - viewerScrolledAtRef.current < GLIDING_MS))
+                  ? jump.page
                   : null
               const plan = planStructureScroll({
                 axisX: viewerColumnAxis(viewer),
@@ -1261,11 +1318,22 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
           parkedPreviews.want(
             change?.stashId === undefined ? [] : (identity.parked.get(change.stashId) ?? []),
           )
-          currentPage.renumbered(
-            reading ??
-              Math.min(Math.max(currentPage.get(), 1), Math.max(1, update.numPages)),
-            editScrollPlanRef.current !== null,
-          )
+          const followed =
+            reading ?? Math.min(Math.max(currentPage.get(), 1), Math.max(1, update.numPages))
+          const held = editScrollPlanRef.current !== null
+          // Unless a jump holds that page, the tracker names a spread by its
+          // first page: one the edit paired anew on the right would show its
+          // own number for a moment.
+          const named =
+            (currentPage.jump !== null && held) ||
+            effectiveViewMode(preferredViewModeRef.current, update.numPages) !== "book"
+              ? followed
+              : (spreadPagesOf(
+                  sheetSpreads(sheetsOf(update.numPages, update.padding ?? NO_PADDING)),
+                  followed,
+                )[0] ?? followed)
+
+          currentPage.renumbered(named, held)
           clearThumbnailSelection()
           // The page numbers on the clipboard now name other pages — unless this
           // is the paste's own insert, which says how far they slid.

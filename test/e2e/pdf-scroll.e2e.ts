@@ -173,8 +173,9 @@ describe("PDF scrolling", () => {
               )!
               const box = viewer.getBoundingClientRect()
               const page = viewer.querySelector<HTMLElement>(`[data-page-number='${num}']`)!
+              const row = page.closest<HTMLElement>("[data-book-row]")?.dataset.bookRow
               const target = asSpread
-                ? (page.closest<HTMLElement>("[data-book-spread]") ?? page)
+                ? (viewer.querySelector<HTMLElement>(`[data-book-spread="${row}"]`) ?? page)
                 : page
               const rect = target.getBoundingClientRect()
               const viewerCentreX = box.left + viewer.clientWidth / 2

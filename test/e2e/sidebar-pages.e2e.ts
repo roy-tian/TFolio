@@ -865,6 +865,54 @@ describe("TFolio sidebar pages", () => {
     expect(page4Visible).toEqual({ visible: true, width: precedingBefore.width })
   })
 
+  it("keeps each page's pixels, and names the spread at once, as an edit pairs book view anew", async () => {
+    await seedSettings({ ui: { language: "en", viewMode: "book" } })
+    await refreshApp()
+    await openPdfFromDisk("repaired.pdf", bandedPdf(8))
+    await $(preview(8)).waitForExist({ timeout: 30_000 })
+    await readPage(5)
+    await browser.waitUntil(async () => (await pageStatus()) === "Page 5 of 8")
+    await browser.waitUntil(() =>
+      browser.execute(
+        (scope: string) =>
+          document.querySelector(`${scope} [data-page-number='6'] canvas`)?.getAttribute(
+            "data-rendered",
+          ) === "true",
+        session,
+      ),
+    )
+
+    // Its canvas, and every status the edit shows from here on.
+    await browser.execute((scope: string) => {
+      const watched = window as Window & { __canvas?: Element; __statuses?: string[] }
+      const status = document.querySelector(`${scope} [data-slot='page-status']`)!
+
+      watched.__canvas = document.querySelector(`${scope} [data-page-number='6'] canvas`)!
+      watched.__statuses = []
+      new MutationObserver(() => {
+        watched.__statuses!.push(status.getAttribute("aria-label") ?? "")
+      }).observe(status, { attributeFilter: ["aria-label"] })
+    }, session)
+
+    // Page 1 gone, the pages read move a half spread: old 6 opens the next one.
+    await sidebarPageAction(1, "delete-pages")
+    await browser.waitUntil(async () => (await pageCount()) === 7)
+    await browser.pause(600)
+
+    expect(
+      await browser.execute((scope: string) => {
+        const watched = window as Window & { __canvas?: Element; __statuses?: string[] }
+        const canvas = document.querySelector(`${scope} [data-page-number='5'] canvas`)
+
+        return {
+          same: canvas === watched.__canvas,
+          rendered: canvas?.getAttribute("data-rendered"),
+          statuses: watched.__statuses,
+        }
+      }, session),
+    ).toEqual({ rendered: "true", same: true, statuses: ["Page 3 of 7"] })
+  })
+
   it("does not jump the thumbnail scroll to the end when adding or deleting earlier pages in a large PDF", async () => {
     await openPdfFromDisk("large-steady-thumbs.pdf", minimalPdf(60))
     await $(preview(60)).waitForExist({ timeout: 30_000 })

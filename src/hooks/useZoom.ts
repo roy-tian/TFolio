@@ -13,7 +13,7 @@ import { followPage } from "@/lib/annotations"
 import type { PdfPageInfo } from "@/lib/pdf"
 import { sheetSpreads, sheetsOf, spreadPagesOf, type PaddingSheet } from "@/lib/padding"
 import type { ViewMode } from "@/lib/viewMode"
-import { centreViewerHorizontally, viewerReadingBounds } from "@/lib/viewerViewport"
+import { centreViewerHorizontally, pageOrSpread, viewerReadingBounds } from "@/lib/viewerViewport"
 import {
   anchorCorrection,
   anchorOnPage,
@@ -466,7 +466,7 @@ export function useZoom({
       const page = viewer.querySelector<HTMLElement>(
         `[data-page-number="${plan.pageNumber}"]`,
       )
-      const target = page?.closest<HTMLElement>("[data-book-spread]") ?? page
+      const target = page ? pageOrSpread(page) : null
 
       if (target) {
         const deltaTop = verticalCentreDelta(

@@ -259,69 +259,84 @@ function BookLayout({
 }: LayoutProps) {
   // Sheets, not pages: a blank a Save As will add takes the right half of the
   // spread, so the next file opens the next spread as it will in print.
-  return sheetSpreads(sheetsOf(pages.length, padding)).map((row) => {
-    // Each half is as wide as the spread's wider page, keeping every spine on
-    // the column's axis; the padding pushes the left page to the spine.
-    const widths = row.map((sheet) =>
-      pageDisplayWidth(
-        sheet.kind === "page"
-          ? pages[sheet.pageNumber - 1]!
-          : { height: sheet.height, rotation: 0, width: sheet.width },
-        viewRotation,
-        scale,
+  const spreads = sheetSpreads(sheetsOf(pages.length, padding))
+  // Every half as wide as the widest page, each page against the spine, keeps
+  // every spine on the column's axis. Folded, not spread into `Math.max`:
+  // JavaScriptCore refuses a call of some 65k arguments, one per sheet here.
+  const halfWidth = spreads.flat().reduce(
+    (widest, sheet) =>
+      Math.max(
+        widest,
+        pageDisplayWidth(
+          sheet.kind === "page"
+            ? pages[sheet.pageNumber - 1]!
+            : { height: sheet.height, rotation: 0, width: sheet.width },
+          viewRotation,
+          scale,
+        ),
       ),
-    )
-    const halfWidth = Math.max(...widths)
+    0,
+  )
 
-    return (
-      <div
-        className="flex scroll-mt-5 items-center"
-        data-book-spread
-        key={`${documentId}-spread-${
-          row[0]!.kind === "page"
-            ? (pageKeys[row[0]!.pageNumber - 1] ?? row[0]!.pageNumber)
-            : `padding-${row[0]!.after}`
-        }`}
-        // Sized for a full spread even when holding a single trailing page, which
-        // keeps that page in the left cell instead of centring it in the column.
-        style={{
-          gap: BOOK_GAP,
-          paddingLeft: halfWidth - widths[0]!,
-          width: halfWidth * 2 + BOOK_GAP,
-        }}
-      >
-        {row.map((sheet) =>
-          sheet.kind === "padding" ? (
-            <BlankSheet
-              key={`padding-${sheet.after}`}
-              onDismiss={onDismissPadding}
-              rotation={viewRotation}
-              scale={scale}
-              sheet={sheet}
-            />
-          ) : (
-            <PdfPage
-              documentId={documentId}
-              drafts={draftsByPage.get(sheet.pageNumber) ?? NO_DRAFTS}
-              notes={notesByPage.get(sheet.pageNumber) ?? NO_NOTES}
-              onPagePaint={onPagePaint}
-              key={`${documentId}-${pageKeys[sheet.pageNumber - 1] ?? sheet.pageNumber}`}
-              page={pages[sheet.pageNumber - 1]}
-              pageNumber={sheet.pageNumber}
-              renderEpoch={renderEpochs[sheet.pageNumber] ?? 0}
-              renderScale={renderScale}
-              rotation={viewRotation}
-              scale={scale}
-              searchMatches={searchMatchesByPage.get(sheet.pageNumber) ?? NO_SEARCH_MATCHES}
-              activeSearchIndex={activeSearchPage === sheet.pageNumber ? activeSearchIndex : null}
-              textEpoch={textEpochs[sheet.pageNumber] ?? 0}
-              textSelectAll={textSelectAll}
-            />
-          ),
-        )}
-      </div>
-    )
-  })
+  // One grid, every page a child of it: an edit that pairs the pages anew
+  // moves each to its new cell, where a parent per spread remounted them,
+  // blank until rendered again.
+  return (
+    <div
+      className="grid items-center gap-y-5"
+      style={{ columnGap: BOOK_GAP, gridTemplateColumns: `repeat(2, ${halfWidth}px)` }}
+    >
+      {spreads.map((_, row) => (
+        // The spread's row, which a seek lines up for its taller page's top.
+        <div
+          className="scroll-mt-5 self-stretch"
+          data-book-spread={row}
+          key={`spread-${row}`}
+          style={{ gridColumn: "1 / -1", gridRow: row + 1 }}
+        />
+      ))}
+      {spreads.flatMap((spread, row) =>
+        spread.map((sheet, side) => (
+          <div
+            data-book-row={row}
+            key={
+              sheet.kind === "padding"
+                ? `padding-${sheet.after}`
+                : `${documentId}-${pageKeys[sheet.pageNumber - 1] ?? sheet.pageNumber}`
+            }
+            // A trailing page alone keeps the left cell.
+            style={{ gridColumn: side + 1, gridRow: row + 1, justifySelf: side ? "start" : "end" }}
+          >
+            {sheet.kind === "padding" ? (
+              <BlankSheet
+                onDismiss={onDismissPadding}
+                rotation={viewRotation}
+                scale={scale}
+                sheet={sheet}
+              />
+            ) : (
+              <PdfPage
+                documentId={documentId}
+                drafts={draftsByPage.get(sheet.pageNumber) ?? NO_DRAFTS}
+                notes={notesByPage.get(sheet.pageNumber) ?? NO_NOTES}
+                onPagePaint={onPagePaint}
+                page={pages[sheet.pageNumber - 1]}
+                pageNumber={sheet.pageNumber}
+                renderEpoch={renderEpochs[sheet.pageNumber] ?? 0}
+                renderScale={renderScale}
+                rotation={viewRotation}
+                scale={scale}
+                searchMatches={searchMatchesByPage.get(sheet.pageNumber) ?? NO_SEARCH_MATCHES}
+                activeSearchIndex={activeSearchPage === sheet.pageNumber ? activeSearchIndex : null}
+                textEpoch={textEpochs[sheet.pageNumber] ?? 0}
+                textSelectAll={textSelectAll}
+              />
+            )}
+          </div>
+        )),
+      )}
+    </div>
+  )
 }
 
 type PdfViewerLayoutProps = {

@@ -1321,10 +1321,14 @@ describe("TFolio blank pages between files", () => {
       const spreads = await browser.execute(
         (selector: string) =>
           Array.from(document.querySelectorAll(`${selector} [data-book-spread]`), (spread) =>
-            Array.from(spread.children, (child) =>
-              child.hasAttribute("data-padding-after")
-                ? "blank"
-                : (child.getAttribute("data-page-number") ?? "?"),
+            Array.from(
+              spread.parentElement!.querySelectorAll(
+                `:scope > [data-book-row="${spread.getAttribute("data-book-spread")}"] > *`,
+              ),
+              (sheet) =>
+                sheet.hasAttribute("data-padding-after")
+                  ? "blank"
+                  : (sheet.getAttribute("data-page-number") ?? "?"),
             ).join(","),
           ),
         viewer,
