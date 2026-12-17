@@ -78,19 +78,6 @@ fn added_files_land_before_the_index_each_a_file_of_its_own() {
         ],
     );
 
-    // Among the document's own pages they would part it: files go between files.
-    assert!(engine
-        .insert_sources(
-            SCOPE,
-            own.id,
-            &ids,
-            2,
-            "own.pdf",
-            options(),
-            &HashMap::new()
-        )
-        .is_err());
-
     let update = engine
         .insert_sources(
             SCOPE,
@@ -143,6 +130,220 @@ fn added_files_land_before_the_index_each_a_file_of_its_own() {
             &HashMap::new()
         )
         .is_err());
+
+    fs::remove_dir_all(directory).ok();
+}
+
+#[test]
+#[ignore = "requires `bun run pdfium:download`"]
+fn files_inserted_inside_a_single_file_join_it_as_pages_and_stay_savable() {
+    let _guard = sections_test_guard();
+    let engine = test_engine();
+    let directory = scratch_directory("sections-insert-interior");
+    let own_path = write_file(&directory, "own.pdf", outlined_three_page_pdf());
+    let own = engine
+        .open_from_path(own_path.clone())
+        .expect("PDFium should open the document");
+    let added = banded_pdf(&[20, 60]);
+    let added_prints = {
+        let opened = engine
+            .open(added.clone())
+            .expect("PDFium should open the file");
+
+        page_fingerprints(engine, opened.id, 2)
+    };
+    let ids = read_files(
+        engine,
+        vec![
+            write_file(&directory, "added.pdf", added),
+            write_file(&directory, "outlined.pdf", outlined_three_page_pdf()),
+        ],
+    );
+
+    // Between page 1 and page 2 of a single-file document: pages join the file
+    // directly with no SectionBook, no file bookmarks, and direct save kept.
+    let update = engine
+        .insert_sources(
+            SCOPE,
+            own.id,
+            &ids,
+            2,
+            "own.pdf",
+            options(),
+            &HashMap::new(),
+        )
+        .expect("interior file drop should insert as pages");
+
+    assert_eq!(update.num_pages, 8);
+    assert!(!update.has_foreign_pages);
+    assert!(update.sections.is_empty());
+    assert!(page_sections(&update).iter().all(Option::is_none));
+    // Own bookmark shifted from page 3 to page 8; no duplicate file bookmarks.
+    assert_eq!(update.outline.len(), 1);
+    assert_eq!(update.outline[0].page_number, Some(8));
+    assert_eq!(page_fingerprints(engine, own.id, 8)[1..3], added_prints[..]);
+
+    engine
+        .save(own.id)
+        .expect("a single-file document with interior-inserted pages stays directly savable");
+    let reopened = engine
+        .open(fs::read(&own_path).expect("saved PDF should exist"))
+        .expect("saved PDF should reopen");
+    assert_eq!(reopened.num_pages, 8);
+    assert_eq!(reopened.outline.len(), 1);
+    assert_eq!(reopened.outline[0].page_number, Some(8));
+
+    // Undo deletes the inserted pages under its stash; redo brings them back.
+    let undone = engine
+        .delete_pages(own.id, &[2, 3, 4, 5, 6], 1)
+        .expect("undo should remove the inserted pages");
+    assert_eq!(undone.num_pages, 3);
+    assert!(undone.sections.is_empty());
+    assert_eq!(undone.outline[0].page_number, Some(3));
+
+    let redone = engine
+        .restore_pages(own.id, 1)
+        .expect("redo should restore the inserted pages");
+    assert_eq!(redone.num_pages, 8);
+    assert!(!redone.has_foreign_pages);
+    assert!(redone.sections.is_empty());
+
+    fs::remove_dir_all(directory).ok();
+}
+
+#[test]
+#[ignore = "requires `bun run pdfium:download`"]
+fn files_inserted_inside_a_section_join_that_section_without_parting_it() {
+    let _guard = sections_test_guard();
+    let engine = test_engine();
+    let directory = scratch_directory("sections-insert-interior-multi");
+    let own = engine
+        .open(banded_pdf(&[10, 30]))
+        .expect("PDFium should open the document");
+    let padded = sections::FileOptions {
+        smart_padding: true,
+    };
+    let second_ids = read_files(
+        engine,
+        vec![write_file(&directory, "second.pdf", banded_pdf(&[50, 70]))],
+    );
+    let combined = engine
+        .insert_sources(
+            SCOPE,
+            own.id,
+            &second_ids,
+            3,
+            "own.pdf",
+            padded,
+            &HashMap::new(),
+        )
+        .expect("second file should be added at the end");
+    assert_eq!(
+        sections_of(&combined),
+        vec![(0, "own.pdf".to_string()), (1, "second.pdf".to_string())]
+    );
+    assert!(combined.padding.is_empty());
+
+    // Inserting a 1-page file between page 1 and page 2 of `own.pdf` joins
+    // `own.pdf` without parting it, turning its page count odd (so padding now
+    // closes page 3 before `second.pdf`).
+    let insert_ids = read_files(
+        engine,
+        vec![write_file(&directory, "insert.pdf", banded_pdf(&[90]))],
+    );
+    let inserted = engine
+        .insert_sources(
+            SCOPE,
+            own.id,
+            &insert_ids,
+            2,
+            "own.pdf",
+            padded,
+            &HashMap::new(),
+        )
+        .expect("interior insert should join the enclosing section");
+
+    assert_eq!(inserted.num_pages, 5);
+    assert_eq!(
+        sections_of(&inserted),
+        vec![(0, "own.pdf".to_string()), (1, "second.pdf".to_string())]
+    );
+    assert_eq!(
+        page_sections(&inserted),
+        vec![Some(0), Some(0), Some(0), Some(1), Some(1)]
+    );
+    assert_eq!(
+        inserted
+            .padding
+            .iter()
+            .map(|sheet| sheet.after)
+            .collect::<Vec<_>>(),
+        vec![3]
+    );
+
+    let undone = engine
+        .delete_pages(own.id, &[2], 2)
+        .expect("undo should remove the inserted page");
+    assert_eq!(undone.num_pages, 4);
+    assert_eq!(
+        page_sections(&undone),
+        vec![Some(0), Some(0), Some(1), Some(1)]
+    );
+    assert!(undone.padding.is_empty());
+
+    fs::remove_dir_all(directory).ok();
+}
+
+#[test]
+#[ignore = "requires `bun run pdfium:download`"]
+fn a_signed_file_inserted_as_pages_still_requires_an_answer_and_stays_protected() {
+    let _guard = sections_test_guard();
+    let engine = test_engine();
+    let directory = scratch_directory("sections-signed-interior");
+    let own_path = write_file(&directory, "own.pdf", two_page_pdf());
+    let own = engine
+        .open_from_path(own_path.clone())
+        .expect("PDFium should open the document");
+    let signed_path = write_file(&directory, "signed.pdf", signed_pdf());
+    let ids = read_files(engine, vec![signed_path.clone()]);
+
+    assert!(engine
+        .insert_sources(
+            SCOPE,
+            own.id,
+            &ids,
+            2,
+            "own.pdf",
+            options(),
+            &HashMap::new()
+        )
+        .is_err());
+
+    let inserted = engine
+        .insert_sources(
+            SCOPE,
+            own.id,
+            &ids,
+            2,
+            "own.pdf",
+            options(),
+            &HashMap::from([(ids[0], SignatureDecision::Flatten)]),
+        )
+        .expect("the answered signed file should insert as pages");
+
+    assert_eq!(inserted.num_pages, 3);
+    assert!(!inserted.has_foreign_pages);
+    assert!(inserted.sections.is_empty());
+
+    // The signed source file stays protected from writes, while the unsigned
+    // target document itself remains directly savable.
+    let refused = engine
+        .export_to(own.id, &signed_path)
+        .expect_err("a Save As over the signed source file should be refused");
+    assert_eq!(refused, super::super::signatures::EXPORT_SIGNED_ERROR);
+    engine
+        .save(own.id)
+        .expect("saving the unsigned target document should succeed");
 
     fs::remove_dir_all(directory).ok();
 }

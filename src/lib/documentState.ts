@@ -43,7 +43,15 @@ export type DocumentState = {
 
 type MovingCommand = Extract<
   AnnotationCommand,
-  { kind: "reorderPages" | "deletePages" | "insertBlankPage" | "duplicatePages" | "insertPages" }
+  {
+    kind:
+      | "reorderPages"
+      | "deletePages"
+      | "insertBlankPage"
+      | "duplicatePages"
+      | "insertPages"
+      | "insertFiles"
+  }
 >
 
 /** Pages before the first step that moves any; every later step's count
@@ -58,6 +66,7 @@ function openedPageCount(command: MovingCommand): number {
       return command.pageCount - 1
     case "duplicatePages":
     case "insertPages":
+    case "insertFiles":
       return command.pageCount - insertPagesRange(command).length
   }
 }
@@ -216,10 +225,14 @@ function apply(
     case "insertPages":
       move(state, entry, command)
       return
-    // Its runs, padding and bookmarks are the engine's to say; a document
-    // carrying them is never judged the same as one without.
+    // Added as files, its runs, padding and bookmarks are the engine's to say;
+    // inserted as pages into one file, it moves pages like a cross-tab paste.
     case "insertFiles":
-      state.opaque = true
+      if (command.asPages) {
+        move(state, entry, command)
+      } else {
+        state.opaque = true
+      }
       return
     default:
       // A kind added without a decision here fails to compile, and one that

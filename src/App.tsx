@@ -41,14 +41,20 @@ import { useReopenTab, type Reopened } from "@/hooks/useReopenTab"
 import { useBatchLimitPrompt } from "@/hooks/useBatchLimitPrompt"
 import { useSignaturePrompt } from "@/hooks/useSignaturePrompt"
 import { PageCarryContext, usePageCarry } from "@/hooks/usePageCarry"
-import { SidebarDropContext, setSidebarDropPoint, type SidebarDrop } from "@/hooks/useSidebarDrop"
+import {
+  PageGridDropContext,
+  SidebarDropContext,
+  setDraggedFileCount,
+  setSidebarDropPoint,
+  type SidebarDrop,
+} from "@/hooks/useSidebarDrop"
 import { SidebarContext, SidebarWidthContext, useSidebarState } from "@/hooks/useSidebar"
 import { OPEN_FILES_AT_ONCE } from "@/lib/batchLimits"
 import { reportCopyFailures } from "@/lib/clipboard"
 import { hasLayerOverWorkspace, isTypingTarget } from "@/lib/contextMenu"
 import { e2eOverride, isE2eBuild } from "@/lib/e2e"
 import { createSingleFlightGate } from "@/lib/fileDialogGate"
-import { dropHit, dropPointInCss, sidebarShown } from "@/lib/fileDrop"
+import { dropHit, dropPointInCss, pageGridShown, sidebarShown } from "@/lib/fileDrop"
 import { mergeFiles } from "@/lib/fileSources"
 import {
   activeTabAfterClose,
@@ -127,6 +133,9 @@ type OpenTab = {
       no fresh open could derive. Read once, at the session's first mount. */
   movedSeed?: MovedTabSeed
   name: string
+  /** The tab this one was put in the place of showed the page grid, and so
+      does this one: read once, like `movedSeed`. */
+  onGrid?: boolean
   path: string
   /** A document-specific name for Save As — a converted document's,
       then the file Save As bound it to; ordinary PDFs use the annotation
@@ -248,6 +257,7 @@ export default function App() {
   const [isOpening, setIsOpening] = useState(false)
   const [isDragging, setIsDragging] = useState(false)
   const [sidebarDrop, setSidebarDrop] = useState<SidebarDrop>(null)
+  const [gridDrop, setGridDrop] = useState<SidebarDrop>(null)
   const [pendingClose, setPendingClose] = useState<PendingClose | null>(null)
   // What the prompt keeps showing while it fades out after an answer.
   const [shownClose, setShownClose] = useState<PendingClose | null>(null)
@@ -553,9 +563,16 @@ export default function App() {
   )
 
   // A tab closed meanwhile leaves `tab` to append. The old tab's session
-  // closes its document as it unmounts.
+  // closes its document as it unmounts. The page grid is a tab's own: one put
+  // in the place of a tab that showed it carries on there, where a document
+  // opened afresh is read.
   const putInPlaceOf = useCallback(
-    (documentId: number, tab: OpenTab) => {
+    (documentId: number, replacement: OpenTab) => {
+      const tab = {
+        ...replacement,
+        onGrid: sessionRefs.current.get(documentId)?.gridShownNow() === true,
+      }
+
       replaceTabs((current) =>
         current.some((item) => item.id === documentId)
           ? current.map((item) => (item.id === documentId ? tab : item))
@@ -648,6 +665,13 @@ export default function App() {
     [],
   )
 
+  const tabIsBusy = useCallback(
+    (documentId: number) =>
+      sessionRefs.current.get(documentId)?.isBusyNow() ??
+      tabsRef.current.some((tab) => tab.id === documentId && Boolean(tab.saving)),
+    [],
+  )
+
   // Fit to A4 opens as a new unsaved tab right beside the document it came
   // from, keeping the original tab untouched so the reader can compare and
   // save manually when ready.
@@ -688,11 +712,62 @@ export default function App() {
   )
   const reopenPrompt = useReopenTab<OpenBatch>({
     hasUnsavedWork: tabHasUnsavedWork,
+    isBusy: tabIsBusy,
     reload: reloadTab,
-    show: activateTab,
+    // Not `activateTab`: a context or app menu just clicked is still fading out,
+    // and would hold the tab back while `ReloadPrompt` asks about it.
+    show: showTab,
     tabName,
   })
   const reopenTab = reopenPrompt.reopen
+  const refreshReopenTab = reopenPrompt.refresh
+
+  // The tab context menu's Reload: re-reads the backing file from disk even
+  // when its fingerprint looks unchanged, keeping a background tab in back
+  // unless unsaved work needs a question first.
+  const refreshTab = useCallback(
+    (documentId: number) => {
+      void runOpenBatch(async () => {
+        const tab = tabsRef.current.find((item) => item.id === documentId)
+
+        if (!tab || (!tab.path && !tab.convertedFrom)) {
+          return
+        }
+
+        const reloaded = await refreshReopenTab(documentId, {
+          wordAvailable: null,
+          wordStopped: false,
+        })
+
+        if (!mountedRef.current) {
+          return
+        }
+
+        if (reloaded.error) {
+          notices.raise({ kind: reloaded.error, owner: workspaceOwner })
+          return
+        }
+
+        if (reloaded.id !== null && reloaded.id !== documentId) {
+          const name =
+            tabsRef.current.find((item) => item.id === reloaded.id)?.name ??
+            tab.name
+
+          notices.retract(workspaceOwner, openRefusals)
+          notices.raise({
+            kind: "tabReloaded",
+            owner: workspaceOwner,
+            values: { name },
+          })
+
+          if (activeIdRef.current === reloaded.id) {
+            focusWorkspaceTarget(reloaded.id)
+          }
+        }
+      })
+    },
+    [notices, refreshReopenTab, runOpenBatch],
+  )
 
   const batchLimitPrompt = useBatchLimitPrompt()
   const askBatchLimit = batchLimitPrompt.ask
@@ -1109,12 +1184,12 @@ export default function App() {
   // reader did not drop them as; with no point among the pages or the files
   // of the outline, at the end.
   const addDroppedFiles = useCallback(
-    (paths: string[], point?: { x: number; y: number }) => {
+    (paths: string[], point: { x: number; y: number } | undefined, onGrid: boolean) => {
       const sources = takeOpenable(paths)
       const shown = activeIdRef.current
 
       if (sources.length > 0 && shown !== HOME_TAB_ID) {
-        sessionRefs.current.get(shown)?.addFiles(sources, point)
+        sessionRefs.current.get(shown)?.addFiles(sources, point, onGrid)
       }
     },
     [takeOpenable],
@@ -2146,12 +2221,18 @@ export default function App() {
 
       return overSidebar ? "over" : "offered"
     }
+    // And the shown tab's page grid, over its whole main area, takes them
+    // where they are let go among its pages.
+    const gridDropAt = (overGrid: boolean): SidebarDrop =>
+      activeIdRef.current === HOME_TAB_ID || !pageGridShown() ? null : overGrid ? "over" : "offered"
     const endDrag = () => {
       namesNoFile = false
       severalDragged = true
       setIsDragging(false)
       setSidebarDrop(null)
+      setGridDrop(null)
       setSidebarDropPoint(null)
+      setDraggedFileCount(0)
     }
 
     void getCurrentWebview()
@@ -2171,16 +2252,17 @@ export default function App() {
           const point = cssPoint(event.payload.position)
           const hit = dropHit(point)
           const target = sidebarDropAt(hit.sidebar, several(paths))
+          const onGrid = gridDropAt(hit.grid) === "over"
 
-          // Opened as tabs, unless let go on the sidebar. Before the drag
-          // ends: its end clears the landing the files go to.
+          // Opened as tabs, unless let go on the sidebar or the grid. Before
+          // the drag ends: its end clears the landing the files go to.
           try {
-            if (target !== "over") {
+            if (target !== "over" && !onGrid) {
               void openPaths(paths, "first")
             } else if (activeIdRef.current === HOME_TAB_ID) {
               void mergeDroppedFiles(paths)
             } else {
-              addDroppedFiles(paths, hit.between ? point : undefined)
+              addDroppedFiles(paths, hit.between ? point : undefined, onGrid)
             }
           } finally {
             endDrag()
@@ -2190,18 +2272,23 @@ export default function App() {
         }
 
         if (event.payload.type === "enter") {
+          const openable = partitionOpenable(event.payload.paths).openable.length
+
           namesNoFile = event.payload.paths.length === 0
-          severalDragged = several(event.payload.paths)
+          severalDragged = openable >= 2
+          setDraggedFileCount(openable || event.payload.paths.length)
         }
 
         if (!namesNoFile) {
           const point = cssPoint(event.payload.position)
           const hit = dropHit(point)
           const drop = sidebarDropAt(hit.sidebar, severalDragged)
+          const onGrid = gridDropAt(hit.grid)
 
           setIsDragging(true)
           setSidebarDrop(drop)
-          setSidebarDropPoint(drop === "over" && hit.between ? point : null)
+          setGridDrop(onGrid)
+          setSidebarDropPoint((drop === "over" || onGrid === "over") && hit.between ? point : null)
         }
       })
       .then((stop) => {
@@ -2612,7 +2699,8 @@ export default function App() {
     }
   }, [homeActive, refreshRecentFiles])
 
-  // Beside the sidebar while it takes the drop, so as wide as it shows.
+  // Beside the sidebar while it takes the drop, or the grid's strip beside a
+  // docked one, so placed by its width.
   const sizeDropOverlay = useCallback(
     (element: HTMLDivElement | null) => (element ? sidebar.widthStore.size(element) : undefined),
     [sidebar.widthStore],
@@ -2657,6 +2745,7 @@ export default function App() {
           document={tab.document}
           ensureSourceSignatures={ensureSourceSignatures}
           fileName={tab.name}
+          initialGrid={tab.onGrid}
           initialSaveRequired={tab.initialSaveRequired}
           initialRecentView={tab.recentView}
           // A moved tab keeps the view it was being read in even where no
@@ -2700,6 +2789,7 @@ export default function App() {
         onTabDragMove={handleTabDragMove}
         onTabDropOutside={handleTabDropOutside}
         onMoveToNewWindow={moveTabToNewWindowNow}
+        onReload={refreshTab}
         opening={isOpening}
         tabs={tabs}
       />
@@ -2723,7 +2813,36 @@ export default function App() {
         </div>
       ) : null}
 
-      {isDragging ? (
+      {isDragging && gridDrop ? (
+        // The page grid fills the main area, and a drop on it joins the
+        // document: an offer to open laid over it would say the opposite.
+        // The tab strip, where opened files come to be, offers it instead.
+        <div
+          className={cn(
+            "pointer-events-none fixed top-(--toolbar-height) right-0 z-60 flex h-(--document-tabs-height) items-center justify-center gap-2 border-2 border-dashed px-3 text-sm font-medium backdrop-blur-sm",
+            // Clear of an overlaid sidebar too: a drop there joins the
+            // document, which the strip over it would say opens.
+            sidebar.mode === "overlay" ? "left-(--sidebar-width)" : "left-(--sidebar-inset)",
+            gridDrop === "over" || sidebarDrop === "over"
+              ? "border-muted-foreground/30 bg-background/75 text-muted-foreground"
+              : "border-primary/60 bg-background/90",
+          )}
+          data-strip=""
+          data-testid="workspace-file-drop"
+          ref={sizeDropOverlay}
+        >
+          <FileUp className="size-4 shrink-0" />
+          {/* Beside an overlaid sidebar the strip is narrow: two lines fill
+              its height rather than cut the words short. */}
+          <span className="line-clamp-2 min-w-0 text-center leading-4">
+            {t(
+              gridDrop === "over" || sidebarDrop === "over"
+                ? "tabs.dropStripHint"
+                : "tabs.dropStripNow",
+            )}
+          </span>
+        </div>
+      ) : isDragging ? (
         <div
           className={cn(
             "pointer-events-none fixed right-3 bottom-3 z-60 grid place-items-center rounded-2xl border-2 border-dashed backdrop-blur-sm",
@@ -2758,6 +2877,7 @@ export default function App() {
         name={reopenPrompt.name}
         onAnswer={reopenPrompt.answer}
         open={reopenPrompt.open}
+        reason={reopenPrompt.reason}
       />
       <BatchLimitPrompt
         limit={batchLimitPrompt.limit}
@@ -2870,9 +2990,11 @@ export default function App() {
       <SidebarContext.Provider value={sidebar}>
         <SidebarWidthContext.Provider value={sidebar.widthStore}>
           <SidebarDropContext.Provider value={sidebarDrop}>
-            <PageCarryContext.Provider value={pageCarry.carry}>
-              {workspace}
-            </PageCarryContext.Provider>
+            <PageGridDropContext.Provider value={gridDrop}>
+              <PageCarryContext.Provider value={pageCarry.carry}>
+                {workspace}
+              </PageCarryContext.Provider>
+            </PageGridDropContext.Provider>
           </SidebarDropContext.Provider>
         </SidebarWidthContext.Provider>
       </SidebarContext.Provider>

@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react"
 
-import type { JumpTarget } from "@/lib/pdf"
+import { JUMP_ARRIVAL_MS, type JumpTarget } from "@/lib/pdf"
 
 /**
  * The page being read, kept outside React state: scrolling moves it every few
@@ -18,12 +18,17 @@ export type CurrentPage = {
   /** Incremented by every `goTo` call, even onto the same page, so sidebars
       that follow explicit jumps know one happened when `get()` stays put. */
   jumpCount: () => number
+  /** Incremented only when navigation moves the reading position (`set`, `goTo`,
+      or target-restoring `reland`), never on `renumbered`: sidebars ignore
+      page-number shifts caused solely by structure edits. */
+  moveCount: () => number
   /** A move of the view the app made itself, as a turn that shortens the
       document clamping the scroll, or a zoom or resize re-anchoring it: the
       jump lands again where it leaves its page, rather than read as the
       reader reading on. Passing `pageNumber` also restores a jump whose
-      arrival window expired while waiting for delayed highlights. */
-  reland: (pageNumber?: number) => void
+      arrival window expired while waiting for delayed highlights; `settled`
+      skips the smooth-scroll arrival lock when the scroll already landed. */
+  reland: (pageNumber?: number, options?: { settled?: boolean }) => void
   /** An edit moved the pages, and the page being read, or the one in its
       place, is now `pageNumber`. Where the view holds that page in place
       (`held`), a jump on it moves with it and lands again; else the scroll
@@ -37,6 +42,7 @@ export type CurrentPage = {
 export function createCurrentPage(initial: number): CurrentPage {
   let pageNumber = initial
   let jumps = 0
+  let moves = 0
   const listeners = new Set<() => void>()
   const notify = () => {
     for (const listener of listeners) {
@@ -48,6 +54,7 @@ export function createCurrentPage(initial: number): CurrentPage {
       return
     }
 
+    moves += 1
     pageNumber = next
     notify()
   }
@@ -56,6 +63,7 @@ export function createCurrentPage(initial: number): CurrentPage {
     get: () => pageNumber,
     goTo: (next) => {
       jumps += 1
+      moves += 1
       store.jump = { landedTop: null, page: next, since: performance.now() }
       pageNumber = next
       // Told even when the page stays: the tracker lands a jump that scrolls
@@ -64,13 +72,20 @@ export function createCurrentPage(initial: number): CurrentPage {
     },
     jump: null,
     jumpCount: () => jumps,
-    reland: (target?: number) => {
-      if (store.jump) {
-        store.jump = { ...store.jump, landedTop: null, since: performance.now() }
-        notify()
-      } else if (target !== undefined) {
-        store.jump = { landedTop: null, page: target, since: performance.now() }
+    moveCount: () => moves,
+    reland: (target?: number, options?: { settled?: boolean }) => {
+      const since = options?.settled ? -JUMP_ARRIVAL_MS : performance.now()
+
+      if (target !== undefined) {
+        if (target !== pageNumber) {
+          moves += 1
+        }
+
+        store.jump = { landedTop: null, page: target, since }
         pageNumber = target
+        notify()
+      } else if (store.jump) {
+        store.jump = { ...store.jump, landedTop: null, since }
         notify()
       }
     },

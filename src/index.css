@@ -289,6 +289,7 @@ body {
 
 .pdf-scroll-viewport {
   height: 100%;
+  cursor: default;
 }
 
 /* `OverlayScrollbars` draws over the content instead, so no box loses width to
@@ -501,7 +502,6 @@ body {
 .pdf-text-layer {
   position: absolute;
   overflow: hidden;
-  cursor: text;
   user-select: text;
   -webkit-user-select: text;
 }
@@ -528,6 +528,7 @@ body {
   place-self: start;
   white-space: pre;
   color: transparent;
+  cursor: text;
   /* Must match TEXT_LAYER_FONT_FAMILY in textLayerBuild.ts: the run width is
      measured with this font, so the span has to render with it too. */
   font-family: sans-serif;
@@ -578,6 +579,12 @@ body {
   background: rgb(160 145 45 / 0.75);
 }
 
+/* Hold the I-beam across line gaps and margins while a selection drag is live,
+   unless a drawing tool owns the viewer's pointer. */
+[data-text-dragging]:not([data-tool-cursor]) {
+  cursor: text;
+}
+
 /* Each hotspot sits on the point its tool acts from, not the glyph's corner.
    The rectangle keeps the system crosshair, sharper where a drag starts.
    The SVGs' viewBox draws the 24-unit glyphs at 16px, the toolbar icons' size,
@@ -598,9 +605,9 @@ body {
   cursor: url("./assets/cursors/eraser.svg") 4 13, crosshair;
 }
 
-/* The text layer covers the whole page and asks for an I-beam of its own, which
-   would otherwise be the only pointer a reader ever saw over a page. */
-[data-tool-cursor] .pdf-text-layer {
+/* Text spans ask for an I-beam of their own, so hand the active drawing tool's
+   pointer through them too. */
+[data-tool-cursor] .pdf-text-layer span {
   cursor: inherit;
 }
 

@@ -441,8 +441,10 @@ impl PdfiumEngine {
     }
 
     /// Adds files `read_sources` read to an open document, all before
-    /// 1-based `index`, each a file of its own and in order; the sources go
-    /// once their pages are in. One step: the caller's undo deletes the whole
+    /// 1-based `index`, in order; the sources go once their pages are in. At a
+    /// file boundary (either end, or between two files) each joins as a file of
+    /// its own; between two pages of one file their pages join that file
+    /// instead, never parting it. One step: the caller's undo deletes the whole
     /// run under its stash. Each signed source needs its own answer in
     /// `decisions`, as a new file of it would ask: its signatures cannot hold in
     /// this document either. A source with none intact is copied as it is.
@@ -524,33 +526,43 @@ impl PdfiumEngine {
         }
         // Closing the document stops it between files, as any long edit stops.
         let operation = self.begin_operation(OperationTarget::Document(document_id));
-        let (slot, before) = {
+        let (slot, as_files, enclosing_section, before) = {
             let mut documents = self.lock_documents()?;
             let entry = open_entry_mut(&mut documents, document_id)?;
             entry.ensure_editable()?;
             let Some(slot) = page_index(index, entry.page_ids.len() + 1) else {
                 return Err(format!("a page cannot go to position {index}"));
             };
-
-            if !entry.between_files(slot) {
-                return Err(format!("files go between files, not to position {index}"));
-            }
+            // At a file boundary each source joins as its own file; between two
+            // pages of one file the sources' pages join that file instead so a
+            // file is never parted.
+            let as_files = entry.between_files(slot);
+            let enclosing_section = if as_files {
+                None
+            } else {
+                entry
+                    .sections
+                    .as_ref()
+                    .and_then(|book| book.section_of(entry.page_ids[slot - 1]))
+            };
             let before = ImportRollback::of(entry)?;
 
-            if entry.sections.is_none() {
-                let outline = entry.effective_own_outline();
+            if as_files {
+                if entry.sections.is_none() {
+                    let outline = entry.effective_own_outline();
 
-                entry.sections = Some(sections::SectionBook::begin(
-                    own_title,
-                    &entry.page_ids,
-                    &outline,
-                    options,
-                ));
-            } else if let Some(book) = entry.sections.as_mut() {
-                book.resume(&entry.page_ids, own_title, options);
+                    entry.sections = Some(sections::SectionBook::begin(
+                        own_title,
+                        &entry.page_ids,
+                        &outline,
+                        options,
+                    ));
+                } else if let Some(book) = entry.sections.as_mut() {
+                    book.resume(&entry.page_ids, own_title, options);
+                }
             }
 
-            (slot, before)
+            (slot, as_files, enclosing_section, before)
         };
         let mut at = slot;
         let mut added = Vec::with_capacity(source_ids.len());
@@ -570,7 +582,11 @@ impl PdfiumEngine {
                     let file: &PdfDocument<'static> = source.document.document();
                     let count = file.pages().len() as usize;
                     let all: Vec<usize> = (0..count).collect();
-                    let outline = collect_bookmark_siblings(file.bookmarks().root());
+                    let outline = if as_files {
+                        collect_bookmark_siblings(file.bookmarks().root())
+                    } else {
+                        Vec::new()
+                    };
                     // The file goes once copied.
                     let copy = lent_copy(
                         self.pdfium,
@@ -601,19 +617,26 @@ impl PdfiumEngine {
                     })?;
                     Self::record_inserted_pages(entry, at, &vec![false; count])?;
 
-                    let ids = entry.page_ids[at..at + count].to_vec();
-                    let title = path
-                        .file_name()
-                        .map(|name| name.to_string_lossy().into_owned())
-                        .and_then(|name| sections::section_title(&name).ok())
-                        .unwrap_or_else(|| path.display().to_string());
+                    if as_files {
+                        let ids = entry.page_ids[at..at + count].to_vec();
+                        let title = path
+                            .file_name()
+                            .map(|name| name.to_string_lossy().into_owned())
+                            .and_then(|name| sections::section_title(&name).ok())
+                            .unwrap_or_else(|| path.display().to_string());
 
-                    entry
-                        .sections
-                        .as_mut()
-                        .expect("the files began before the first was added")
-                        .add(title, &ids, &outline);
-                    entry.foreign_page_ids.extend(ids);
+                        entry
+                            .sections
+                            .as_mut()
+                            .expect("the files began before the first was added")
+                            .add(title, &ids, &outline);
+                        entry.foreign_page_ids.extend(ids);
+                    } else {
+                        // Interior drop: pages join the enclosing file, as a
+                        // cross-tab paste does, leaving save permissions intact.
+                        entry.sections_inserted(at, count, enclosing_section);
+                    }
+
                     entry.linked = entry.linked.with(source.linked);
 
                     Ok(count)
@@ -637,7 +660,7 @@ impl PdfiumEngine {
         let mut documents = self.lock_documents()?;
         let entry = open_entry_mut(&mut documents, document_id)?;
 
-        if let Err(error) = self.reread(entry) {
+        if let Err(error) = self.finish_import(entry) {
             return Err(before.roll_back(self, entry, error));
         }
 
@@ -651,7 +674,6 @@ impl PdfiumEngine {
 
         drop(sources);
         entry.signed_added.extend(signed_paths);
-        entry.invalidate_all_page_revisions();
 
         Ok(structure_update(entry))
     }

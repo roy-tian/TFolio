@@ -33,6 +33,7 @@ mod rect_effect;
 mod save_export;
 mod sections;
 mod signatures;
+mod snapshot;
 mod text_notes;
 mod text_search;
 mod watermark;

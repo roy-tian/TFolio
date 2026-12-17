@@ -84,11 +84,13 @@ pub struct MacMenuStaticLabels {
     pub page_numbers: String,
     pub single_page: String,
     pub book: String,
+    pub thumbnails: String,
     pub zoom_in: String,
     pub zoom_out: String,
     pub zoom_reset: String,
     pub zoom_fit_width: String,
     pub zoom_fit_page: String,
+    pub rotate_view: String,
     pub enter_full_screen: String,
     pub minimize: String,
     pub maximize: String,
@@ -259,7 +261,15 @@ fn is_checkable_menu_id(id: &str) -> bool {
             | "tool-eraser"
             | "view-single"
             | "view-book"
+            | "view-grid"
     )
+}
+
+/// Over the page grid there is no page to draw on and no scale or turn of the
+/// view's: the drawing tools, the fits and the view's turn stay off.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+fn reading_view_shown(flags: &MacMenuFlags) -> bool {
+    flags.has_document && flags.view_mode.as_deref() != Some("grid")
 }
 
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
@@ -363,11 +373,13 @@ struct InstalledMacMenu {
     toggle_sidebar: MenuItem<Wry>,
     single_page: CheckMenuItem<Wry>,
     book: CheckMenuItem<Wry>,
+    grid: CheckMenuItem<Wry>,
     zoom_in: MenuItem<Wry>,
     zoom_out: MenuItem<Wry>,
     zoom_reset: MenuItem<Wry>,
     zoom_fit_width: MenuItem<Wry>,
     zoom_fit_page: MenuItem<Wry>,
+    rotate_view: MenuItem<Wry>,
 }
 
 #[cfg(target_os = "macos")]
@@ -740,11 +752,12 @@ fn build_installed_menu(
 
     // Tools menu
     let active_tool = f.active_tool.as_deref();
+    let reading = reading_view_shown(f);
     let highlight = CheckMenuItem::with_id(
         app,
         "tool-highlight",
         &s.highlight,
-        f.has_document,
+        reading,
         f.has_document && active_tool == Some("highlight"),
         None::<&str>,
     )?;
@@ -752,7 +765,7 @@ fn build_installed_menu(
         app,
         "tool-rect",
         &s.rect,
-        f.has_document,
+        reading,
         f.has_document && active_tool == Some("rect"),
         None::<&str>,
     )?;
@@ -760,7 +773,7 @@ fn build_installed_menu(
         app,
         "tool-text-note",
         &s.text_note,
-        f.has_document,
+        reading,
         f.has_document && active_tool == Some("textNote"),
         None::<&str>,
     )?;
@@ -768,7 +781,7 @@ fn build_installed_menu(
         app,
         "tool-eraser",
         &s.eraser,
-        f.has_document,
+        reading,
         f.has_document && active_tool == Some("eraser"),
         None::<&str>,
     )?;
@@ -827,6 +840,14 @@ fn build_installed_menu(
         f.has_document && view_mode == Some("book"),
         None::<&str>,
     )?;
+    let grid = CheckMenuItem::with_id(
+        app,
+        "view-grid",
+        &s.thumbnails,
+        f.has_document,
+        f.has_document && view_mode == Some("grid"),
+        None::<&str>,
+    )?;
     let zoom_in = MenuItem::with_id(
         app,
         "view-zoom-in",
@@ -852,16 +873,17 @@ fn build_installed_menu(
         app,
         "view-zoom-fit-width",
         &s.zoom_fit_width,
-        f.has_document,
+        reading,
         None::<&str>,
     )?;
     let zoom_fit_page = MenuItem::with_id(
         app,
         "view-zoom-fit-page",
         &s.zoom_fit_page,
-        f.has_document,
+        reading,
         None::<&str>,
     )?;
+    let rotate_view = MenuItem::with_id(app, "view-rotate", &s.rotate_view, reading, None::<&str>)?;
 
     let view_submenu = Submenu::with_items(
         app,
@@ -872,12 +894,15 @@ fn build_installed_menu(
             &PredefinedMenuItem::separator(app)?,
             &single_page,
             &book,
+            &grid,
             &PredefinedMenuItem::separator(app)?,
             &zoom_in,
             &zoom_out,
             &zoom_reset,
             &zoom_fit_width,
             &zoom_fit_page,
+            &PredefinedMenuItem::separator(app)?,
+            &rotate_view,
             &PredefinedMenuItem::separator(app)?,
             &PredefinedMenuItem::fullscreen(app, Some(&s.enter_full_screen))?,
         ],
@@ -944,11 +969,13 @@ fn build_installed_menu(
         toggle_sidebar,
         single_page,
         book,
+        grid,
         zoom_in,
         zoom_out,
         zoom_reset,
         zoom_fit_width,
         zoom_fit_page,
+        rotate_view,
     };
 
     Ok((menu, installed))
@@ -984,6 +1011,9 @@ fn sync_view_mode_checkmarks(
     installed
         .book
         .set_checked(flags.has_document && view_mode == Some("book"))?;
+    installed
+        .grid
+        .set_checked(flags.has_document && view_mode == Some("grid"))?;
     Ok(())
 }
 
@@ -1018,20 +1048,26 @@ fn update_installed_menu(
         installed.compress.set_enabled(f.has_document)?;
         installed.close_tab.set_enabled(f.has_document)?;
         installed.find.set_enabled(f.has_document)?;
-        installed.highlight.set_enabled(f.has_document)?;
-        installed.rect.set_enabled(f.has_document)?;
-        installed.text_note.set_enabled(f.has_document)?;
-        installed.eraser.set_enabled(f.has_document)?;
         installed.watermark.set_enabled(f.has_document)?;
         installed.page_numbers.set_enabled(f.has_document)?;
         installed.single_page.set_enabled(f.has_document)?;
+        installed.grid.set_enabled(f.has_document)?;
         installed.zoom_reset.set_enabled(f.has_document)?;
-        installed.zoom_fit_width.set_enabled(f.has_document)?;
-        installed.zoom_fit_page.set_enabled(f.has_document)?;
 
         let (close_tab_accel, close_window_accel) = close_accelerators(f.has_document);
         installed.close_tab.set_accelerator(close_tab_accel)?;
         installed.close_window.set_accelerator(close_window_accel)?;
+    }
+
+    let reading = reading_view_shown(f);
+    if reading != reading_view_shown(prev) {
+        installed.highlight.set_enabled(reading)?;
+        installed.rect.set_enabled(reading)?;
+        installed.text_note.set_enabled(reading)?;
+        installed.eraser.set_enabled(reading)?;
+        installed.zoom_fit_width.set_enabled(reading)?;
+        installed.zoom_fit_page.set_enabled(reading)?;
+        installed.rotate_view.set_enabled(reading)?;
     }
 
     let save_enabled = f.has_document && f.can_save;
@@ -1509,11 +1545,13 @@ mod tests {
             view: "View".into(),
             single_page: "Single Page".into(),
             book: "Book".into(),
+            thumbnails: "Thumbnails".into(),
             zoom_in: "Zoom In".into(),
             zoom_out: "Zoom Out".into(),
             zoom_reset: "Reset Zoom".into(),
             zoom_fit_width: "Fit Width".into(),
             zoom_fit_page: "Fit Page".into(),
+            rotate_view: "Rotate View Clockwise".into(),
             enter_full_screen: "Enter Full Screen".into(),
             window: "Window".into(),
             minimize: "Minimize".into(),
@@ -1595,6 +1633,16 @@ mod tests {
     }
 
     #[test]
+    fn page_grid_turns_the_reading_view_items_off() {
+        let mut flags = sample_flags(true, false);
+        flags.view_mode = Some("book".into());
+        assert!(reading_view_shown(&flags));
+        flags.view_mode = Some("grid".into());
+        assert!(!reading_view_shown(&flags));
+        assert!(!reading_view_shown(&sample_flags(false, false)));
+    }
+
+    #[test]
     fn checkable_menu_id_matches_tool_and_view_toggles() {
         assert!(is_checkable_menu_id("tool-highlight"));
         assert!(is_checkable_menu_id("tool-rect"));
@@ -1602,6 +1650,7 @@ mod tests {
         assert!(is_checkable_menu_id("tool-eraser"));
         assert!(is_checkable_menu_id("view-single"));
         assert!(is_checkable_menu_id("view-book"));
+        assert!(is_checkable_menu_id("view-grid"));
         assert!(!is_checkable_menu_id("file-save"));
         assert!(!is_checkable_menu_id("view-toggle-sidebar"));
     }

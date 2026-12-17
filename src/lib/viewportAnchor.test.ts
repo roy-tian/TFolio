@@ -5,7 +5,10 @@ import {
   anchorOnPage,
   editAnchor,
   editAnchorCorrection,
+  horizontalAxisFraction,
   planStructureScroll,
+  scrollLeftForAxisFraction,
+  verticalCentreDelta,
 } from "./viewportAnchor"
 import { followPage } from "./annotations"
 
@@ -198,5 +201,62 @@ describe("planStructureScroll", () => {
     })
 
     expect(plan).toEqual({ kind: "snap", reading: 4 })
+  })
+})
+
+describe("horizontalAxisFraction & scrollLeftForAxisFraction", () => {
+  test("reports zero when the column fits without overflow or sits within half a pixel of centre", () => {
+    expect(horizontalAxisFraction(0, 1000, 1000, 64)).toBe(0)
+    expect(horizontalAxisFraction(0, 800, 1000, 64)).toBe(0)
+    expect(horizontalAxisFraction(252, 1264, 760, 64)).toBe(0)
+    // Odd overflow (101 -> centre 50.5): integer scrollLeft 50 or 51 counts as centred.
+    expect(horizontalAxisFraction(50, 1101, 1000, 64)).toBe(0)
+    expect(horizontalAxisFraction(51, 1101, 1000, 64)).toBe(0)
+  })
+
+  test("keeps a centred document centred as viewport width crosses into and out of overflow", () => {
+    const start = horizontalAxisFraction(0, 1200, 1200, 64)
+    expect(start).toBe(0)
+
+    // Narrowed past page width + padding (857px): stays centred instead of pinning left.
+    expect(scrollLeftForAxisFraction(start, 857, 600, 64)).toEqual({
+      clamped: false,
+      scrollLeft: 129,
+    })
+    // Widened back until the page fits again.
+    expect(scrollLeftForAxisFraction(start, 1000, 1000, 64)).toEqual({
+      clamped: true,
+      scrollLeft: 0,
+    })
+  })
+
+  test("preserves an off-centre reading point at the viewport centre across resize and rescale", () => {
+    // 2000px column (1936px content), 800px viewport, panned 400px left of centre (scrollLeft 200).
+    const fraction = horizontalAxisFraction(200, 2000, 800, 64)
+    expect(fraction).toBeCloseTo(-400 / 1936)
+
+    // Same scale, viewport narrowed to 700px -> viewport centre stays at x=600 (250 + 350).
+    expect(scrollLeftForAxisFraction(fraction, 2000, 700, 64)).toEqual({
+      clamped: false,
+      scrollLeft: 250,
+    })
+
+    // Halved content width (968px + 64px padding = 1032px), viewport 700px (overflow 332, centre 166):
+    // proportional offset is -200, which clamps at 0.
+    expect(scrollLeftForAxisFraction(fraction, 1032, 700, 64)).toEqual({
+      clamped: true,
+      scrollLeft: 0,
+    })
+  })
+})
+
+describe("verticalCentreDelta", () => {
+  test("computes the scroll delta that centres a page or spread in the reading bounds", () => {
+    // Page 5 top at 175 (height 636, centre 493) in viewer 0..700 (centre 350) -> scroll down 143.
+    expect(verticalCentreDelta({ height: 636, top: 175 }, { height: 700, top: 0 })).toBe(143)
+    // Already centred with symmetric 32px margins.
+    expect(verticalCentreDelta({ height: 636, top: 32 }, { height: 700, top: 0 })).toBe(0)
+    // Spread above centre inside an inset viewer (top 40, height 600 -> centre 340).
+    expect(verticalCentreDelta({ height: 400, top: 20 }, { height: 600, top: 40 })).toBe(-120)
   })
 })

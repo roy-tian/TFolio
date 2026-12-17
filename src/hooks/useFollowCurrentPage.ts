@@ -37,6 +37,34 @@ type FollowCurrentPageOptions<K> = {
   readySignal?: unknown
 }
 
+export type FollowState<K> = { jump: number; key: K; move: number }
+
+export type FollowDecision<K> =
+  | { action: "ignore" }
+  | { action: "absorb"; next: FollowState<K> }
+  | { action: "scroll"; behavior: ScrollBehavior; next: FollowState<K> }
+
+export function decideFollow<K>(
+  last: FollowState<K> | null,
+  current: FollowState<K>,
+): FollowDecision<K> {
+  if (last === null) {
+    return { action: "scroll", behavior: "instant", next: current }
+  }
+
+  if (last.jump === current.jump && last.move === current.move) {
+    return Object.is(last.key, current.key)
+      ? { action: "ignore" }
+      : { action: "absorb", next: current }
+  }
+
+  if (last.jump === current.jump && Object.is(last.key, current.key)) {
+    return { action: "absorb", next: current }
+  }
+
+  return { action: "scroll", behavior: "smooth", next: current }
+}
+
 /**
  * Follows the active item across a sidebar viewport: instantly on first
  * visible layout, smoothly when the active key changes, and imperatively
@@ -51,23 +79,33 @@ export function useFollowCurrentPage<K>({
   readySignal,
   scroll,
 }: FollowCurrentPageOptions<K>) {
-  const followedRef = useRef<{ jump: number; key: K } | null>(null)
+  const followedRef = useRef<FollowState<K> | null>(null)
   const latestRef = useRef({ active, key, keyForPage, scroll })
 
   useLayoutEffect(() => {
     latestRef.current = { active, key, keyForPage, scroll }
 
-    const last = followedRef.current
-    const jump = currentPage.jumpCount()
-
-    if (!active || (last !== null && Object.is(last.key, key) && last.jump === jump)) {
+    if (!active) {
       return
     }
 
-    const instant = last === null
+    const decision = decideFollow(followedRef.current, {
+      jump: currentPage.jumpCount(),
+      key,
+      move: currentPage.moveCount(),
+    })
 
-    if (scroll(instant ? "instant" : "smooth")) {
-      followedRef.current = { jump, key }
+    if (decision.action === "ignore") {
+      return
+    }
+
+    if (decision.action === "absorb") {
+      followedRef.current = decision.next
+      return
+    }
+
+    if (scroll(decision.behavior)) {
+      followedRef.current = decision.next
     }
   }, [active, currentPage, key, keyForPage, readySignal, scroll])
 
@@ -76,12 +114,25 @@ export function useFollowCurrentPage<K>({
       const state = latestRef.current
       const last = followedRef.current
       const jump = currentPage.jumpCount()
+      const move = currentPage.moveCount()
 
-      if (!state.active || last === null || last.jump === jump) {
+      if (!state.active || last === null) {
         return
       }
 
       const nextKey = state.keyForPage(currentPage.get())
+
+      // A same-key scroll advances no jump, so keep the baseline's `move`
+      // current while the key stays unchanged (e.g., scrolling within one
+      // outline section) — a later structure edit would otherwise mistake that
+      // prior move for a jump to the renumbered key. Leave a changed key's
+      // baseline intact so the layout effect still scrolls on commit.
+      if (last.jump === jump) {
+        if (last.move !== move && Object.is(nextKey, state.key)) {
+          followedRef.current = { ...last, move }
+        }
+        return
+      }
 
       // A key change triggers a React render whose `useLayoutEffect` scrolls
       // once the new active element is committed; only a same-key jump scrolls here.
@@ -90,7 +141,7 @@ export function useFollowCurrentPage<K>({
       }
 
       if (state.scroll("smooth")) {
-        followedRef.current = { jump, key: state.key }
+        followedRef.current = { jump, key: state.key, move }
       }
     })
   }, [currentPage])
@@ -122,13 +173,15 @@ export function useFollowOutlineRow({
 
       const row = nav.querySelector<HTMLElement>("[data-outline-current]")
 
-      if (row) {
-        scrollOutlineRowIntoView(nav, row, behavior)
+      if (!row) {
+        return activeKey === null
       }
+
+      scrollOutlineRowIntoView(nav, row, behavior)
 
       return true
     },
-    [navRef, paused],
+    [activeKey, navRef, paused],
   )
 
   useFollowCurrentPage({

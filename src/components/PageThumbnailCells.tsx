@@ -18,14 +18,16 @@ import { PageSignatureMark } from "@/components/SignatureBadge"
 import { dropEdgeOrigin, SidebarDropEdge } from "@/components/SidebarFileDrop"
 import { useNearViewport } from "@/hooks/useNearViewport"
 import { useSidebarDrop, useSidebarDropPoint } from "@/hooks/useSidebarDrop"
+import { useThumbnailCell } from "@/hooks/useThumbnailCell"
 import type { CarriedPages } from "@/lib/pageCarry"
 import { flowCells } from "@/lib/pageDrag"
 import type { ParkedPreviews } from "@/lib/parkedPreviews"
 import type { PaddingSheet } from "@/lib/padding"
+import { dimensionsForRotation } from "@/lib/pdf"
 import { THUMBNAIL_COLUMN_GAP, THUMBNAIL_GRID_GAP } from "@/lib/sidebar"
 import type { SelectionModifiers } from "@/lib/thumbnailSelection"
 import { cn } from "@/lib/utils"
-import { THUMBNAIL_CAPTION_HEIGHT, THUMBNAIL_WIDTH, thumbnailPaper } from "@/lib/viewMode"
+import { THUMBNAIL_CAPTION_HEIGHT, thumbnailPaper } from "@/lib/viewMode"
 
 // A column shows a handful of pages; keeping pixels further out than a few
 // screens would hold a long document's every preview for one scroll through.
@@ -54,13 +56,21 @@ export function foldedBarKey(firstKey: number) {
     the drag is over the sidebar, a bar where the files would go. What a drop
     does is said in the bar over the pages, where it covers none of them. */
 export function PagesDropTarget({
+  asFiles = true,
   flowRef,
   grid,
+  label,
   slot,
 }: {
+  /** True at a file boundary (adds as separate file(s)); false between two
+      pages of one file (inserts pages into that file). */
+  asFiles?: boolean
   flowRef: RefObject<HTMLOListElement | null>
   /** Whether the pages stand in rows of several, not down one column. */
   grid: boolean
+  /** What a drop does, said over the page grid's foot: the grid has no
+      sidebar foot of its own to say it in. */
+  label?: string
   /** The cell of the flow the files would go in front of, as the pages
       worked it out; the flow's length for after the last. */
   slot: number | null
@@ -70,7 +80,22 @@ export function PagesDropTarget({
   return (
     <SidebarDropEdge>
       {drop === "over" && slot !== null ? (
-        <DropMarker flowRef={flowRef} grid={grid} slot={slot} />
+        <DropMarker asFiles={asFiles} flowRef={flowRef} grid={grid} slot={slot} />
+      ) : null}
+      {label ? (
+        <p
+          className="absolute inset-x-0 bottom-3 grid place-items-center px-3"
+          data-slot="grid-drop-hint"
+        >
+          <span
+            className={cn(
+              "max-w-full truncate rounded-full border bg-background/90 px-3 py-1 text-xs font-medium shadow-sm",
+              drop === "over" ? "text-foreground" : "text-muted-foreground",
+            )}
+          >
+            {label}
+          </span>
+        </p>
       ) : null}
     </SidebarDropEdge>
   )
@@ -80,10 +105,12 @@ export function PagesDropTarget({
     in the drop target's own space. Placed again as the point moves or the
     flow scrolls under it, re-rendering nothing else. */
 function DropMarker({
+  asFiles,
   flowRef,
   grid,
   slot,
 }: {
+  asFiles: boolean
   flowRef: RefObject<HTMLOListElement | null>
   grid: boolean
   slot: number
@@ -91,9 +118,13 @@ function DropMarker({
   // Read for the scroll an edge brings, which moves the cells under it.
   const point = useSidebarDropPoint()
   const markerRef = useRef<HTMLDivElement>(null)
-  const [box, setBox] = useState<{ height: number; left: number; top: number; width: number } | null>(
-    null,
-  )
+  const [box, setBox] = useState<{
+    height: number
+    left: number
+    top: number
+    vertical: boolean
+    width: number
+  } | null>(null)
 
   useLayoutEffect(() => {
     const flow = flowRef.current
@@ -122,58 +153,91 @@ function DropMarker({
     const paper = (cell.querySelector("[data-thumbnail-page]") ?? cell).getBoundingClientRect()
     const origin = dropEdgeOrigin(host)
     const after = slot >= cells.length
+    const heading =
+      !after && asFiles && cell.previousElementSibling?.matches("[data-section-header]")
+        ? cell.previousElementSibling.getBoundingClientRect()
+        : null
 
-    // A folded file's name is a row of its own, whatever stands around it.
-    if (grid && !landing.bar) {
-      const half = parseFloat(style.columnGap) / 2 || 0
-
-      setBox({
-        height: paper.height,
-        left: (after ? edge.right + half : edge.left - half) - origin.left - 1.5,
-        top: paper.top - origin.top,
-        width: 3,
-      })
-    } else {
+    if (heading) {
       const half = parseFloat(style.rowGap) / 2 || 0
 
       setBox({
         height: 3,
+        left: heading.left - origin.left,
+        top: heading.top - half - origin.top - 1.5,
+        vertical: false,
+        width: heading.width,
+      })
+    } else if (grid && !landing.bar) {
+      // A folded file's name is a row of its own, whatever stands around it.
+      const half = parseFloat(style.columnGap) / 2 || 0
+      const thickness = asFiles ? 3 : 2
+
+      setBox({
+        height: paper.height,
+        left: (after ? edge.right + half : edge.left - half) - origin.left - thickness / 2,
+        top: paper.top - origin.top,
+        vertical: true,
+        width: thickness,
+      })
+    } else {
+      const half = parseFloat(style.rowGap) / 2 || 0
+      const thickness = asFiles ? 3 : 2
+
+      setBox({
+        height: thickness,
         left: paper.left - origin.left,
-        top: (after ? edge.bottom + half : edge.top - half) - origin.top - 1.5,
+        top: (after ? edge.bottom + half : edge.top - half) - origin.top - thickness / 2,
+        vertical: false,
         width: paper.width,
       })
     }
-  }, [flowRef, grid, point, slot])
+  }, [asFiles, flowRef, grid, point, slot])
 
   return (
     <div
-      className="absolute rounded-full bg-primary"
+      className={cn(
+        "absolute",
+        asFiles
+          ? "rounded-full bg-primary"
+          : box?.vertical
+            ? "border-l-2 border-dashed border-primary"
+            : "border-t-2 border-dashed border-primary",
+      )}
+      data-drop-mode={asFiles ? "files" : "pages"}
       data-testid="pages-drop-marker"
       hidden={box === null}
       ref={markerRef}
-      style={box ?? undefined}
+      style={
+        box ? { height: box.height, left: box.left, top: box.top, width: box.width } : undefined
+      }
     />
   )
 }
 
 /** Where another document's pages will stand, one hole each, keyed apart from
-    every page; a fragment, so each is a cell of the flow's own. */
+    every page; a fragment, so each is a cell of the flow's own. Turned as
+    this view turns its pages, which the copies take on, not as the source's. */
 export function CarriedHoles({
   carryKey,
+  rotation,
   sizes,
 }: {
   carryKey: string
+  rotation: number
   sizes: CarriedPages["sizes"]
 }) {
+  const { cell } = useThumbnailCell()
+
   return sizes.map((size, index) => {
-    const paper = thumbnailPaper(size)
+    const paper = thumbnailPaper(dimensionsForRotation(rotation, size.width, size.height), cell)
 
     return (
       <li className="relative" data-flip-key={`${carryKey}${index}`} key={index}>
         <div
           style={{
-            height: `calc(${THUMBNAIL_WIDTH}px + ${THUMBNAIL_CAPTION_HEIGHT})`,
-            width: THUMBNAIL_WIDTH,
+            height: `calc(${cell}px + ${THUMBNAIL_CAPTION_HEIGHT})`,
+            width: cell,
           }}
         />
         <DragHole height={paper.height} width={paper.width} />
@@ -189,19 +253,22 @@ export function CarriedHoles({
 export function PaddingCell({
   label,
   onDismiss,
+  rotation,
   sheet,
 }: {
   label: string
   onDismiss: () => void
+  rotation: number
   sheet: PaddingSheet
 }) {
-  const paper = thumbnailPaper(sheet)
+  const { cell } = useThumbnailCell()
+  const paper = thumbnailPaper(dimensionsForRotation(rotation, sheet.width, sheet.height), cell)
 
   return (
     <li className="flex flex-col items-center" data-padding-after={sheet.after}>
       <div
         className="grid place-items-center"
-        style={{ height: THUMBNAIL_WIDTH, width: THUMBNAIL_WIDTH }}
+        style={{ height: cell, width: cell }}
       >
         <HintTooltip label={label}>
           <div
@@ -357,16 +424,22 @@ export function FileHeading({
     above it down one column: shown under the pointer or the keyboard's focus
     only, since a row of plus signs would crowd the pages. */
 function InsertGap({
+  caption,
   grid,
-  label,
   onInsert,
   side,
 }: {
+  caption: number
   grid: boolean
-  label: string
   onInsert: () => void
   side: "before" | "after"
 }) {
+  const { cell } = useThumbnailCell()
+  const { t } = useTranslation()
+  const label = t(side === "before" ? "pageEdit.insertBefore" : "pageEdit.insertAfter", {
+    pageNumber: caption,
+  })
+
   return (
     <div
       // Only the button takes a press: down one column the seam reaches a
@@ -377,7 +450,7 @@ function InsertGap({
         grid
           ? {
               [side === "before" ? "left" : "right"]: -THUMBNAIL_GRID_GAP,
-              height: THUMBNAIL_WIDTH,
+              height: cell,
               top: 0,
               width: THUMBNAIL_GRID_GAP,
             }
@@ -428,6 +501,7 @@ export const PageCell = memo(function PageCell({
   pageWidth,
   parked,
   renderEpoch,
+  rotation,
   signed,
 }: {
   caption: number
@@ -456,17 +530,29 @@ export const PageCell = memo(function PageCell({
   pageWidth: number
   parked: ParkedPreviews
   renderEpoch: number
+  rotation: number
   signed: boolean
 }) {
-  const { t } = useTranslation()
   const itemRef = useRef<HTMLLIElement>(null)
-  const nearView = useNearViewport(itemRef, RETAIN_MARGIN)
+  const nearView = useNearViewport(itemRef, RETAIN_MARGIN, {
+    initiallyNear: parked.has(flipKey),
+    retainHidden: true,
+  })
   const inView = useNearViewport(itemRef, CONTROLS_MARGIN)
   // A focused control stays however far the pages scroll from it: unmounting
   // it would drop keyboard focus back to the start of the document.
   const [focusWithin, setFocusWithin] = useState(false)
-  const paper = thumbnailPaper({ height: pageHeight, width: pageWidth })
+  const { cell } = useThumbnailCell()
+  const paper = thumbnailPaper(dimensionsForRotation(rotation, pageWidth, pageHeight), cell)
   const showControls = inView || focusWithin
+  const focusPaper = useRef(false)
+
+  useLayoutEffect(() => {
+    if (focusPaper.current) {
+      focusPaper.current = false
+      itemRef.current?.querySelector("button")?.focus({ preventScroll: true })
+    }
+  }, [showControls])
 
   // A control hidden or removed under focus may send no blur. Check again as
   // the page leaves the view, where a stale flag would keep its controls.
@@ -475,6 +561,42 @@ export const PageCell = memo(function PageCell({
       setFocusWithin(false)
     }
   }, [focusWithin, inView])
+
+  // Leave the real hit box and tab stop for reveals, drops and keyboard
+  // navigation. Renumbering distant pages then touches no canvas or caption.
+  if (!nearView && !showControls) {
+    return (
+      <li
+        className="relative grid place-items-center"
+        data-cut={isCut ? "" : undefined}
+        data-flip-key={flipKey}
+        ref={itemRef}
+        style={{ gridTemplateRows: `${cell}px ${THUMBNAIL_CAPTION_HEIGHT}`, width: cell }}
+      >
+        <button
+          aria-current={isCurrent ? "page" : undefined}
+          aria-label={label}
+          aria-pressed={isSelected}
+          className={hole ? "block scroll-mt-5 opacity-0" : "block scroll-mt-5 bg-white shadow-md"}
+          data-rotation={rotation}
+          data-thumbnail-page={pageNumber}
+          onClick={(event) =>
+            onSelect(pageNumber, {
+              range: event.shiftKey,
+              toggle: event.ctrlKey || event.metaKey,
+            })
+          }
+          onFocus={() => {
+            focusPaper.current = true
+            setFocusWithin(true)
+          }}
+          style={paper}
+          type="button"
+        />
+        {hole ? <DragHole height={paper.height} width={paper.width} /> : null}
+      </li>
+    )
+  }
 
   return (
     <li
@@ -533,20 +655,21 @@ export const PageCell = memo(function PageCell({
           parked={parked}
           renderEpoch={renderEpoch}
           retainBitmap={nearView}
+          rotation={rotation}
         />
       </div>
       {showControls ? (
         <>
           <InsertGap
+            caption={caption}
             grid={grid}
-            label={t("pageEdit.insertBefore", { pageNumber: caption })}
             onInsert={() => onInsertBlank(pageNumber, "before")}
             side="before"
           />
           {isLast ? (
             <InsertGap
+              caption={caption}
               grid={grid}
-              label={t("pageEdit.insertAfter", { pageNumber: caption })}
               onInsert={() => onInsertBlank(pageNumber, "after")}
               side="after"
             />

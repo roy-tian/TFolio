@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react"
+import { useCallback, useLayoutEffect, useRef, useState } from "react"
 import type { RefObject } from "react"
 import { flushSync } from "react-dom"
 
@@ -6,24 +6,36 @@ import type { CurrentPage } from "@/hooks/useCurrentPage"
 import {
   anchorCorrection,
   anchorOnPage,
+  horizontalAxisFraction,
+  scrollLeftForAxisFraction,
   type ViewportAnchor,
 } from "@/lib/viewportAnchor"
 import type { ViewMode } from "@/lib/viewMode"
 import {
+  centreViewerHorizontally,
+  seekPageTop,
   VIEWER_WILL_MOVE_EVENT,
   viewerLayoutSize,
   viewerReadingBounds,
   viewerSizeCommitted,
   viewerTopInset,
 } from "@/lib/viewerViewport"
+import { CONTENT_PADDING_X } from "@/lib/zoom"
 
 const RESIZE_COMPOSITOR_SETTLE_MS = 150
+
+type PendingScroll = {
+  /** View-mode switches change the horizontal coordinate system (single page vs
+      spread spine) and always re-centre; a returning hidden tab keeps whatever
+      horizontal offset from the column axis it held before hiding. */
+  horizontal: "center" | "preserve"
+  pageNumber: number
+}
 
 type UseViewerViewportOptions = {
   active: boolean
   currentPage: CurrentPage
   restoringRecentView: boolean
-  scrollToPage: (pageNumber: number, behavior?: ScrollBehavior) => void
   viewMode: ViewMode
   viewerRef: RefObject<HTMLElement | null>
 }
@@ -37,7 +49,6 @@ export function useViewerViewport({
   active,
   currentPage,
   restoringRecentView,
-  scrollToPage,
   viewMode,
   viewerRef,
 }: UseViewerViewportOptions) {
@@ -46,20 +57,84 @@ export function useViewerViewport({
   // The mode the last commit actually laid out, so a switch can be told from a
   // re-render — the layout is what strands an offset, not the stored choice.
   const laidOutViewModeRef = useRef(viewMode)
-  // Where the reader was when the viewport last changed size, taken before the
-  // layout that change resolves to, and paid back once it has been made.
+  // Where the reader was vertically when the viewport last changed size, taken
+  // before the layout that change resolves to, and paid back once it is made.
   const resizeAnchorRef = useRef<ViewportAnchor | null>(null)
-  // Where the reader was before the viewer's left edge moved, which only a
-  // warning ahead of the change can catch: the observer sees the moved box.
-  const moveAnchorRef = useRef<ViewportAnchor | null>(null)
+  // Where the viewer's horizontal centre sat relative to the column axis before
+  // any resize (0 when centred, including while fitting without overflow). Kept
+  // continuously across scrolls and layout commits because OS window resizes
+  // and sidebar drags give no pre-layout warning before the browser shifts the
+  // viewport with a stale `scrollLeft`.
+  const horizontalFractionRef = useRef(0)
+  // Snapshot of `horizontalFractionRef` taken when a resize commits, applied in
+  // the layout effect of the resulting render.
+  const resizeHorizontalRef = useRef<number | null>(null)
+  // The `scrollLeft` our own resize/seek correction last wrote, so its async
+  // `scroll` event does not overwrite the unrounded fraction with rounding noise.
+  const lastAppliedScrollLeftRef = useRef<number | null>(null)
   // The last geometry the viewer really had, which a hidden tab keeps.
   const committedSizeRef = useRef({ height: 0, width: 0 })
   // A seek waiting for the layout that can land it; between request and commit
   // the reader's place is that page, not wherever the scroll currently sits.
-  const pendingScrollPageRef = useRef<number | null>(null)
+  const pendingScrollRef = useRef<PendingScroll | null>(null)
   const commitSizeRef = useRef(() => {})
   // Spans the viewer's client box, so it resizes as its scrollbars come and go.
   const clientBoxRef = useRef<HTMLDivElement>(null)
+
+  const applyHorizontalFraction = useCallback(
+    (viewer: HTMLElement, fraction: number) => {
+      const { clamped, scrollLeft } = scrollLeftForAxisFraction(
+        fraction,
+        viewer.scrollWidth,
+        viewer.clientWidth,
+        CONTENT_PADDING_X,
+      )
+
+      if (viewer.scrollLeft !== scrollLeft) {
+        viewer.scrollLeft = scrollLeft
+        lastAppliedScrollLeftRef.current = viewer.scrollLeft
+      }
+
+      if (clamped) {
+        horizontalFractionRef.current = horizontalAxisFraction(
+          viewer.scrollLeft,
+          viewer.scrollWidth,
+          viewer.clientWidth,
+          CONTENT_PADDING_X,
+        )
+      }
+    },
+    [],
+  )
+
+  const syncHorizontal = useCallback(() => {
+    const viewer = viewerRef.current
+
+    if (
+      !viewer ||
+      pendingScrollRef.current !== null ||
+      !viewerSizeCommitted(viewer, committedSizeRef.current)
+    ) {
+      return
+    }
+
+    lastAppliedScrollLeftRef.current = null
+    horizontalFractionRef.current = horizontalAxisFraction(
+      viewer.scrollLeft,
+      viewer.scrollWidth,
+      viewer.clientWidth,
+      CONTENT_PADDING_X,
+    )
+  }, [viewerRef])
+
+  const queueViewModeScroll = useCallback((pageNumber: number) => {
+    pendingScrollRef.current = { horizontal: "center", pageNumber }
+  }, [])
+
+  const hasPendingScroll = useCallback(
+    () => pendingScrollRef.current !== null,
+    [],
+  )
 
   // Ahead of the activation effect below, which commits through what this sets.
   useLayoutEffect(() => {
@@ -91,18 +166,60 @@ export function useViewerViewport({
         : null
     }
 
-    const anchorBeforeMove = () => {
-      moveAnchorRef.current =
-        pendingScrollPageRef.current === null ? readingAnchor() : null
+    const recordHorizontal = () => {
+      if (
+        pendingScrollRef.current !== null ||
+        !viewerSizeCommitted(viewer, committedSizeRef.current)
+      ) {
+        return
+      }
+
+      if (lastAppliedScrollLeftRef.current !== null) {
+        const applied = lastAppliedScrollLeftRef.current
+
+        if (Math.abs(viewer.scrollLeft - applied) < 0.5) {
+          return
+        }
+
+        lastAppliedScrollLeftRef.current = null
+      }
+
+      horizontalFractionRef.current = horizontalAxisFraction(
+        viewer.scrollLeft,
+        viewer.scrollWidth,
+        viewer.clientWidth,
+        CONTENT_PADDING_X,
+      )
+    }
+
+    const handleScroll = () => {
+      if (
+        pendingScrollRef.current !== null ||
+        !viewerSizeCommitted(viewer, committedSizeRef.current)
+      ) {
+        return
+      }
+
+      if (lastAppliedScrollLeftRef.current !== null) {
+        const applied = lastAppliedScrollLeftRef.current
+        lastAppliedScrollLeftRef.current = null
+
+        if (Math.abs(viewer.scrollLeft - applied) < 0.5) {
+          return
+        }
+      }
+
+      horizontalFractionRef.current = horizontalAxisFraction(
+        viewer.scrollLeft,
+        viewer.scrollWidth,
+        viewer.clientWidth,
+        CONTENT_PADDING_X,
+      )
     }
 
     // A hidden tab has no layout box and the observer reports 0x0; committing
     // that loses the reader's place. Hold the last real geometry instead.
     const commitSize = () => {
-      // Spent on the first report after the warning, even one that changes
-      // nothing, so a later unrelated resize cannot land on a stale place.
-      const moveAnchor = moveAnchorRef.current
-      moveAnchorRef.current = null
       const { height, width } = viewerLayoutSize(viewer, true)
 
       if (width <= 0 || height <= 0) {
@@ -117,14 +234,9 @@ export function useViewerViewport({
 
       // Skip the first size, which has no reading position behind it, and any
       // pending seek — a returning tab finds its page its own way.
-      if (committed.width > 0 && pendingScrollPageRef.current === null) {
-        const rect = viewerReadingBounds(viewer)
-
-        // Landed at the moved box's centre, not where it was taken: what the
-        // reader centred stays centred instead of riding the left edge.
-        resizeAnchorRef.current = moveAnchor
-          ? { ...moveAnchor, clientX: rect.left + rect.width / 2, clientY: rect.top }
-          : readingAnchor()
+      if (committed.width > 0 && pendingScrollRef.current === null) {
+        resizeAnchorRef.current = readingAnchor()
+        resizeHorizontalRef.current = horizontalFractionRef.current
       }
 
       if (width !== committed.width) {
@@ -165,10 +277,12 @@ export function useViewerViewport({
       resizeObserver.observe(clientBoxRef.current)
     }
 
-    window.addEventListener(VIEWER_WILL_MOVE_EVENT, anchorBeforeMove)
+    viewer.addEventListener("scroll", handleScroll, { passive: true })
+    window.addEventListener(VIEWER_WILL_MOVE_EVENT, recordHorizontal)
 
     return () => {
-      window.removeEventListener(VIEWER_WILL_MOVE_EVENT, anchorBeforeMove)
+      viewer.removeEventListener("scroll", handleScroll)
+      window.removeEventListener(VIEWER_WILL_MOVE_EVENT, recordHorizontal)
       resizeObserver.disconnect()
       clearTimeout(compositorTimer)
       delete viewer.dataset.resizeCompositing
@@ -179,31 +293,39 @@ export function useViewerViewport({
   // and the reader sees the column change width, not the document jump.
   useLayoutEffect(() => {
     const anchor = resizeAnchorRef.current
+    const horizontal = resizeHorizontalRef.current
     const viewer = viewerRef.current
+
+    resizeAnchorRef.current = null
+    resizeHorizontalRef.current = null
 
     // A queued seek owns the offset instead: it names a page in the layout just
     // made, while the anchor describes one that was never committed.
-    if (!anchor || !viewer || pendingScrollPageRef.current !== null) {
-      resizeAnchorRef.current = null
+    if (!viewer || pendingScrollRef.current !== null) {
       return
     }
 
-    resizeAnchorRef.current = null
-
-    const page = viewer.querySelector<HTMLElement>(
-      `[data-page-number="${anchor.pageNumber}"]`,
-    )
-
-    if (!page) {
-      return
+    if (horizontal !== null) {
+      applyHorizontalFraction(viewer, horizontal)
     }
 
-    const correction = anchorCorrection(anchor, page.getBoundingClientRect())
-    viewer.scrollLeft += correction.left
-    viewer.scrollTop += correction.top
-    // The offset a jump landed at belongs to the old layout.
-    currentPage.reland()
-  }, [viewerHeight, viewerWidth])
+    if (anchor) {
+      const page = viewer.querySelector<HTMLElement>(
+        `[data-page-number="${anchor.pageNumber}"]`,
+      )
+
+      if (page) {
+        const correction = anchorCorrection(anchor, page.getBoundingClientRect())
+
+        if (Math.abs(correction.top) >= 0.5) {
+          viewer.scrollTop = Math.round(viewer.scrollTop + correction.top)
+        }
+
+        // The offset a jump landed at belongs to the old layout.
+        currentPage.reland()
+      }
+    }
+  }, [applyHorizontalFraction, currentPage, viewerHeight, viewerRef, viewerWidth])
 
   useLayoutEffect(() => {
     const viewer = viewerRef.current
@@ -218,7 +340,10 @@ export function useViewerViewport({
       !restoringRecentView &&
       !viewerSizeCommitted(viewer, committedSizeRef.current)
     ) {
-      pendingScrollPageRef.current = currentPage.get()
+      pendingScrollRef.current = {
+        horizontal: "preserve",
+        pageNumber: currentPage.get(),
+      }
     }
 
     // The observer's report lands after the browser paints the old layout: for a
@@ -229,42 +354,60 @@ export function useViewerViewport({
   // For the switch nobody pressed: a merge past a one-page document's spread
   // brings book view back. A seek already queued is the more specific target.
   // Runs ahead of the commit below, which settles the seek this may queue.
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (laidOutViewModeRef.current === viewMode) {
       return
     }
 
     laidOutViewModeRef.current = viewMode
 
-    if (pendingScrollPageRef.current === null) {
-      pendingScrollPageRef.current = currentPage.get()
+    if (pendingScrollRef.current === null) {
+      pendingScrollRef.current = {
+        horizontal: "center",
+        pageNumber: currentPage.get(),
+      }
+    } else {
+      pendingScrollRef.current.horizontal = "center"
     }
   }, [currentPage, viewMode])
 
   // The target exists only once the new layout has mounted, so the scroll waits
   // for the commit — or, for a tab returning to a resized window, the geometry.
-  useEffect(() => {
-    const pendingPage = pendingScrollPageRef.current
+  useLayoutEffect(() => {
+    const pending = pendingScrollRef.current
     const viewer = viewerRef.current
 
-    if (pendingPage === null || !viewer) {
+    if (pending === null || !viewer) {
       return
     }
 
     // The jump reads as a view swap rather than a scroll, so it lands instantly.
-    scrollToPage(pendingPage, "auto")
+    // It keeps the reader's page rather than going to one: the sidebar follows a
+    // `goTo`, and would pull back a column the reader scrolled on.
+    currentPage.reland(pending.pageNumber)
+    seekPageTop(viewer, pending.pageNumber, "auto")
+
+    if (pending.horizontal === "center") {
+      centreViewerHorizontally(viewer)
+      horizontalFractionRef.current = 0
+      lastAppliedScrollLeftRef.current = viewer.scrollLeft
+    } else {
+      applyHorizontalFraction(viewer, horizontalFractionRef.current)
+    }
 
     // The viewer may still be resizing after the seek was measured; hold the
     // page until settled, so the last seek stands.
     if (viewerSizeCommitted(viewer, committedSizeRef.current)) {
-      pendingScrollPageRef.current = null
+      pendingScrollRef.current = null
     }
-  }, [viewerHeight, viewerWidth, viewMode])
+  }, [applyHorizontalFraction, currentPage, viewerHeight, viewerRef, viewerWidth, viewMode])
 
   return {
     clientBoxRef,
     committedSizeRef,
-    pendingScrollPageRef,
+    hasPendingScroll,
+    queueViewModeScroll,
+    syncHorizontal,
     viewerHeight,
     viewerWidth,
   }

@@ -1,4 +1,4 @@
-import { $, $$, browser, expect } from "@wdio/globals"
+import { $, browser, expect } from "@wdio/globals"
 import "@wdio/tauri-service"
 
 import {
@@ -436,6 +436,38 @@ describe("TFolio sidebar pages", () => {
     await browser.waitUntil(async () => (await sidebarWidth()) === 256)
   })
 
+  it("keeps distant pages focusable through renumbering without mounting their canvases", async () => {
+    await openPdfFromDisk("distant.pdf", minimalPdf(120))
+    await $(`${preview(2)} canvas[data-rendered='true']`).waitForExist({ timeout: 30_000 })
+    await pressControl(2, "[data-insert-gap='before']")
+    await $(preview(121)).waitForExist()
+    expect(await $(`${preview(121)} canvas`).isExisting()).toBe(false)
+    await expect($(preview(121))).toHaveAttribute("aria-label", "Go to page 121")
+
+    await $(`${preview(1)} canvas[data-rendered='true']`).waitForExist()
+    const released = await browser.executeAsync(
+      (first: string, last: string, done: (released: boolean) => void) => {
+        const canvas = document.querySelector<HTMLCanvasElement>(`${first} canvas`)!
+        document.querySelector<HTMLElement>(last)!.focus()
+        const check = () => {
+          if (canvas.isConnected) {
+            requestAnimationFrame(check)
+          } else {
+            done(canvas.width === 0 && canvas.height === 0)
+          }
+        }
+        requestAnimationFrame(check)
+      },
+      preview(1),
+      preview(121),
+    )
+    expect(released).toBe(true)
+    await $(`${preview(121)} canvas[data-rendered='true']`).waitForExist({ timeout: 30_000 })
+    expect(await $(preview(121)).isFocused()).toBe(true)
+    await browser.execute(() => (document.activeElement as HTMLElement).click())
+    await browser.waitUntil(async () => (await pageStatus()) === "Page 121 of 121")
+  })
+
   it("keeps the pages in view, and the reader's page, where they stood as its columns change", async () => {
     await openPdfFromDisk("long.pdf", bandedPdf(90))
     await $(`${preview(1)} canvas[data-rendered='true']`).waitForExist({ timeout: 30_000 })
@@ -513,12 +545,11 @@ describe("TFolio sidebar pages", () => {
     await browser.waitUntil(async () => (await pageStatus()) === "Page 5 of 6", {
       timeoutMsg: "the click never went to page 5",
     })
-    // The pages are worked on beside the view they are read in, which keeps
-    // its scale, its turn and its drawing tools: there is no view of the
-    // pages alone to switch to.
+    // Beside the view they are read in, which keeps its scale and its
+    // drawing tools, the pages stay where they are: the grid is a choice.
     await expect($(`${session} [data-slot='zoom-controls']`)).toExist()
     await expect($(`${session} button[aria-label='Highlight text']`)).toBeEnabled()
-    await expect($$(`${session} [aria-label='View mode'] button`)).toBeElementsArrayOfSize(2)
+    await expect($(`${session} [data-slot='page-grid']`)).not.toExist()
   })
 
   it("drags a page across a row of the widened sidebar", async () => {
@@ -864,5 +895,102 @@ describe("TFolio sidebar pages", () => {
       }
     }, session)
     expect(page4Visible).toEqual({ visible: true, width: precedingBefore.width })
+  })
+
+  it("keeps each page's pixels, and names the spread at once, as an edit pairs book view anew", async () => {
+    await seedSettings({ ui: { language: "en", viewMode: "book" } })
+    await refreshApp()
+    await openPdfFromDisk("repaired.pdf", bandedPdf(8))
+    await $(preview(8)).waitForExist({ timeout: 30_000 })
+    await readPage(5)
+    await browser.waitUntil(async () => (await pageStatus()) === "Page 5 of 8")
+    await browser.waitUntil(() =>
+      browser.execute(
+        (scope: string) =>
+          document.querySelector(`${scope} [data-page-number='6'] canvas`)?.getAttribute(
+            "data-rendered",
+          ) === "true",
+        session,
+      ),
+    )
+
+    // Its canvas, and every status the edit shows from here on.
+    await browser.execute((scope: string) => {
+      const watched = window as Window & { __canvas?: Element; __statuses?: string[] }
+      const status = document.querySelector(`${scope} [data-slot='page-status']`)!
+
+      watched.__canvas = document.querySelector(`${scope} [data-page-number='6'] canvas`)!
+      watched.__statuses = []
+      new MutationObserver(() => {
+        watched.__statuses!.push(status.getAttribute("aria-label") ?? "")
+      }).observe(status, { attributeFilter: ["aria-label"] })
+    }, session)
+
+    // Page 1 gone, the pages read move a half spread: old 6 opens the next one.
+    await sidebarPageAction(1, "delete-pages")
+    await browser.waitUntil(async () => (await pageCount()) === 7)
+    await browser.pause(600)
+
+    expect(
+      await browser.execute((scope: string) => {
+        const watched = window as Window & { __canvas?: Element; __statuses?: string[] }
+        const canvas = document.querySelector(`${scope} [data-page-number='5'] canvas`)
+
+        return {
+          same: canvas === watched.__canvas,
+          rendered: canvas?.getAttribute("data-rendered"),
+          statuses: watched.__statuses,
+        }
+      }, session),
+    ).toEqual({ rendered: "true", same: true, statuses: ["Page 3 of 7"] })
+  })
+
+  it("does not jump the thumbnail scroll to the end when adding or deleting earlier pages in a large PDF", async () => {
+    await openPdfFromDisk("large-steady-thumbs.pdf", minimalPdf(60))
+    await $(preview(60)).waitForExist({ timeout: 30_000 })
+
+    // Navigate to the last page so currentPage sits at the end of the document.
+    const pageInput = $("input[aria-label='Page number']")
+    await pageInput.click()
+    await pageInput.setValue("60")
+    await browser.keys("Enter")
+    await browser.waitUntil(async () => (await pageStatus()) === "Page 60 of 60", {
+      timeout: 15_000,
+    })
+    await browser.pause(350)
+
+    // Scroll the thumbnail sidebar back to the top to add/delete near page 2.
+    const thumbScrollTop = () =>
+      browser.execute(
+        (scope: string) =>
+          Math.round(
+            document.querySelector<HTMLElement>(`${scope} [data-thumbnail-scroll-root]`)!
+              .scrollTop,
+          ),
+        activeSidebar,
+      )
+
+    await scrollPagesTo(1)
+    await browser.waitUntil(async () => (await thumbScrollTop()) < 100)
+
+    await sidebarPageAction(2, "insert-blank-before")
+    await browser.waitUntil(async () => (await pageCount()) === 61)
+    await browser.waitUntil(async () => (await pageStatus()) === "Page 61 of 61")
+    await browser.pause(400)
+    expect(await thumbScrollTop()).toBeLessThan(200)
+
+    await sidebarPageAction(2, "delete-pages")
+    await browser.waitUntil(async () => (await pageCount()) === 60)
+    await browser.waitUntil(async () => (await pageStatus()) === "Page 60 of 60")
+    await browser.pause(400)
+    expect(await thumbScrollTop()).toBeLessThan(200)
+
+    // Explicit navigation afterwards still brings the active thumbnail into view.
+    await pageInput.click()
+    await pageInput.setValue("60")
+    await browser.keys("Enter")
+    await browser.waitUntil(async () => (await thumbScrollTop()) > 1000, {
+      timeout: 15_000,
+    })
   })
 })

@@ -77,6 +77,12 @@ export function fileRuns(pages: readonly PdfPageInfo[]): FileRun[] {
   return runs
 }
 
+/** Whether 0-based `at` falls between two files or at either end of the
+    document, rather than among one file's pages. */
+export function isFileBoundary(files: readonly (number | undefined)[], at: number): boolean {
+  return at <= 0 || at >= files.length || files[at - 1] !== files[at]
+}
+
 /** The place between two files nearest `at`, the later on a tie; `files`
     is each place's file, so a document still its own file alone has only
     its two ends. */

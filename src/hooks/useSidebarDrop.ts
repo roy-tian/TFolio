@@ -15,6 +15,11 @@ export type SidebarDrop = "offered" | "over" | null
 
 export const SidebarDropContext = createContext<SidebarDrop>(null)
 
+/** The same for the page grid of the shown tab, a target of its own while it
+    shows: its pages take the files where they are let go. Read by the
+    session, which hands it to the grid as the grid's `SidebarDropContext`. */
+export const PageGridDropContext = createContext<SidebarDrop>(null)
+
 export function useSidebarDrop() {
   return useContext(SidebarDropContext)
 }
@@ -28,8 +33,8 @@ function announceDropPoint() {
   dropPointListeners.forEach((listener) => listener())
 }
 
-/** Where a file drag over the sidebar's pages or files stands, in CSS pixels;
-    null off them, where the files would go to the end. */
+/** Where a file drag over the sidebar's pages or files, or the page grid,
+    stands, in CSS pixels; null off them, where the files would go to the end. */
 export function setSidebarDropPoint(point: { x: number; y: number } | null) {
   if (point?.x === dropPoint?.x && point?.y === dropPoint?.y) {
     return
@@ -54,6 +59,64 @@ export function subscribeSidebarDropPoint(listener: () => void) {
 
 export function useSidebarDropPoint() {
   return useSyncExternalStore(subscribeSidebarDropPoint, () => dropPoint)
+}
+
+/** How a drop at 0-based `at` among the sidebar's pages will land: as separate
+    file(s) at a file boundary, or as pages joining the enclosing file. */
+export type SidebarFileDropLanding = {
+  asFiles: boolean
+  at: number
+}
+
+let sidebarDropLanding: SidebarFileDropLanding | null = null
+const sidebarDropLandingListeners = new Set<() => void>()
+
+export function setSidebarFileDropLanding(next: SidebarFileDropLanding | null) {
+  if (next?.asFiles === sidebarDropLanding?.asFiles && next?.at === sidebarDropLanding?.at) {
+    return
+  }
+
+  sidebarDropLanding = next
+  sidebarDropLandingListeners.forEach((listener) => listener())
+}
+
+export function useSidebarFileDropLanding() {
+  return useSyncExternalStore(
+    (listener) => {
+      sidebarDropLandingListeners.add(listener)
+
+      return () => {
+        sidebarDropLandingListeners.delete(listener)
+      }
+    },
+    () => sidebarDropLanding,
+  )
+}
+
+let draggedFileCount = 0
+const draggedFileCountListeners = new Set<() => void>()
+
+/** Openable files in the current OS drag, read on `enter`; 0 when none/unknown. */
+export function setDraggedFileCount(count: number) {
+  if (count === draggedFileCount) {
+    return
+  }
+
+  draggedFileCount = count
+  draggedFileCountListeners.forEach((listener) => listener())
+}
+
+export function useDraggedFileCount() {
+  return useSyncExternalStore(
+    (listener) => {
+      draggedFileCountListeners.add(listener)
+
+      return () => {
+        draggedFileCountListeners.delete(listener)
+      }
+    },
+    () => draggedFileCount,
+  )
 }
 
 /** While files are held near the top or bottom of one of the sidebar's lists,

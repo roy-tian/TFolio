@@ -1170,6 +1170,8 @@ export function useAnnotations({
       index: number,
       pageCount: number,
       files: {
+        /** True when dropped between two pages of one file, joining it as pages. */
+        asPages?: boolean
         /** Told of each file as it goes in. */
         onProgress: Channel<SourceProgress>
         options: FileOptions
@@ -1198,6 +1200,7 @@ export function useAnnotations({
             sources.reduce((total, source) => total + source.pages, 0),
             index,
             pageCount,
+            files.asPages,
           )
 
           if (!planned) {

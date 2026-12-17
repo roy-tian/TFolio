@@ -5,7 +5,7 @@ import type { AnnotationTool } from "@/components/AnnotationToolbar"
 import { fileNameFromPath } from "@/lib/pdf"
 import { isMacOS } from "@/lib/platform"
 import type { RecentFile } from "@/lib/recentFiles"
-import type { ViewMode } from "@/lib/viewMode"
+import type { ShownView } from "@/lib/viewMode"
 
 export const MENU_ACTION_EVENT = "menu://action"
 
@@ -70,6 +70,7 @@ export type MacMenuStaticLabels = {
   quitApp: string
   recentEmpty: string
   rect: string
+  rotateView: string
   save: string
   saveAll: string
   saveAs: string
@@ -80,6 +81,7 @@ export type MacMenuStaticLabels = {
   singlePage: string
   split: string
   textNote: string
+  thumbnails: string
   tools: string
   view: string
   watermark: string
@@ -110,7 +112,8 @@ export type MacMenuFlags = {
   hasDocument: boolean
   saveAsOnly: boolean
   typingTarget: boolean
-  viewMode: ViewMode | null
+  /** The page grid lies over the reading view: its tools and fits are off. */
+  viewMode: ShownView | null
   zoomCanIn: boolean
   zoomCanOut: boolean
 }
@@ -136,7 +139,7 @@ export type DocumentMenuState = {
   redoLabel: string
   saveAsOnly: boolean
   undoLabel: string
-  viewMode: ViewMode
+  viewMode: ShownView
   zoomCanIn: boolean
   zoomCanOut: boolean
 }
@@ -179,6 +182,7 @@ export function buildMacMenuStaticLabels(t: TFunction): MacMenuStaticLabels {
     quitApp: t("menu.quitApp", { app: appName }),
     recentEmpty: t("menu.recentEmpty"),
     rect: t("annotate.rect"),
+    rotateView: t("statusBar.rotateView"),
     save: t("annotate.save"),
     saveAll: t("menu.saveAll"),
     saveAs: t("menu.saveAs"),
@@ -189,6 +193,7 @@ export function buildMacMenuStaticLabels(t: TFunction): MacMenuStaticLabels {
     singlePage: t("statusBar.viewModeSingle"),
     split: t("splitExport.menuLabel"),
     textNote: t("annotate.textNote"),
+    thumbnails: t("statusBar.viewModeGrid"),
     tools: t("menu.tools"),
     view: t("menu.view"),
     watermark: t("menu.watermarkMenu"),

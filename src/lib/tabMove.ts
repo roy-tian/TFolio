@@ -110,9 +110,13 @@ export async function fetchWindowRects(): Promise<WindowRect[]> {
     it owns are what keep the document's dirty state, its export-only refusals,
     and annotation deletion answering as they did where it came from. */
 export type MovedTabSeed = {
+  /** Whether the page grid lay over its reading view: the grid is a tab's
+      own, and goes where the tab goes. */
+  grid: boolean
   history: AnnotationHistory
   marks: [entryId: number, markIds: number[]][]
   viewMode: ViewMode
+  viewRotation: number
 }
 
 /** Everything a tab is, beyond its document's engine state: what the strip
@@ -152,6 +156,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function isNumber(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value)
+}
+
+// Layout swaps a page's sides only at exactly 90 and 270.
+function isQuarterTurn(value: unknown): value is number {
+  return value === 0 || value === 90 || value === 180 || value === 270
 }
 
 function isMarks(value: unknown): value is MovedTabSeed["marks"] {
@@ -205,7 +214,8 @@ export function parseMovedTabPayload(value: unknown): MovedTabPayload | null {
     !isNumber(seed.history.savedId) ||
     (seed.history.saved !== null && !isRecord(seed.history.saved)) ||
     !isMarks(seed.marks) ||
-    !isViewMode(seed.viewMode)
+    !isViewMode(seed.viewMode) ||
+    !isQuarterTurn(seed.viewRotation)
   ) {
     return null
   }
@@ -222,9 +232,11 @@ export function parseMovedTabPayload(value: unknown): MovedTabPayload | null {
     saveRequired: value.saveRequired === true,
     savable: value.savable === true,
     seed: {
+      grid: seed.grid === true,
       history: seed.history as unknown as AnnotationHistory,
       marks: seed.marks,
       viewMode: seed.viewMode,
+      viewRotation: seed.viewRotation,
     },
   }
 

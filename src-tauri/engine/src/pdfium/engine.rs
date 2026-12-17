@@ -52,9 +52,10 @@ pub(super) const POINTS_PER_INCH: f32 = 72.0;
 const MIN_RENDER_WIDTH: i32 = 64;
 const MAX_RENDER_WIDTH: i32 = 4096;
 const MAX_RENDER_HEIGHT: i32 = 4096;
-// Thumbnails are decorative navigation targets, never read at full size, so they
-// get a much tighter ceiling than a full page render.
-const MAX_THUMBNAIL_WIDTH: i32 = 512;
+// Thumbnails are navigation targets, never read at full size, so they get a much
+// tighter ceiling than a full page render: the page grid's largest cell (480 CSS
+// pixels) on a display of twice the density.
+const MAX_THUMBNAIL_WIDTH: i32 = 1024;
 // Each quad is a PDFium call made under the lock every render waits on, and no
 // page has this many runs of text.
 const MAX_HIGHLIGHT_QUADS: usize = 8192;
@@ -119,6 +120,8 @@ fn rect_in_display_space(
 
 struct OpenDocument {
     document: PdfDocument<'static>,
+    /// Shares the PDFium reader's bytes while they still reflect every edit.
+    clean_snapshot: Option<DocumentSnapshot>,
     /// Position -> stable page id. Ids are never reused within a session,
     /// which is what lets every id-keyed map below survive structure operations.
     page_ids: Vec<u64>,
@@ -263,6 +266,7 @@ impl OpenDocument {
     }
 
     fn content_changed(&mut self) {
+        self.clean_snapshot = None;
         self.loaded_len = None;
         self.content_version += 1;
         self.compress_cache = None;
@@ -634,9 +638,8 @@ impl PdfiumEngine {
         let bytes_len = bytes.len() as u64;
         let had_header = io::has_pdf_header(&bytes);
         let mut documents = self.lock_documents()?;
-        let document = self
-            .pdfium
-            .load_pdf_from_byte_vec(bytes, None)
+        let (document, clean_snapshot) = DocumentSnapshot::new(bytes)
+            .load(self.pdfium)
             .map_err(|error| io::open_error(had_header, error))?;
         let DocumentLayout {
             num_pages,
@@ -661,6 +664,7 @@ impl PdfiumEngine {
             id,
             OpenDocument {
                 document,
+                clean_snapshot,
                 marks: HashMap::new(),
                 merged_page_ids,
                 needs_compaction: false,
@@ -1278,6 +1282,7 @@ mod raster;
 mod sections;
 mod signature_flatten;
 mod signatures;
+mod snapshot;
 mod text_runs;
 mod watermark_preview;
 
@@ -1293,6 +1298,7 @@ use page_ops::{page_index, PageStash};
 use raster::RawBitmap;
 pub use sections::{FileOptions, PdfPaddingSheet, PdfSection};
 use signatures::OpenedFile;
+use snapshot::DocumentSnapshot;
 
 #[cfg(test)]
 mod tests;

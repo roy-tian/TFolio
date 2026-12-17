@@ -1,7 +1,6 @@
-use std::{
-    path::{Path, PathBuf},
-    sync::Arc,
-};
+#[cfg(not(feature = "e2e"))]
+use std::path::Path;
+use std::{path::PathBuf, sync::Arc};
 
 use tauri::{
     ipc::{Channel, InvokeBody, Request, Response},

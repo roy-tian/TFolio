@@ -373,6 +373,9 @@ export function useMacMenu({
           case "view-book":
             handlers.activeSession()?.setViewMode("book")
             return
+          case "view-grid":
+            handlers.activeSession()?.showGrid()
+            return
           case "view-zoom-in":
             handlers.activeSession()?.zoom("in")
             return
@@ -387,6 +390,9 @@ export function useMacMenu({
             return
           case "view-zoom-fit-page":
             handlers.activeSession()?.zoomFit("fit-page")
+            return
+          case "view-rotate":
+            handlers.activeSession()?.rotateView()
             return
           default:
             break

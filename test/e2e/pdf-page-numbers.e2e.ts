@@ -136,8 +136,16 @@ describe("TFolio page numbers", () => {
     // With no stored style it opens on the mirrored choice.
     const preview = $("[data-testid='page-numbers-preview']")
     const automatic = $("//button[normalize-space()='Automatic']")
+    const fixedLeft = $("//button[normalize-space()='Fixed left']")
     const fixedCenter = $("//button[normalize-space()='Fixed center']")
     const fixedRight = $("//button[normalize-space()='Fixed right']")
+    const sampleCenterX = () =>
+      browser.execute(() => {
+        const rect = document
+          .querySelector("[data-testid='page-numbers-sample']")!
+          .getBoundingClientRect()
+        return rect.left + rect.width / 2
+      })
     // Layout height rather than getBoundingClientRect: the dialog's zoom-in-95
     // open animation scales client rects for 100 ms after mount.
     const measureHeights = () =>
@@ -159,14 +167,25 @@ describe("TFolio page numbers", () => {
     expect(autoHeights.dialog).toBeGreaterThan(0)
     expect(autoHeights.preview).toBeGreaterThan(0)
 
-    await fixedCenter.click()
+    await fixedLeft.click()
+    await expect(fixedLeft).toHaveAttribute("aria-pressed", "true")
     await browser.waitUntil(
       async () => (await preview.getText()).includes("Every page"),
       { timeout: 15_000, timeoutMsg: "the fixed place never went back to one sheet" },
     )
     expect(await preview.getText()).not.toContain("Even pages")
+    const leftHeights = await measureHeights()
+    expect(leftHeights).toEqual(autoHeights)
+    const leftX = await sampleCenterX()
+
+    await fixedCenter.click()
+    await expect(fixedCenter).toHaveAttribute("aria-pressed", "true")
+    const centerText = await preview.getText()
+    expect(centerText).toContain("Every page")
+    expect(centerText).not.toContain("Even pages")
     const centerHeights = await measureHeights()
     expect(centerHeights).toEqual(autoHeights)
+    const centerX = await sampleCenterX()
 
     await fixedRight.click()
     await expect(fixedRight).toHaveAttribute("aria-pressed", "true")
@@ -175,6 +194,10 @@ describe("TFolio page numbers", () => {
     expect(rightText).not.toContain("Even pages")
     const rightHeights = await measureHeights()
     expect(rightHeights).toEqual(autoHeights)
+    const rightX = await sampleCenterX()
+
+    expect(leftX).toBeLessThan(centerX)
+    expect(centerX).toBeLessThan(rightX)
 
     await automatic.click()
     await browser.waitUntil(
@@ -202,7 +225,12 @@ describe("TFolio page numbers", () => {
         return (field ? element.closest("[data-slot='field']")! : element)
           .getBoundingClientRect().toJSON()
       }
+      const toggleGroup = document.querySelector(
+        "[data-testid='page-numbers-dialog'] [data-slot='toggle-group']",
+      )!
       return {
+        toggleGroup: toggleGroup.getBoundingClientRect().toJSON(),
+        toggleField: toggleGroup.closest("[data-slot='field']")!.getBoundingClientRect().toJSON(),
         range: rect("page-numbers-range"),
         start: rect("page-numbers-start"),
         blanks: rect("page-numbers-blank-pages", true),
@@ -211,6 +239,7 @@ describe("TFolio page numbers", () => {
         checkbox: rect("page-numbers-smart-color"),
       }
     })
+    expect(layout.toggleGroup.right).toBeLessThanOrEqual(layout.toggleField.right + 1)
     expect(Math.abs(layout.range.width - layout.start.width)).toBeLessThan(1)
     expect(Math.abs(layout.blanks.width - layout.smart.width)).toBeLessThan(1)
     expect(Math.abs(layout.blanks.top - layout.smart.top)).toBeLessThan(1)

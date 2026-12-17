@@ -10,6 +10,7 @@ import {
   House,
   LoaderCircle,
   Plus,
+  RefreshCw,
   SquareX,
   X,
 } from "lucide-react"
@@ -40,26 +41,33 @@ import { useNativeDropdown } from "@/hooks/useNativeDropdown"
 import { useSidebarSized } from "@/hooks/useSidebar"
 import type { AppendOffer } from "@/hooks/usePageCarry"
 import {
+  buildTabMenuItems,
+  canReloadTab,
   HOME_TAB_ID,
   panelElementId,
+  runTabMenuAction,
   tabElementId,
   tabIdForKey,
   type OtherTabs,
   type TabId,
+  type TabMenuActions,
 } from "@/lib/documentTabs"
 import { TAB_SPRING_MS } from "@/lib/pageCarry"
-import { popupNativeContextMenu, type NativeContextMenuItem } from "@/lib/nativeMenu"
+import { popupNativeContextMenu } from "@/lib/nativeMenu"
 import { signatureMark, type PdfSignatures } from "@/lib/pdf"
 import { isMacOS } from "@/lib/platform"
 import { shortcuts } from "@/lib/shortcuts"
 import { cn } from "@/lib/utils"
 
 export type DocumentTabItem = {
+  /** The image or Word file a converted tab came from, while it has no PDF path. */
+  convertedFrom?: string
   dirty: boolean
   /** Intact signatures mark a tab still bound to the signed file it opened. */
   document: { signatures: PdfSignatures }
   id: number
   name: string
+  path: string
   saving?: boolean
 }
 
@@ -93,6 +101,8 @@ type DocumentTabsProps = {
   onTabDragMove?: (name: string | null, point: { x: number; y: number }) => void
   /** The context menu's ask: the tab becomes a window of its own. */
   onMoveToNewWindow?: (documentId: number) => void
+  /** Reads the tab's backing file from disk again, replacing it in place. */
+  onReload?: (documentId: number) => void
   opening: boolean
   tabs: DocumentTabItem[]
 }
@@ -249,6 +259,7 @@ export function DocumentTabs({
   onTabDropOutside,
   onTabDragMove,
   onMoveToNewWindow,
+  onReload,
   opening,
   tabs,
 }: DocumentTabsProps) {
@@ -423,6 +434,27 @@ export function DocumentTabs({
                 const divided = !selected && previousId !== activeId
                 const wayOffset = drag?.cellOffsets[index] ?? 0
                 const mark = signatureMark(tab.document.signatures)
+                const hasSourceFile = Boolean(tab.path || tab.convertedFrom)
+                const canReload = canReloadTab(tab)
+                const reloadHint = !hasSourceFile
+                  ? t("tabs.reloadNoFile")
+                  : tab.saving
+                    ? t("annotate.savingHint")
+                    : undefined
+                const menuActions: TabMenuActions = {
+                  canCloseOthers: tabs.length > 1,
+                  canCloseRight: index < tabs.length - 1,
+                  canReload,
+                  name: tab.name,
+                  onClose: () => onClose(tab.id),
+                  onCloseAll,
+                  onCloseOthers: () => onCloseOthers(tab.id, "all"),
+                  onCloseRight: () => onCloseOthers(tab.id, "right"),
+                  onMoveToNewWindow: onMoveToNewWindow
+                    ? () => onMoveToNewWindow(tab.id)
+                    : undefined,
+                  onReload: onReload ? () => onReload(tab.id) : undefined,
+                }
 
                 return (
                   <ContextMenu disabled={macOS} key={tab.id}>
@@ -457,61 +489,11 @@ export function DocumentTabs({
                               ? (event) => {
                                   event.preventDefault()
 
-                                  const items: NativeContextMenuItem[] = [
-                                    {
-                                      kind: "item",
-                                      id: "tab-move-new-window",
-                                      label: t("tabs.moveToNewWindow"),
-                                    },
-                                    { kind: "separator" },
-                                    {
-                                      kind: "item",
-                                      id: "tab-close",
-                                      label: t("tabs.close", { name: tab.name }),
-                                    },
-                                  ]
-
-                                  if (tabs.length > 1) {
-                                    items.push({
-                                      kind: "item",
-                                      id: "tab-close-others",
-                                      label: t("tabs.closeOthers"),
-                                    })
-                                  }
-
-                                  if (index < tabs.length - 1) {
-                                    items.push({
-                                      kind: "item",
-                                      id: "tab-close-right",
-                                      label: t("tabs.closeToRight"),
-                                    })
-                                  }
-
-                                  if (tabs.length > 1) {
-                                    items.push({
-                                      kind: "item",
-                                      id: "tab-close-all",
-                                      label: t("tabs.closeAll"),
-                                    })
-                                  }
-
-                                  void popupNativeContextMenu(items).then((chosen) => {
-                                    switch (chosen) {
-                                      case "tab-move-new-window":
-                                        onMoveToNewWindow?.(tab.id)
-                                        break
-                                      case "tab-close":
-                                        onClose(tab.id)
-                                        break
-                                      case "tab-close-others":
-                                        onCloseOthers(tab.id, "all")
-                                        break
-                                      case "tab-close-right":
-                                        onCloseOthers(tab.id, "right")
-                                        break
-                                      case "tab-close-all":
-                                        onCloseAll()
-                                        break
+                                  void popupNativeContextMenu(
+                                    buildTabMenuItems(menuActions, t),
+                                  ).then((chosen) => {
+                                    if (chosen) {
+                                      runTabMenuAction(chosen, menuActions)
                                     }
                                   })
                                 }
@@ -619,6 +601,19 @@ export function DocumentTabs({
                     ) : null}
                     </ContextMenuTrigger>
                     <ContextMenuContent>
+                      <HintTooltip label={reloadHint} side="right">
+                        <ContextMenuItem
+                          // A disabled item is `pointer-events: none`, which would
+                          // leave the tooltip with no hover to open on.
+                          className="data-disabled:pointer-events-auto data-disabled:cursor-not-allowed"
+                          data-action="tab-reload"
+                          disabled={!canReload}
+                          onClick={() => onReload?.(tab.id)}
+                        >
+                          <RefreshCw />
+                          {t("tabs.reload")}
+                        </ContextMenuItem>
+                      </HintTooltip>
                       <ContextMenuItem
                         data-action="tab-move-new-window"
                         onClick={() => onMoveToNewWindow?.(tab.id)}

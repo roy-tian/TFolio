@@ -1,6 +1,7 @@
 import {
   forwardRef,
   useCallback,
+  useContext,
   useEffect,
   useImperativeHandle,
   useLayoutEffect,
@@ -52,6 +53,7 @@ import type { AskSignatures } from "@/hooks/useSignaturePrompt"
 import { useThumbnailSelection } from "@/hooks/useThumbnailSelection"
 import { useDocumentSearch } from "@/hooks/useDocumentSearch"
 import { useEraserTool } from "@/hooks/useEraserTool"
+import { useGridSize } from "@/hooks/useGridSize"
 import { useHighlightTool } from "@/hooks/useHighlightTool"
 import { useSelectionPageText } from "@/hooks/useSelectionPageText"
 import { useTextDragSelection } from "@/hooks/useTextDragSelection"
@@ -59,8 +61,14 @@ import { usePageNumbers } from "@/hooks/usePageNumbers"
 import { useRecentView } from "@/hooks/useRecentView"
 import { useRectTool } from "@/hooks/useRectTool"
 import { useSidebar, useSidebarSized } from "@/hooks/useSidebar"
+import {
+  PageGridDropContext,
+  SidebarDropContext,
+  type SidebarFileDropLanding,
+} from "@/hooks/useSidebarDrop"
 import { useTextNoteTool } from "@/hooks/useTextNoteTool"
 import { useTextSelectAll } from "@/hooks/useTextSelectAll"
+import { ThumbnailCellContext } from "@/hooks/useThumbnailCell"
 import { useThumbnailPageOps } from "@/hooks/useThumbnailPageOps"
 import { useViewerViewport } from "@/hooks/useViewerViewport"
 import { useWatermark } from "@/hooks/useWatermark"
@@ -79,6 +87,7 @@ import {
   storeRectStyle,
   storeTextNoteStyle,
 } from "@/lib/annotationStyles"
+import { rotateFraction, unrotateFraction } from "@/lib/annotationGeometry"
 import {
   followPage,
   movesPages,
@@ -110,7 +119,7 @@ import { e2eOverride } from "@/lib/e2e"
 import { createSingleFlightGate } from "@/lib/fileDialogGate"
 import { historyAction } from "@/lib/historyAction"
 import type { DocumentMenuState } from "@/lib/nativeMenu"
-import { fileMoveOrder, foldedAway, nearestFileEdge } from "@/lib/pageSections"
+import { fileMoveOrder, foldedAway, isFileBoundary, nearestFileEdge } from "@/lib/pageSections"
 import {
   answerSourceSignatures,
   endFilesProgress,
@@ -128,6 +137,7 @@ import {
 import {
   exportFailureNotice,
   fileNameFromPath,
+  JUMP_ARRIVAL_MS,
   type FileOptions,
   type PdfDocumentInfo,
   type PdfExportOutcome,
@@ -135,6 +145,7 @@ import {
   type PdfStructureUpdate,
   type SignatureDecision,
 } from "@/lib/pdf"
+import { turnView } from "@/lib/pageRotation"
 import { ParkedPreviews } from "@/lib/parkedPreviews"
 import { isMacOS } from "@/lib/platform"
 import type {
@@ -160,6 +171,8 @@ import {
 } from "@/lib/viewMode"
 import { isNoteWorthKeeping } from "@/lib/textNoteDraft"
 import {
+  pageOrSpread,
+  seekPageTop,
   viewerColumnAxis,
   viewerReadingBounds,
   viewerSizeCommitted,
@@ -191,6 +204,8 @@ export type DocumentSessionHandle = {
       also counts work still running, which no save can. */
   hasUnsavedChangesNow: () => boolean
   hasUnsavedWorkNow: () => boolean
+  /** Whether a save or edit operation is currently running on this document. */
+  isBusyNow: () => boolean
   /** Whether a save could only write a copy, never the document's own file. */
   isCopyOnlyNow: () => boolean
   /** Whether a write to disk is currently in flight for this document. */
@@ -202,7 +217,13 @@ export type DocumentSessionHandle = {
   openSearch: () => void
   openSplit: () => void
   openWatermark: () => void
+  /** Whether the page grid lies over the reading view, which a tab put in
+      this one's place keeps showing. */
+  gridShownNow: () => boolean
+  /** Turns the view, never the file, as the status bar's button does. */
+  rotateView: () => void
   setViewMode: (mode: ViewMode) => void
+  showGrid: () => void
   toggleTool: (tool: Exclude<AnnotationTool, null>) => void
   zoomFit: (preset: "fit-width" | "fit-page") => void
   rememberViewNow: () => Promise<void>
@@ -223,7 +244,9 @@ export type DocumentSessionHandle = {
   stopLayerWork: () => void
   /** Files added as files of their own where they were let go, a point on
       screen over the sidebar's pages or the outline's files, or at the end. */
-  addFiles: (paths: string[], point?: { x: number; y: number }) => void
+  /** Let go at `point` (CSS pixels), among the grid's pages (`onGrid`) or
+      the sidebar's list, else at the end. */
+  addFiles: (paths: string[], point?: { x: number; y: number }, onGrid?: boolean) => void
   redo: () => void
   selectAll: () => void
   undo: () => void
@@ -243,6 +266,9 @@ type DocumentSessionProps = {
   /** Whether this app-created document has yet to be written to its first
       file. It remains unsaved even before the reader makes another edit. */
   initialSaveRequired?: boolean
+  /** The page grid, kept by a tab put in the place of one that showed it; a
+      document opened afresh shows its reading view. */
+  initialGrid?: boolean
   /** A path-backed document's last reading view. */
   initialRecentView?: RecentPdfView
   /** Overrides the stored preference: a tab moved from another window keeps
@@ -282,6 +308,9 @@ type DocumentSessionProps = {
 
 const NO_FILES: ReadonlySet<number> = new Set()
 const SLOW_SAVE_NOTICE_MS = 400
+// A scroll this recent means the view is still moving: a smooth scroll fires
+// one each frame, and the edit's own work may hold a few back.
+const GLIDING_MS = 100
 
 function closePdf(documentId: number) {
   void invoke("close_pdf", { documentId }).catch(() => undefined)
@@ -296,6 +325,7 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
       document: openedDocument,
       ensureSourceSignatures,
       fileName,
+      initialGrid = false,
       initialRecentView,
       initialSaveRequired = false,
       initialViewMode,
@@ -360,6 +390,9 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
           Math.max(openedDocument.numPages, 1),
         ),
       ),
+    )
+    const [viewRotation, setViewRotation] = useState(
+      () => movedSeed?.viewRotation ?? 0,
     )
     const [imageExportOpen, setImageExportOpen] = useState(false)
     const [splitOpen, setSplitOpen] = useState(false)
@@ -438,6 +471,9 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
 
     const bookApplies = hasBookSpread(pdfDocument.numPages)
     const viewMode = effectiveViewMode(preferredViewMode, pdfDocument.numPages)
+    const preferredViewModeRef = useRef(preferredViewMode)
+
+    preferredViewModeRef.current = preferredViewMode
     // The blank pages a Save As will add, shown where it puts them.
     const padding = pdfDocument.padding ?? NO_PADDING
     // Where the page being read stood before an edit: blanks above it coming
@@ -446,6 +482,25 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
     // Left alone, the kept scroll offsets would show another page, or slide a
     // zoomed one off centre; the view holds it there instead.
     const editScrollPlanRef = useRef<StructureScrollPlan | null>(null)
+    // When the view last moved: a jump still gliding as an edit lands finishes
+    // on its page, where holding the line it passed would stop it short.
+    const viewerScrolledAtRef = useRef(Number.NEGATIVE_INFINITY)
+
+    useEffect(() => {
+      const viewer = viewerRef.current
+
+      if (!viewer) {
+        return
+      }
+
+      const scrolled = () => {
+        viewerScrolledAtRef.current = performance.now()
+      }
+
+      viewer.addEventListener("scroll", scrolled, { passive: true })
+
+      return () => viewer.removeEventListener("scroll", scrolled)
+    }, [])
 
     useLayoutEffect(() => {
       const plan = editScrollPlanRef.current
@@ -457,52 +512,75 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
         return
       }
 
-      if (plan.kind === "snap") {
-        const page = viewer.querySelector<HTMLElement>(
-          `[data-page-number="${plan.reading}"]`,
-        )
+      const land = (first: boolean) => {
+        let moved = false
 
-        if (!page) {
-          return
+        if (plan.kind === "snap") {
+          const page = viewer.querySelector<HTMLElement>(
+            `[data-page-number="${plan.reading}"]`,
+          )
+
+          if (!page) {
+            return moved
+          }
+
+          const target = pageOrSpread(page)
+          const scrollMarginTop =
+            Number.parseFloat(getComputedStyle(target).scrollMarginTop) || 0
+          const deltaTop =
+            target.getBoundingClientRect().top -
+            scrollMarginTop -
+            viewerReadingBounds(viewer).top
+
+          // Unconditional assignment stops an in-flight smooth jump before it
+          // settles past the moved target page.
+          if (first || Math.abs(deltaTop) >= 0.5) {
+            viewer.scrollTop = Math.round(viewer.scrollTop + deltaTop)
+            moved = true
+          }
+
+          return moved
         }
 
-        const target = page.closest<HTMLElement>("[data-book-spread]") ?? page
-        const scrollMarginTop =
-          Number.parseFloat(getComputedStyle(target).scrollMarginTop) || 0
-        const deltaTop =
-          target.getBoundingClientRect().top -
-          scrollMarginTop -
-          viewerReadingBounds(viewer).top
+        const page = viewer.querySelector<HTMLElement>(
+          `[data-page-number="${plan.anchor.pageNumber}"]`,
+        )
 
-        // Unconditional assignment stops an in-flight smooth jump before it
-        // settles past the moved target page.
-        viewer.scrollTop = Math.round(viewer.scrollTop + deltaTop)
+        if (page) {
+          const correction = editAnchorCorrection(
+            plan.anchor,
+            page.getBoundingClientRect(),
+            viewerColumnAxis(viewer),
+          )
+
+          // In whole pixels, none for under half of one: WebKit drops a scroll
+          // offset's fraction, so each edit would carry the view a pixel further
+          // the same way.
+          if (Math.abs(correction.left) >= 0.5) {
+            viewer.scrollLeft = Math.round(viewer.scrollLeft + correction.left)
+            moved = true
+          }
+
+          if (Math.abs(correction.top) >= 0.5) {
+            viewer.scrollTop = Math.round(viewer.scrollTop + correction.top)
+            moved = true
+          }
+        }
+
+        return moved
+      }
+
+      if (!land(true)) {
         return
       }
 
-      const page = viewer.querySelector<HTMLElement>(
-        `[data-page-number="${plan.anchor.pageNumber}"]`,
-      )
+      // Chromium gives a smooth scroll the assignment cut short (a jump still
+      // arriving, a wheel's glide) one more step on the next frame, past the
+      // line held: land again after it.
+      const frame = requestAnimationFrame(() => land(false))
 
-      if (page) {
-        const correction = editAnchorCorrection(
-          plan.anchor,
-          page.getBoundingClientRect(),
-          viewerColumnAxis(viewer),
-        )
-
-        // In whole pixels, none for under half of one: WebKit drops a scroll
-        // offset's fraction, so each edit would carry the view a pixel further
-        // the same way.
-        if (Math.abs(correction.left) >= 0.5) {
-          viewer.scrollLeft = Math.round(viewer.scrollLeft + correction.left)
-        }
-
-        if (Math.abs(correction.top) >= 0.5) {
-          viewer.scrollTop = Math.round(viewer.scrollTop + correction.top)
-        }
-      }
-    }, [padding, pdfDocument.pages])
+      return () => cancelAnimationFrame(frame)
+    }, [padding, pdfDocument.pages, viewRotation])
 
     // An edit replaces the outline wholesale. Deriving what is shown, rather
     // than switching the sidebar, lets the undo that restores bookmarks restore it.
@@ -519,9 +597,25 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
     const sizeColumn = useSidebarSized()
     const thumbnailsRef = useRef<PageThumbnailsHandle>(null)
     const filesTreeRef = useRef<FileSectionsTreeHandle>(null)
+    // The page grid lies over the reading view, which stays laid out beneath
+    // it, so leaving the grid finds the reader's place where it was.
+    const [gridShown, setGridShown] = useState(() => movedSeed?.grid ?? initialGrid)
+    const gridShownRef = useRef(gridShown)
+    const gridLayerRef = useRef<HTMLDivElement>(null)
+    const gridDrop = useContext(PageGridDropContext)
+    const gridSize = useGridSize(gridLayerRef, active && gridShown)
+    const gridSizeRef = useRef(gridSize)
+    const gridCell = useMemo(
+      () => ({ cell: gridSize.size, renderCell: gridSize.renderSize }),
+      [gridSize.renderSize, gridSize.size],
+    )
+
+    gridShownRef.current = gridShown
+    gridSizeRef.current = gridSize
     // Either panel shows for any document, whatever it holds: which one is
-    // how the reader laid the window out.
-    const sidebarPanel = sidebar.panel
+    // how the reader laid the window out. While the grid shows the pages, the
+    // sidebar keeps to the outline, the reader's choice left standing.
+    const sidebarPanel = gridShown ? "bookmarks" : sidebar.panel
     // The files whose pages the sidebar folds away under their names: the
     // tab's own, kept while the sidebar shows something else.
     const [foldedFiles, setFoldedFiles] = useState<ReadonlySet<number>>(NO_FILES)
@@ -530,15 +624,8 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
 
     const scrollToPage = useCallback(
       (pageNumber: number, behavior: ScrollBehavior = "smooth") => {
-        const page = viewerRef.current?.querySelector<HTMLElement>(
-          `[data-page-number="${pageNumber}"]`,
-        )
-
         currentPage.goTo(pageNumber)
-        // A spread centres its pages, so the shorter one's top sits below the
-        // row's: seeking it would cut off the top of the taller one.
-        const target = page?.closest<HTMLElement>("[data-book-spread]") ?? page
-        target?.scrollIntoView({ behavior, block: "start" })
+        seekPageTop(viewerRef.current, pageNumber, behavior)
       },
       [currentPage],
     )
@@ -547,14 +634,15 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
       active,
       currentPage,
       restoringRecentView,
-      scrollToPage,
       viewMode,
       viewerRef,
     })
     const {
       clientBoxRef,
       committedSizeRef,
-      pendingScrollPageRef,
+      hasPendingScroll,
+      queueViewModeScroll,
+      syncHorizontal,
       viewerHeight,
       viewerWidth,
     } = viewport
@@ -563,7 +651,7 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
       contentHeight: Math.max(0, viewerHeight - CONTENT_PADDING_Y),
       contentWidth: Math.max(0, viewerWidth - CONTENT_PADDING_X),
       currentPage,
-      disabled: !active,
+      disabled: !active || gridShown,
       initialZoom: initialRecentView
         ? {
             ...initialRecentView.zoom,
@@ -576,14 +664,18 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
       padding,
       pages: pdfDocument.pages,
       viewMode,
+      viewRotation,
       viewerRef,
     })
-    // The previews are where pages are chosen while they show; hiding them
-    // lets go of what was chosen.
-    const thumbnailsShown = sidebar.mode !== "hidden" && sidebarPanel === "thumbnails"
-    // The clipboard and select-all keys are the pages' while focus is in the
-    // sidebar's column: elsewhere they are the text's, as they always were.
-    const [pageKeys, setThumbnailsFocused] = useState(false)
+    // The previews are where pages are chosen while they show, across the grid
+    // or down the sidebar; hiding them lets go of what was chosen.
+    const thumbnailsShown =
+      gridShown || (sidebar.mode !== "hidden" && sidebarPanel === "thumbnails")
+    // The clipboard and select-all keys are the pages' while the grid shows,
+    // or while focus is in the sidebar's column: elsewhere they are the
+    // text's, as they always were.
+    const [thumbnailsFocused, setThumbnailsFocused] = useState(false)
+    const pageKeys = gridShown || thumbnailsFocused
     const thumbnailSelection = useThumbnailSelection({
       active: active && thumbnailsShown,
       currentPage,
@@ -1159,9 +1251,16 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
               const firstVisiblePage = firstVisibleElement
                 ? Number(firstVisibleElement.dataset.pageNumber)
                 : null
+              const jump = currentPage.jump
+              const now = performance.now()
+              // Only the jump's own arrival glides on to its page: a scroll the
+              // reader starts later, the jump still held, reads on from it.
               const jumpPage =
-                currentPage.jump && currentPage.jump.landedTop === null
-                  ? currentPage.jump.page
+                jump &&
+                (jump.landedTop === null ||
+                  (now - jump.since < JUMP_ARRIVAL_MS &&
+                    now - viewerScrolledAtRef.current < GLIDING_MS))
+                  ? jump.page
                   : null
               const plan = planStructureScroll({
                 axisX: viewerColumnAxis(viewer),
@@ -1225,11 +1324,22 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
           parkedPreviews.want(
             change?.stashId === undefined ? [] : (identity.parked.get(change.stashId) ?? []),
           )
-          currentPage.renumbered(
-            reading ??
-              Math.min(Math.max(currentPage.get(), 1), Math.max(1, update.numPages)),
-            editScrollPlanRef.current !== null,
-          )
+          const followed =
+            reading ?? Math.min(Math.max(currentPage.get(), 1), Math.max(1, update.numPages))
+          const held = editScrollPlanRef.current !== null
+          // Unless a jump holds that page, the tracker names a spread by its
+          // first page: one the edit paired anew on the right would show its
+          // own number for a moment.
+          const named =
+            (currentPage.jump !== null && held) ||
+            effectiveViewMode(preferredViewModeRef.current, update.numPages) !== "book"
+              ? followed
+              : (spreadPagesOf(
+                  sheetSpreads(sheetsOf(update.numPages, update.padding ?? NO_PADDING)),
+                  followed,
+                )[0] ?? followed)
+
+          currentPage.renumbered(named, held)
           clearThumbnailSelection()
           // The page numbers on the clipboard now name other pages — unless this
           // is the paste's own insert, which says how far they slid.
@@ -1307,6 +1417,11 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
           return
         }
 
+        // A key may still name one; the grid has no page to draw on.
+        if (gridShownRef.current) {
+          return
+        }
+
         if (tool === "eraser") {
           setActiveTool(tool)
           return
@@ -1364,15 +1479,18 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
     const addingFilesRef = useRef(false)
     const [filesPickerGate] = useState(createSingleFlightGate)
 
-    /** Files read from disk, added as files of their own in front of the
-        page `slot` pages in, or at the end; signed ones wait for the reader's
+    /** Files read from disk, added in front of `target.at` (as files of their
+        own at a file boundary, or as pages joining the enclosing file between
+        two pages of one file), or at the end; signed ones wait for the reader's
         word on their signatures, as a new file made of their pages would. */
     const addFiles = useCallback(
-      async (paths: string[], slot?: number | null) => {
+      async (paths: string[], target?: SidebarFileDropLanding | null) => {
         if (paths.length === 0) {
           return
         }
 
+        const slot = target?.at
+        const intendedAsFiles = target?.asFiles ?? true
         // By key, as pages are followed through edits: a read may take
         // minutes, and an edit landing meanwhile renumbers the pages.
         const beforeKey =
@@ -1411,26 +1529,29 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
             return
           }
 
+          const currentSections = current.pages.map((page) => page.section)
           const keyed =
             beforeKey === undefined ? -1 : thumbnailIdentityRef.current.keys.indexOf(beforeKey)
-          // A paste in front of that page meanwhile joins its file, which the
-          // files would then part: they go to the nearest edge between files.
+          // A boundary drop stays on a file edge even if a paste landed ahead
+          // of that page while the files were read; an interior drop follows it.
           const before =
             keyed < 0
               ? -1
-              : nearestFileEdge(
-                  current.pages.map((page) => page.section),
-                  keyed,
-                )
+              : intendedAsFiles
+                ? nearestFileEdge(currentSections, keyed)
+                : keyed
+          const first = before < 0 ? current.numPages + 1 : before + 1
+          const asFiles = before < 0 || isFileBoundary(currentSections, before)
           const landed = await annotations.insertFiles(
             read.flatMap((info) =>
               info.id === undefined
                 ? []
                 : [{ id: info.id, pages: info.pages.length, title: fileNameFromPath(info.path) }],
             ),
-            before < 0 ? current.numPages + 1 : before + 1,
+            first,
             current.numPages,
             {
+              asPages: !asFiles,
               onProgress: joinProgress(notices, read.length),
               options: storedFileOptions(),
               ownTitle: fileName,
@@ -1445,11 +1566,14 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
           // At the end, or wherever they were let go, they may be out of
           // sight: said, chosen, and shown where they landed.
           if (landed === true) {
-            const first = before < 0 ? current.numPages + 1 : before + 1
             const added = read.filter((info) => info.id !== undefined)
             const pages = added.reduce((total, info) => total + info.pages.length, 0)
 
-            notice.raise("filesAdded", { values: { at: first, count: added.length } })
+            if (asFiles) {
+              notice.raise("filesAdded", { values: { at: first, count: added.length } })
+            } else {
+              notice.raise("filesInsertedPages", { values: { at: first, count: pages } })
+            }
             showLanded(Array.from({ length: pages }, (_, offset) => first + offset))
           }
 
@@ -1661,6 +1785,7 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
     const finishTextDrag = useTextDragSelection({
       enabled: textSelectable,
       pages: pdfDocument.pages,
+      viewRotation,
       viewerRef,
     })
 
@@ -1679,6 +1804,7 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
       opacity: HIGHLIGHT_OPACITY,
       pages: pdfDocument.pages,
       selectable: textSelectable,
+      viewRotation,
       viewerRef,
     })
 
@@ -1688,6 +1814,7 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
       onCommit: annotations.commit,
       pages: pdfDocument.pages,
       style: rectStyle,
+      viewRotation,
       viewerRef,
     })
 
@@ -1696,6 +1823,7 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
       active: active && erasing,
       onErase: annotations.eraseAt,
       pages: pdfDocument.pages,
+      viewRotation,
       viewerRef,
     })
 
@@ -1706,6 +1834,7 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
       suspended: !active,
       pages: pdfDocument.pages,
       style: textNoteStyle,
+      viewRotation,
       viewerRef,
     })
 
@@ -1740,12 +1869,14 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
         unfontedEdit !== null
       )
     }, [annotations, textNote.draft?.text, unfontedEdit])
+    const { hasPendingWorkNow, isSavingNow } = annotations
+    const isBusyNow = useCallback(
+      () => isSavingNow() || hasPendingWorkNow(),
+      [hasPendingWorkNow, isSavingNow],
+    )
     const hasUnsavedWorkNow = useCallback(
-      () =>
-        annotations.isSavingNow() ||
-        hasUnsavedChangesNow() ||
-        annotations.hasPendingWorkNow(),
-      [annotations, hasUnsavedChangesNow],
+      () => isBusyNow() || hasUnsavedChangesNow(),
+      [hasUnsavedChangesNow, isBusyNow],
     )
 
     // Shown only once a save runs long, as its notice is: a quick one would
@@ -1880,12 +2011,17 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
         return
       }
 
+      // Kept against the upright page: only a moved tab brings its turn along.
+      const turned = rotateFraction(
+        { x: position.fractionX, y: position.fractionY },
+        viewRotation,
+      )
       const correction = anchorCorrection(
         {
           clientX: viewerRect.left + viewerRect.width / 2,
           clientY: viewerRect.top,
-          fractionX: position.fractionX,
-          fractionY: position.fractionY,
+          fractionX: turned.x,
+          fractionY: turned.y,
           pageNumber: position.pageNumber,
         },
         pageRect,
@@ -1899,9 +2035,26 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
       active,
       restoringRecentView,
       viewMode,
+      viewRotation,
       viewerHeight,
       viewerWidth,
       zoom.scale,
+    ])
+
+    // Keep the resize anchor's horizontal offset aligned with non-resize commits
+    // (zoom, view rotation, page/padding edits, recent-view restore) even when
+    // `scrollLeft` stayed put while `scrollWidth` changed.
+    useLayoutEffect(() => {
+      if (!restoringRecentView) {
+        syncHorizontal()
+      }
+    }, [
+      padding,
+      pdfDocument.pages,
+      restoringRecentView,
+      syncHorizontal,
+      viewRotation,
+      zoom.zoomRequest,
     ])
 
     // A view this document was opened in rather than chosen in is not the
@@ -1955,8 +2108,9 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
       pdfDocument.pages,
     )
 
+    // Over the page grid the keys scroll the grid, not the view beneath it.
     useEffect(() => {
-      if (!active) {
+      if (!active || gridShown) {
         return
       }
 
@@ -2013,19 +2167,83 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
       return () => {
         document.removeEventListener("keydown", handlePageTurn)
       }
-    }, [active, currentPage, padding, pdfDocument.numPages, scrollToPage, viewMode])
+    }, [active, currentPage, gridShown, padding, pdfDocument.numPages, scrollToPage, viewMode])
+
+    // The view's turn reshapes every page as a page's own turn reshapes one:
+    // the page being read holds its line, and the column its axis, the same way.
+    const turnTheView = useCallback(() => {
+      const viewer = viewerRef.current
+
+      // The grid shows the pages as the file has them.
+      if (gridShownRef.current) {
+        return
+      }
+
+      const bounds = viewer ? viewerReadingBounds(viewer) : null
+      const reading = currentPage.get()
+      const box = viewer
+        ?.querySelector<HTMLElement>(`[data-page-number="${reading}"]`)
+        ?.getBoundingClientRect()
+      // Mid-seek the page is off screen, and the jump lands again instead.
+      const anchor =
+        viewer && bounds && box && box.bottom > bounds.top && box.top < bounds.bottom
+          ? editAnchor(reading, box, bounds.top, viewerColumnAxis(viewer))
+          : null
+
+      editScrollPlanRef.current = anchor ? { anchor, kind: "anchor", reading } : null
+      setViewRotation(turnView)
+      currentPage.reland()
+    }, [currentPage])
 
     // Each mode stacks pages to a different height, so the kept offset would land
     // somewhere unrelated; queued here, ahead of the next render's layout effects.
+    // A mode the reader picks shows the reading view; one the app gives up for
+    // them (`keepGrid`) leaves the grid where it is.
     const changeViewMode = useCallback(
-      (mode: ViewMode) => {
-        if (mode !== viewMode) {
-          pendingScrollPageRef.current = currentPage.get()
+      (mode: ViewMode, keepGrid = false) => {
+        if (effectiveViewMode(mode, pdfDocument.numPages) !== viewMode) {
+          queueViewModeScroll(currentPage.get())
+        }
+
+        if (!keepGrid) {
+          setGridShown(false)
         }
 
         setPreferredViewMode(mode)
       },
-      [currentPage, viewMode],
+      [currentPage, pdfDocument.numPages, queueViewModeScroll, viewMode],
+    )
+
+    // Asked for by the reader, the grid takes the keyboard's focus as it
+    // shows, so the arrows and Delete act on its pages at once.
+    const focusGridRef = useRef(false)
+    // Focused only once the commit lifts `inert`, which refuses focus until then.
+    const focusViewerRef = useRef(false)
+    const setSearchOpen = search.setSearchOpen
+
+    // A search's matches show in the reading view, out of sight under the grid.
+    // Closed without `closeSearch`, whose refocus of its trigger would take the
+    // keys from the grid.
+    const showGrid = useCallback(() => {
+      if (gridShownRef.current) {
+        return
+      }
+
+      setActiveTool(null)
+      setSearchOpen(false)
+      focusGridRef.current = true
+      setGridShown(true)
+    }, [setSearchOpen])
+
+    // Back to the reading view the grid lay over, on the page asked for, and
+    // the keys with it: the grid's focus goes as it unmounts.
+    const openFromGrid = useCallback(
+      (pageNumber: number) => {
+        setGridShown(false)
+        scrollToPage(pageNumber, "auto")
+        focusViewerRef.current = true
+      },
+      [scrollToPage],
     )
 
     // The reader widened the sidebar to half the window or more: what it leaves
@@ -2037,14 +2255,31 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
     useLayoutEffect(() => {
       giveUpBookRef.current = () => {
         if (active && viewMode === "book") {
-          changeViewMode("single")
+          changeViewMode("single", true)
         }
       }
     })
 
     useEffect(() => onWidenedToHalf(() => giveUpBookRef.current()), [onWidenedToHalf])
 
-    const openSearch = search.openSearch
+    useLayoutEffect(() => {
+      if (gridShown && focusGridRef.current) {
+        focusGridRef.current = false
+        gridLayerRef.current
+          ?.querySelector<HTMLElement>("[data-slot='page-grid']")
+          ?.focus({ preventScroll: true })
+      } else if (!gridShown && focusViewerRef.current) {
+        focusViewerRef.current = false
+        viewerRef.current?.focus({ preventScroll: true })
+      }
+    }, [gridShown])
+
+    // A search shows its matches in the reading view.
+    const openSearchNow = search.openSearch
+    const openSearch = useCallback(() => {
+      setGridShown(false)
+      openSearchNow()
+    }, [openSearchNow])
 
     const { queueRecentView, rememberViewNow: flushAndRememberView } = useRecentView({ recentPath })
 
@@ -2061,7 +2296,7 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
         zoom.zoomPreviewing ||
         viewerWidth <= 0 ||
         viewerHeight <= 0 ||
-        pendingScrollPageRef.current !== null ||
+        hasPendingScroll() ||
         !viewer
       ) {
         return null
@@ -2101,10 +2336,17 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
         return null
       }
 
+      // The turn is not stored, so a reopened file shows upright: keep the
+      // spot against the upright page, or it would land elsewhere on it.
+      const upright = unrotateFraction(
+        { x: anchor.fractionX, y: anchor.fractionY },
+        viewRotation,
+      )
+
       return {
         position: {
-          fractionX: anchor.fractionX,
-          fractionY: anchor.fractionY,
+          fractionX: upright.x,
+          fractionY: upright.y,
           pageNumber: anchor.pageNumber,
         },
         viewMode: preferredViewMode,
@@ -2113,11 +2355,13 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
     }, [
       active,
       currentPage,
+      hasPendingScroll,
       pdfDocument.pages,
       preferredViewMode,
       restoringRecentView,
       recentPath,
       viewMode,
+      viewRotation,
       viewerHeight,
       viewerWidth,
       zoom.zoomPreviewing,
@@ -2165,16 +2409,20 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
         recentView: sampleCurrentView(),
         saveRequired: saveRequiredRef.current,
         seed: {
+          grid: gridShown,
           history: annotationsSeed.history,
           marks: annotationsSeed.marks,
           viewMode: preferredViewMode,
+          viewRotation,
         },
       }
     }, [
       annotations,
+      gridShown,
       preferredViewMode,
       sampleCurrentView,
       textNote.draft?.text,
+      viewRotation,
     ])
 
     useEffect(() => {
@@ -2403,9 +2651,9 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
         redoLabel,
         saveAsOnly,
         undoLabel,
-        viewMode,
-        zoomCanIn: zoom.canZoomIn,
-        zoomCanOut: zoom.canZoomOut,
+        viewMode: gridShown ? "grid" : viewMode,
+        zoomCanIn: gridShown ? gridSize.canGrow : zoom.canZoomIn,
+        zoomCanOut: gridShown ? gridSize.canShrink : zoom.canZoomOut,
       })
     }, [
       active,
@@ -2416,6 +2664,9 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
       annotations.nextUndo,
       bookApplies,
       canSave,
+      gridShown,
+      gridSize.canGrow,
+      gridSize.canShrink,
       onMenuStateChange,
       openedDocument.id,
       saveAsOnly,
@@ -2453,13 +2704,17 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
     useImperativeHandle(
       ref,
       () => ({
-        // Whichever of the two lists shows: the pages, or the outline's files.
-        addFiles: (paths, point) =>
+        // Whichever of the two lists the sidebar shows: the pages, or the
+        // outline's files. While the grid shows the pages, they are the
+        // grid's, and only a drop on it lands among them.
+        addFiles: (paths, point, onGrid = false) =>
           void addFiles(
             paths,
             point &&
-              (thumbnailsRef.current?.fileDropSlot(point) ??
-                filesTreeRef.current?.fileDropSlot(point)),
+              (onGrid
+                ? thumbnailsRef.current?.fileDropSlot(point)
+                : ((gridShownRef.current ? null : thumbnailsRef.current?.fileDropSlot(point)) ??
+                  filesTreeRef.current?.fileDropSlot(point))),
           ),
         addFilesFromPicker: () => void chooseFiles(),
         appendCarriedPages: (carried) => pageOpsRef.current.appendCarriedPages(carried),
@@ -2467,10 +2722,12 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
         dismissNoteFont: clearNoteFontOffer,
         ensureSignatures,
         fetchNoteFont: () => void fetchNoteFont(),
+        gridShownNow: () => gridShownRef.current,
         hasUnsavedChangesNow,
         hasUnsavedWorkNow,
+        isBusyNow,
         isCopyOnlyNow,
-        isSavingNow: annotations.isSavingNow,
+        isSavingNow,
         openCompress: () => setCompressOpen(true),
         openExportImages: () => setImageExportOpen(true),
         openFitA4: () => setA4Open(true),
@@ -2484,12 +2741,14 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
           }
         },
         rememberViewNow,
+        rotateView: turnTheView,
         save: saveDocument,
         saveAs: () => void exportPdf(),
         saveFromKey,
         saveForClose,
         selectAll,
         setViewMode: changeViewMode,
+        showGrid,
         stopLayerWork: () => {
           layerStoppingRef.current = true
           void annotations.cancelOperation()
@@ -2501,9 +2760,18 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
             undoStep()
           }
         },
-        // A key leaves the eye on the page, far from the bar's readout.
+        // A key leaves the eye on the page, far from the bar's readout. Over
+        // the grid, the keys size its cells.
         zoom: (action) => {
-          if (action === "in") {
+          if (gridShownRef.current) {
+            const cells = gridSizeRef.current
+
+            if (action === "actual-size") {
+              cells.reset()
+            } else {
+              cells.step(action === "in" ? 1 : -1)
+            }
+          } else if (action === "in") {
             zoom.zoomIn({ announce: true })
           } else if (action === "out") {
             zoom.zoomOut({ announce: true })
@@ -2511,7 +2779,11 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
             zoom.applyPreset("actual-size", { announce: true })
           }
         },
-        zoomFit: (preset) => zoom.applyPreset(preset, { announce: true }),
+        zoomFit: (preset) => {
+          if (!gridShownRef.current) {
+            zoom.applyPreset(preset, { announce: true })
+          }
+        },
       }),
       [
         activeTool,
@@ -2526,8 +2798,9 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
         fetchNoteFont,
         hasUnsavedChangesNow,
         hasUnsavedWorkNow,
+        isBusyNow,
         isCopyOnlyNow,
-        annotations.isSavingNow,
+        isSavingNow,
         openPageNumbersDialog,
         openWatermarkDialog,
         redoStep,
@@ -2537,7 +2810,9 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
         saveFromKey,
         openSearch,
         selectAll,
+        showGrid,
         snapshotForMove,
+        turnTheView,
         undoStep,
         zoom.applyPreset,
         zoom.zoomIn,
@@ -2560,16 +2835,38 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
     }
 
     // A press goes to its page and lets an overlay sidebar go; a key stays,
-    // since the sidebar is where its next press is read.
+    // since the sidebar is where its next press is read. Beside the grid,
+    // the view beneath goes to the page, which the grid follows and chooses.
+    const selectThumbnailPage = thumbnailSelection.select
     const navigateFromSidebar = useCallback(
       (pageNumber: number, stay = false) => {
-        scrollToPage(pageNumber)
+        if (gridShownRef.current) {
+          const current = documentRef.current
+          const { foldedFiles: folded } = pagesShownRef.current
+
+          scrollToPage(pageNumber, "auto")
+
+          // A page folded under its file's name is never chosen unseen.
+          if (
+            !current ||
+            !foldedAway(current.pages, pageNumber, folded, (current.sections?.length ?? 0) > 1)
+          ) {
+            selectThumbnailPage(pageNumber, { range: false, toggle: false })
+          }
+        } else {
+          scrollToPage(pageNumber)
+        }
 
         if (!stay) {
           sidebar.dismiss()
         }
       },
-      [scrollToPage, sidebar],
+      [scrollToPage, selectThumbnailPage, sidebar],
+    )
+    // Across the grid the view beneath is out of sight: no glide to watch.
+    const navigateInGrid = useCallback(
+      (pageNumber: number) => scrollToPage(pageNumber, "auto"),
+      [scrollToPage],
     )
 
     const carry = usePageCarryContext()
@@ -2603,6 +2900,50 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
         onPaste: (side) => pastePages(place(side), section),
         onRotate: (degrees) => rotateOnePage(pageNumber, degrees),
       }
+    }
+
+    // Down the sidebar or across the grid, never both at once: the sidebar
+    // keeps to the outline while the grid shows.
+    const pageThumbnails = {
+      active,
+      busy: annotations.isBusy,
+      canPaste: canPastePages,
+      currentPage,
+      cutPages: cutThumbnailPages,
+      documentId: pdfDocument.id,
+      fileOptions: pdfDocument.fileOptions,
+      foldedFiles,
+      isEditingNow: annotations.isStructureBusyNow,
+      onCopyPages: pageClipboard.copyPages,
+      onCutPages: pageClipboard.cutPages,
+      onDeletePage: deleteThumbnailPage,
+      onExtractPages: extractPages,
+      onFileOptionsChange: changeFileOptions,
+      onFocusChange: setThumbnailsFocused,
+      onFoldFiles: foldFiles,
+      onInsertBlankPage: insertBlankPage,
+      onInsertCarriedPages: insertCarriedPages,
+      onMenuPage: menuThumbnailPage,
+      onPastePages: pastePages,
+      onRemoveFile: removeSection,
+      onRenameFile: renameSection,
+      onReorderPages: reorderPages,
+      onRotatePage: rotateOnePage,
+      onRotatePages: rotateThumbnailPages,
+      // Stable across renders, unlike a wrapper, so the memoised
+      // previews skip the session's every re-render.
+      onSelectPage: thumbnailSelection.select,
+      onSelectPages: thumbnailSelection.selectGroup,
+      padding,
+      pages: pdfDocument.pages,
+      parkedPreviews,
+      ref: thumbnailsRef,
+      renderEpochs: annotations.renderEpochs,
+      reveal,
+      sections,
+      selectedPages: thumbnailSelection.selectedPages,
+      thumbnailKeys,
+      viewRotation,
     }
 
     const appMenu = (
@@ -2663,6 +3004,7 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
           searchOpen={search.searchOpen}
           tool={{
             activeTool,
+            drawingApplies: !gridShown,
             highlightColor,
             onHighlightColorChange: changeHighlightColor,
             onPageNumbers: openPageNumbersDialog,
@@ -2684,10 +3026,11 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
                   ? t("sidebar.dropFilesAtEnd")
                   : t("sidebar.dropFiles")
               }
+              followLanding={sidebarPanel === "thumbnails"}
               onClick={() => void chooseFiles()}
             />
           }
-          switcher={<SidebarPanelSwitch panel={sidebarPanel} />}
+          switcher={<SidebarPanelSwitch panel={sidebarPanel} thumbnailsApply={!gridShown} />}
         >
           {sidebarPanel === "bookmarks" && severalFiles ? (
             <FileSectionsTree
@@ -2736,47 +3079,7 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
               rootKey={outlineFile ? sectionOutlineKey(outlineFile.id) : undefined}
             />
           ) : (
-            <PageThumbnails
-              active={active}
-              busy={annotations.isBusy}
-              canPaste={canPastePages}
-              currentPage={currentPage}
-              cutPages={cutThumbnailPages}
-              documentId={pdfDocument.id}
-              fileOptions={pdfDocument.fileOptions}
-              foldedFiles={foldedFiles}
-              isEditingNow={annotations.isStructureBusyNow}
-              onCopyPages={pageClipboard.copyPages}
-              onCutPages={pageClipboard.cutPages}
-              onDeletePage={deleteThumbnailPage}
-              onExtractPages={extractPages}
-              onFileOptionsChange={changeFileOptions}
-              onFocusChange={setThumbnailsFocused}
-              onFoldFiles={foldFiles}
-              onInsertBlankPage={insertBlankPage}
-              onInsertCarriedPages={insertCarriedPages}
-              onMenuPage={menuThumbnailPage}
-              onNavigate={navigateFromSidebar}
-              onPastePages={pastePages}
-              onRemoveFile={removeSection}
-              onRenameFile={renameSection}
-              onReorderPages={reorderPages}
-              onRotatePage={rotateOnePage}
-              onRotatePages={rotateThumbnailPages}
-              // Stable across renders, unlike a wrapper, so the memoised
-              // previews skip the session's every re-render.
-              onSelectPage={thumbnailSelection.select}
-              onSelectPages={thumbnailSelection.selectGroup}
-              padding={padding}
-              pages={pdfDocument.pages}
-              parkedPreviews={parkedPreviews}
-              ref={thumbnailsRef}
-              renderEpochs={annotations.renderEpochs}
-              reveal={reveal}
-              sections={sections}
-              selectedPages={thumbnailSelection.selectedPages}
-              thumbnailKeys={thumbnailKeys}
-            />
+            <PageThumbnails {...pageThumbnails} onNavigate={navigateFromSidebar} />
           )}
         </AppSidebar>
 
@@ -2872,6 +3175,7 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
                   className="pdf-scroll-viewport overlay-scroll-viewport workspace-background relative w-full overflow-auto outline-none"
                   data-pdf-scroll-root
                   data-tool-cursor={toolCursor}
+                  inert={gridShown}
                   ref={viewerRef}
                   tabIndex={-1}
                 />
@@ -2906,6 +3210,7 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
                 textSelectAll={textSelectAll.selectedAll}
                 textSelectionDragging={highlightTool.selectionDragging}
                 viewMode={viewMode}
+                viewRotation={viewRotation}
                 viewerWidth={viewerWidth}
                 zoomPreviewing={zoom.zoomPreviewing}
                 zoomRequest={zoom.zoomRequest}
@@ -2913,9 +3218,37 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
             </ViewerMenu>
             <OverlayScrollbars viewportRef={viewerRef} />
             <ZoomIndicator flash={zoom.zoomAnnouncement} percent={zoom.zoomPercent} />
+            {gridShown ? (
+              <div
+                className="workspace-background absolute inset-0 z-10"
+                data-page-grid-layer
+                ref={gridLayerRef}
+              >
+                {/* Files held over the grid are its own drop, not the
+                    sidebar's. */}
+                <SidebarDropContext.Provider value={active ? gridDrop : null}>
+                  <ThumbnailCellContext.Provider value={gridCell}>
+                    <PageThumbnails
+                      {...pageThumbnails}
+                      home="grid"
+                      onNavigate={navigateInGrid}
+                      onOpen={openFromGrid}
+                      // The grid is where pages are turned for good, and shows
+                      // them as the file has them: a turn of the view here would
+                      // pass for one a save keeps.
+                      viewRotation={0}
+                    />
+                  </ThumbnailCellContext.Provider>
+                </SidebarDropContext.Provider>
+              </div>
+            ) : null}
             <ViewerControls
               bookApplies={bookApplies}
+              gridShown={gridShown}
+              gridSize={gridSize}
               onChangeViewMode={changeViewMode}
+              onRotate={turnTheView}
+              onShowGrid={showGrid}
               page={{
                 count: pdfDocument.numPages,
                 current: currentPage,
@@ -2929,7 +3262,7 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
 
         {/* Outside the viewer's scroll box, in the screen space it positions
             itself against — inside, it would scroll away with the page it is on. */}
-        {textNote.draft && pdfDocument.pages[textNote.draft.pageNumber - 1] ? (
+        {!gridShown && textNote.draft && pdfDocument.pages[textNote.draft.pageNumber - 1] ? (
           <TextNoteEditor
             draft={textNote.draft}
             editorRef={textNote.editorRef}
@@ -2939,6 +3272,7 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
             onTextChange={textNote.setText}
             page={pdfDocument.pages[textNote.draft.pageNumber - 1]!}
             preparing={textNote.preparing}
+            rotation={viewRotation}
             style={textNoteStyle}
             viewerRef={viewerRef}
           />

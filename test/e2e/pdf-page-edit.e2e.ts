@@ -9,6 +9,7 @@ import {
   clickAppMenuItem,
   closeAppMenu,
   contextMenuAction,
+  minimalPdf,
   openPathViaDialog,
   openPdfFromDisk,
   pressRedo,
@@ -653,6 +654,28 @@ describe("TFolio page editing in the sidebar", () => {
     await waitForThumb(4, fourth!)
   })
 
+  it("keeps distant pages in a dragged range as holes without canvases", async () => {
+    await openPdfFromDisk("long-range.pdf", minimalPdf(120))
+    await $(`${preview(1)} canvas[data-rendered='true']`).waitForExist()
+    await clickThumb(1)
+    await browser.execute((selector: string) => {
+      document.querySelector(selector)!.scrollIntoView({ block: "center", behavior: "instant" })
+    }, preview(100))
+    await $(`${preview(100)} canvas[data-rendered='true']`).waitForExist()
+    await clickThumb(100, { shift: true })
+    await expect($(preview(50))).toHaveAttribute("aria-pressed", "true")
+    await liftThumb(100)
+    await browser.waitUntil(() =>
+      browser.execute(
+        (scope: string) => document.querySelectorAll(`${scope} [data-drag-hole]`).length === 100,
+        activeSidebar,
+      ),
+    )
+    expect(await $(`${preview(50)} canvas`).isExisting()).toBe(false)
+    await browser.keys("Escape")
+    await $(`${activeSidebar} [data-drag-hole]`).waitForExist({ reverse: true })
+  })
+
   it("puts a page back that is let go beside the column", async () => {
     await openPdfFromDisk("put-back.pdf", bandedPdf(4))
     const painted = await paintedFingerprints(4)
@@ -711,6 +734,28 @@ describe("TFolio page editing in the sidebar", () => {
     })
     await waitForThumb(1, fourth!)
     await waitForThumb(2, second!)
+  })
+
+  it("turns the pages a paste brings in with the rest of a turned view", async () => {
+    await openPdfFromDisk("turned.pdf", bandedPdf(2))
+    await paintedFingerprints(2)
+    await $("button[aria-label='Rotate the view clockwise']").click()
+    await browser.waitUntil(async () => (await thumbShape(2)) === "landscape", {
+      timeoutMsg: "the view never turned",
+    })
+
+    await clickThumb(2)
+    await browser.keys(["Control", "c"])
+    await clickThumb(1)
+    await browser.keys(["Control", "v"])
+    await browser.waitUntil(async () => (await thumbCount()) === 3, {
+      timeoutMsg: "the paste never landed",
+    })
+
+    // The last place is the one an untracked turn would have left upright.
+    for (const pageNumber of [1, 2, 3]) {
+      expect(await thumbShape(pageNumber)).toBe("landscape")
+    }
   })
 })
 

@@ -667,8 +667,8 @@ impl OpenDocument {
         }
     }
 
-    /// Whether files can go in at 0-based `slot`: between two files, or at
-    /// either end, never among one file's pages.
+    /// Whether 0-based `slot` falls between two files or at either end, rather
+    /// than among one file's pages.
     pub(super) fn between_files(&self, slot: usize) -> bool {
         if slot == 0 || slot >= self.page_ids.len() {
             return true;

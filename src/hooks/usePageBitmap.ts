@@ -36,6 +36,7 @@ type PageBitmapOptions = {
   /** False once the page is far enough off screen to give its pixels back:
       a canvas keeps its whole backing store while it stays mounted. */
   retainBitmap?: boolean
+  rotation: number
   targetWidth: number
 }
 
@@ -65,6 +66,7 @@ export function usePageBitmap({
   priorityBias = 0,
   renderEpoch,
   retainBitmap = true,
+  rotation,
   targetWidth,
 }: PageBitmapOptions) {
   const lastRenderRef = useRef<{
@@ -123,6 +125,13 @@ export function usePageBitmap({
       window.devicePixelRatio,
       minOutputScale,
     )
+    // `targetWidth` is the turned footprint's width, but the bitmap is drawn
+    // upright: a quarter turn wants the upright width, so a turn alone renders
+    // nothing new.
+    const rotationScale =
+      (rotation === 90 || rotation === 270) && pageHeight > 0
+        ? pageWidth / pageHeight
+        : 1
     // The output-scale floor is an intent, not a guarantee: past
     // `maxRenderWidth` the render is clamped and the backing ratio drops below it.
     // The backend also rejects narrower than MIN_RENDER_WIDTH, which a tall,
@@ -130,7 +139,7 @@ export function usePageBitmap({
     const renderWidth = Math.round(
       Math.min(
         maxRenderWidth,
-        Math.max(MIN_RENDER_WIDTH, targetWidth * outputScale),
+        Math.max(MIN_RENDER_WIDTH, targetWidth * outputScale * rotationScale),
       ),
     )
     const lastRender = lastRenderRef.current
@@ -217,6 +226,7 @@ export function usePageBitmap({
     pageWidth,
     priorityBias,
     renderEpoch,
+    rotation,
     targetWidth,
   ])
 

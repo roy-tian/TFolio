@@ -38,6 +38,8 @@ type SliderStepperProps = {
   }
   sliderLabel: string
   slot: string
+  /** How far an arrow key moves the thumb, and the grain a drag snaps to. */
+  step?: number
   value: number
   valueText: (value: number) => string
 }
@@ -65,6 +67,7 @@ export function SliderStepper({
   readout,
   sliderLabel,
   slot,
+  step,
   value,
   valueText,
 }: SliderStepperProps) {
@@ -109,6 +112,7 @@ export function SliderStepper({
         disabled={disabled}
         max={max}
         min={min}
+        step={step}
         onValueChange={(next) => {
           const step = firstValue(next, min)
           setDragValue(step)

@@ -41,18 +41,20 @@ describe("TFolio viewer controls", () => {
     const titleBar = await labelsIn(`${session} [data-slot='toolbar']`)
     const level = await $(`${bar} [data-slot='zoom-controls-readout']`).getText()
 
-    // The order reads left to right: the page, then layout, zoom and its
-    // level (which resets it, named by what it shows), the fits.
+    // The order reads left to right: the page, then the views, zoom and its
+    // level (which resets it, named by what it shows), the fits, the turn.
     const viewing = [
       "Page number",
       "Single page",
       "Book",
+      "Thumbnails",
       "Zoom out",
       "Zoom",
       "Zoom in",
       `Current zoom ${level}, click to reset to 100%`,
       "Fit width",
       "Fit page",
+      "Rotate the view clockwise",
     ]
     expect(await labelsIn(bar)).toEqual(viewing)
     for (const label of viewing) {
@@ -127,6 +129,46 @@ describe("TFolio viewer controls", () => {
     await browser.waitUntil(async () => (await pageWidth()) > widthAtActualSize, {
       timeoutMsg: "the pages were never laid out at the dragged zoom",
     })
+  })
+
+  it("turns every page in the view, not the file, holding the page being read", async () => {
+    await $(`${bar} [data-slot='zoom-controls-readout']`).click()
+    await browser.execute((css: string) => {
+      document.querySelector(`${css} [data-page-number='2']`)!.scrollIntoView({ block: "start" })
+    }, session)
+    const pageInput = $(`${bar} input[aria-label='Page number']`)
+    await browser.waitUntil(async () => (await pageInput.getValue()) === "2", {
+      timeoutMsg: "scrolling never made page 2 the page being read",
+    })
+    const shape = () =>
+      browser.execute((css: string) => {
+        const viewer = document.querySelector(`${css} [data-pdf-scroll-root]`)!.getBoundingClientRect()
+        const page = document.querySelector(`${css} [data-page-number='2']`)!.getBoundingClientRect()
+        return {
+          landscape: page.width > page.height,
+          top: Math.round(page.top - viewer.top),
+        }
+      }, session)
+    const before = await shape()
+    expect(before.landscape).toBe(false)
+
+    const rotate = $(`${bar} button[aria-label='Rotate the view clockwise']`)
+    for (const turn of [90, 180, 270, 0]) {
+      await rotate.click()
+      await browser.waitUntil(async () => (await shape()).landscape === (turn % 180 !== 0), {
+        timeoutMsg: `the view never turned to ${turn}°`,
+      })
+      // A page's top a pixel off is WebKit dropping the scroll's fraction.
+      expect(Math.abs((await shape()).top - before.top)).toBeLessThanOrEqual(1)
+      expect(await pageInput.getValue()).toBe("2")
+      await expect($(`${session} [data-thumbnail-page='2']`)).toHaveAttribute(
+        "data-rotation",
+        String(turn),
+      )
+    }
+
+    // Nothing was edited: the file stays as it is.
+    await expect($(`${session} button[aria-label^='Undo']`)).toBeDisabled()
   })
 
   // macOS lets Liquid Glass through the docked sidebar alone, while Windows 11

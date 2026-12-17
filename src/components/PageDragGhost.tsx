@@ -2,8 +2,8 @@ import { useImperativeHandle, useLayoutEffect, useRef, type Ref } from "react"
 import { FileText } from "lucide-react"
 import { createPortal } from "react-dom"
 
+import { useThumbnailCell } from "@/hooks/useThumbnailCell"
 import { DRAG_MOTION, prefersReducedMotion } from "@/lib/motion"
-import { THUMBNAIL_WIDTH } from "@/lib/viewMode"
 
 export type GhostPaper = {
   /** The pressed preview's pixels, copied once: a bitmap the frontend already
@@ -13,6 +13,8 @@ export type GhostPaper = {
   /** A file carried by its name: the ghost is that name alone, a strip like
       the outline's, however many pages it holds. */
   label?: string
+  /** The quarter turn the preview shows its upright bitmap at. */
+  rotation: number
   width: number
 }
 
@@ -66,6 +68,7 @@ export function liftGhost(
       canvas: label === undefined ? paper.querySelector("canvas") : null,
       height: box.height,
       label,
+      rotation: Number(paper.dataset.rotation ?? 0),
       width: box.width + inset,
     },
     point,
@@ -219,9 +222,22 @@ export function PageDragGhost({
 
     // An unpainted preview holds a 1×1 placeholder; the paper stays white.
     if (canvas && context && source && source.width > 1 && source.height > 1) {
-      canvas.width = Math.round(paper.width * devicePixelRatio)
-      canvas.height = Math.round(paper.height * devicePixelRatio)
-      context.drawImage(source, 0, 0, canvas.width, canvas.height)
+      const scale = devicePixelRatio
+      const turned = paper.rotation % 180 !== 0
+      const uprightWidth = (turned ? paper.height : paper.width) * scale
+      const uprightHeight = (turned ? paper.width : paper.height) * scale
+
+      canvas.width = Math.round(paper.width * scale)
+      canvas.height = Math.round(paper.height * scale)
+      context.translate(canvas.width / 2, canvas.height / 2)
+      context.rotate((paper.rotation * Math.PI) / 180)
+      context.drawImage(
+        source,
+        -uprightWidth / 2,
+        -uprightHeight / 2,
+        uprightWidth,
+        uprightHeight,
+      )
     }
 
     if (prefersReducedMotion()) {
@@ -307,12 +323,14 @@ export function PageDragGhost({
 /** Where the pages in hand will stand: the landing page's own paper, dashed,
     centred in the square every paper stands in. */
 export function DragHole({ height, width }: { height: number; width: number }) {
+  const { cell } = useThumbnailCell()
+
   return (
     <span
       aria-hidden
       className="pointer-events-none absolute left-1/2 -translate-x-1/2 border-2 border-dashed border-primary/60 bg-primary/5"
       data-drag-hole
-      style={{ height, top: (THUMBNAIL_WIDTH - height) / 2, width }}
+      style={{ height, top: (cell - height) / 2, width }}
     />
   )
 }

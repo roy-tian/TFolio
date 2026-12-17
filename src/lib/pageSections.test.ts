@@ -5,6 +5,7 @@ import {
   fileMoveOrder,
   fileRuns,
   foldedAway,
+  isFileBoundary,
   landingInFile,
   nearestFileEdge,
   reorderSections,
@@ -32,6 +33,25 @@ describe("sectionAt", () => {
   test("joins the last page's file at the very end", () => {
     expect(sectionAt(pages, 4)).toBe(1)
     expect(sectionAt([], 1)).toBeUndefined()
+  })
+})
+
+describe("isFileBoundary", () => {
+  test("is true at either end and between different files, false inside one file", () => {
+    expect(isFileBoundary([0, 0, 0, 1, 1], 0)).toBe(true)
+    expect(isFileBoundary([0, 0, 0, 1, 1], 1)).toBe(false)
+    expect(isFileBoundary([0, 0, 0, 1, 1], 2)).toBe(false)
+    expect(isFileBoundary([0, 0, 0, 1, 1], 3)).toBe(true)
+    expect(isFileBoundary([0, 0, 0, 1, 1], 4)).toBe(false)
+    expect(isFileBoundary([0, 0, 0, 1, 1], 5)).toBe(true)
+  })
+
+  test("only has its two ends in a single-file document", () => {
+    expect(isFileBoundary([undefined, undefined, undefined], 0)).toBe(true)
+    expect(isFileBoundary([undefined, undefined, undefined], 1)).toBe(false)
+    expect(isFileBoundary([undefined, undefined, undefined], 2)).toBe(false)
+    expect(isFileBoundary([undefined, undefined, undefined], 3)).toBe(true)
+    expect(isFileBoundary([], 0)).toBe(true)
   })
 })
 

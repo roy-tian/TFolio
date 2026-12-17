@@ -35,15 +35,20 @@ export class ParkedPreviews {
     this.wanted = new Set(keys)
   }
 
+  has(key: number) {
+    return this.canvases.has(key)
+  }
+
   park(key: number, canvas: HTMLCanvasElement) {
     // An unpainted preview holds a 1×1 placeholder, a released one 0×0.
-    // Without OffscreenCanvas (Safari before 16.4) `take` has no copy to make.
-    if (
-      typeof OffscreenCanvas === "undefined" ||
-      !this.wanted.has(key) ||
-      canvas.width <= 1 ||
-      canvas.height <= 1
-    ) {
+    if (canvas.width <= 1 && canvas.height <= 1) {
+      return
+    }
+
+    if (typeof OffscreenCanvas === "undefined" || !this.wanted.has(key)) {
+      // Layout cleanup runs before removal. By the end of the commit a
+      // fading ghost has reattached its canvas, a scrolled-out cell has not.
+      queueMicrotask(() => letGo(canvas))
       return
     }
 

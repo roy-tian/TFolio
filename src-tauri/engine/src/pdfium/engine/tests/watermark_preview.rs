@@ -117,7 +117,7 @@ fn watermark_preview_tracks_page_ids_and_leaves_inserted_pages_alone() {
             .render_watermark_preview(document.id, page, 224)
             .is_err());
     }
-    for width in [0, 63, 513, i32::MAX] {
+    for width in [0, 63, MAX_THUMBNAIL_WIDTH + 1, i32::MAX] {
         assert!(engine
             .render_watermark_preview(document.id, 1, width)
             .is_err());

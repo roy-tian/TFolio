@@ -4,23 +4,27 @@ export const viewModes = ["single", "book"] as const
 
 export type ViewMode = (typeof viewModes)[number]
 
+/** The reading view shown, or the page grid, which lies over whichever of
+    the two was shown and gives way to it again. */
+export type ShownView = ViewMode | "grid"
+
 export const defaultViewMode: ViewMode = "single"
 
-/** The long side of a thumbnail's paper, whichever way the page is turned. */
+/** The long side of a sidebar thumbnail's paper, whichever way the page is
+    turned; the page grid's is the reader's (`gridSize.ts`). */
 export const THUMBNAIL_WIDTH = 160
 
 /** In `rem`, not pixels, because the number is `text-xs`: a WebView whose
     root font size is not 16px keeps the box the same height as its text. */
 export const THUMBNAIL_CAPTION_HEIGHT = "1.375rem"
 
-/** CSS pixels per point of a thumbnail: its long side spans the column, so a
+/** A thumbnail's paper in CSS pixels: its long side spans the `cell`, so a
     page keeps its scale whichever way it is turned. */
-function thumbnailScale(page: { height: number; width: number }) {
-  return THUMBNAIL_WIDTH / Math.max(page.width, page.height)
-}
-
-export function thumbnailPaper(page: { height: number; width: number }) {
-  const scale = thumbnailScale(page)
+export function thumbnailPaper(
+  page: { height: number; width: number },
+  cell: number = THUMBNAIL_WIDTH,
+) {
+  const scale = cell / Math.max(page.width, page.height)
 
   return { height: page.height * scale, width: page.width * scale }
 }

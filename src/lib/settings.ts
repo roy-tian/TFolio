@@ -11,6 +11,7 @@ export type Settings = {
     sidebar?: unknown
     sidebarPanel?: unknown
     sidebarWidth?: unknown
+    gridThumbnailSize?: unknown
   }
   annotate?: { highlightColor?: unknown; rect?: unknown; textNote?: unknown }
   watermark?: unknown

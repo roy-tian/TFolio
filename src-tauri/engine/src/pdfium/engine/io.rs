@@ -706,6 +706,12 @@ impl PdfiumEngine {
         let path = entry.source_path.clone().ok_or_else(|| {
             "this document was opened from bytes, so there is no file to save over".to_string()
         })?;
+        // A file added with intact signatures may also have been opened without
+        // them elsewhere or signed on disk since: never write over it.
+        if self.is_signed_file(&documents, &path) {
+            return Err(signatures::EXPORT_SIGNED_ERROR.into());
+        }
+        let entry = open_entry_mut(&mut documents, document_id)?;
         let (version, loaded_len) = (entry.content_version, entry.loaded_len);
         let edits = entry.resolved_outline_edits();
 
@@ -971,7 +977,8 @@ impl PdfiumEngine {
             return Ok(());
         }
 
-        self.reread(entry)
+        entry.clean_snapshot = self.reread(entry)?;
+        Ok(())
     }
 
     /// What a Save As of a document other files were added to writes, as

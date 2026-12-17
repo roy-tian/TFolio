@@ -59,6 +59,9 @@ struct UiPreferences {
     /// In CSS pixels; the frontend clamps it to the window it opens in.
     #[serde(deserialize_with = "lenient", skip_serializing_if = "Option::is_none")]
     sidebar_width: Option<u32>,
+    /// The page grid's cell, in CSS pixels; the frontend clamps it to its range.
+    #[serde(deserialize_with = "lenient", skip_serializing_if = "Option::is_none")]
+    grid_thumbnail_size: Option<u32>,
 }
 
 /// How the next document files are added to lays them out and saves them: the
@@ -258,6 +261,7 @@ mod tests {
                 sidebar: Some("hidden".into()),
                 sidebar_panel: Some("bookmarks".into()),
                 sidebar_width: Some(420),
+                grid_thumbnail_size: Some(360),
             }),
             annotate: Some(AnnotatePreferences {
                 highlight_color: Some("#ffd54a".into()),
@@ -287,6 +291,7 @@ mod tests {
         let ui = read.ui.expect("the ui section should read back");
         assert_eq!(ui.theme.as_deref(), Some("dark"));
         assert_eq!(ui.sidebar_width, Some(420));
+        assert_eq!(ui.grid_thumbnail_size, Some(360));
         assert_eq!(
             read.annotate
                 .and_then(|annotate| annotate.text_note)
@@ -388,12 +393,13 @@ mod tests {
     }
 
     #[test]
-    fn an_unreadable_sidebar_width_costs_only_itself() {
+    fn an_unreadable_size_costs_only_itself() {
         let read = Settings::parse(
             r#"
             [ui]
             language = "en"
             sidebarWidth = "wide"
+            gridThumbnailSize = "large"
             "#,
         )
         .ui
@@ -401,6 +407,7 @@ mod tests {
 
         assert_eq!(read.language.as_deref(), Some("en"));
         assert_eq!(read.sidebar_width, None);
+        assert_eq!(read.grid_thumbnail_size, None);
 
         let sent = Settings::sent(&serde_json::json!({
             "ui": { "sidebar": "shown", "sidebarWidth": -40 },
@@ -428,6 +435,15 @@ mod tests {
                 "smartColor":false,"blankNumbered":false,"blankCounted":true}}"#
             ),
             Some(page_numbers())
+        );
+        let bottom_left = replaced_page_numbers(
+            r#"{"pageNumbers":{"mode":"single","position":"bottomLeft",
+            "smartColor":true,"blankNumbered":true,"blankCounted":true}}"#,
+        )
+        .expect("bottomLeft should read back");
+        assert_eq!(
+            serde_json::to_value(bottom_left).expect("preferences should serialize")["position"],
+            "bottomLeft"
         );
         // Missing, malformed, and holding a value outside the schema.
         assert!(replaced_page_numbers("{}").is_none());

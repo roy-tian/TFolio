@@ -175,10 +175,12 @@ describe("samePageNumbersConfig", () => {
 
 describe("draft round trips", () => {
   it("restores an existing config into an editable draft", () => {
-    const source = config({ position: "bottomRight", range: [2, 5], start: 3 })
-    const { config: parsed } = parsePageNumbersDraft(draftFromConfig(source, 10), 10)
+    for (const position of ["bottomLeft", "bottomRight"] as const) {
+      const source = config({ position, range: [2, 5], start: 3 })
+      const { config: parsed } = parsePageNumbersDraft(draftFromConfig(source, 10), 10)
 
-    expect(parsed).toEqual(source)
+      expect(parsed).toEqual(source)
+    }
   })
 
   it("opens fresh from preferences on the whole document", () => {
@@ -212,22 +214,25 @@ describe("placement", () => {
     expect(draftPlacement(fresh)).toBe("auto")
     expect(draftPlacement({ ...fresh, mode: "single" })).toBe("bottomCenter")
     expect(
+      draftPlacement({ ...fresh, mode: "single", position: "bottomLeft" }),
+    ).toBe("bottomLeft")
+    expect(
       draftPlacement({ ...fresh, mode: "single", position: "bottomRight" }),
     ).toBe("bottomRight")
   })
 
   it("remembers the fixed place a reader leaves for the mirrored one", () => {
-    const fixed = draftWithPlacement(
-      draftFromPreferences(defaultPageNumbersPreferences, 10),
-      "bottomRight",
-    )
-    const auto = draftWithPlacement(fixed, "auto")
+    for (const position of ["bottomLeft", "bottomRight"] as const) {
+      const fixed = draftWithPlacement(
+        draftFromPreferences(defaultPageNumbersPreferences, 10),
+        position,
+      )
+      const auto = draftWithPlacement(fixed, "auto")
 
-    expect(auto.mode).toBe("duplex")
-    expect(draftPlacement(draftWithPlacement(auto, "bottomRight"))).toBe(
-      "bottomRight",
-    )
-    expect(auto.position).toBe("bottomRight")
+      expect(auto.mode).toBe("duplex")
+      expect(draftPlacement(draftWithPlacement(auto, position))).toBe(position)
+      expect(auto.position).toBe(position)
+    }
   })
 })
 
@@ -256,6 +261,7 @@ describe("preferences", () => {
     const stored = pageNumbersPreferences(config())
 
     expect(isPageNumbersPreferences(stored)).toBe(true)
+    expect(isPageNumbersPreferences({ ...stored, position: "bottomLeft" })).toBe(true)
     expect(isPageNumbersPreferences(null)).toBe(false)
     expect(isPageNumbersPreferences({ ...stored, mode: "triple" })).toBe(false)
     expect(isPageNumbersPreferences({ ...stored, blankCounted: "yes" })).toBe(false)
