@@ -996,11 +996,15 @@ describe("TFolio PDF viewer", () => {
         ),
       { timeout: 5_000, timeoutMsg: "scroll did not settle the zoom preview" },
     )
-    expect(
-      await browser.execute(
-        () => (window as unknown as { __hudFlashed?: boolean }).__hudFlashed,
-      ),
-    ).toBe(true)
+    // The HUD shows from an effect of the commit, a render after the transform
+    // is gone: a loaded machine can be looked at in between.
+    await browser.waitUntil(
+      () =>
+        browser.execute(
+          () => (window as unknown as { __hudFlashed?: boolean }).__hudFlashed === true,
+        ),
+      { timeout: 2_000, timeoutMsg: "the scroll's commit did not flash the zoom HUD" },
+    )
     const pageTopAfterCommit = await browser.execute(
       () =>
         document
