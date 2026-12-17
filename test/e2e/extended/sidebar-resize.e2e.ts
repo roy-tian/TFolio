@@ -27,15 +27,17 @@ describe("TFolio sidebar resizing", () => {
   })
 
   it("debounces widening while dragging and settles immediately on release", async () => {
-    // Made before the document's column makes its own: observers hear of a
-    // resize in the order they were made, so this one times each resize just
-    // before the column starts its wait.
+    // Observing before the document's column does: WebKit tells observers of
+    // a resize in the order they first observed, and the viewer's, which
+    // renders at once, would otherwise run in between. Told first, this one
+    // times each resize just before the column starts its wait.
     await browser.execute(() => {
       const probe = window as Window & { __resized?: number; __resizes?: ResizeObserver }
 
       probe.__resizes = new ResizeObserver(() => {
         probe.__resized = performance.now()
       })
+      probe.__resizes.observe(document.documentElement)
     })
     await openPdfFromDisk("widening.pdf", bandedPdf(30))
     await $(`${activeSidebar} [data-thumbnail-page='1'] canvas[data-rendered='true']`).waitForExist()
