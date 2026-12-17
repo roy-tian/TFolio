@@ -215,8 +215,8 @@ describe("TFolio annotations", () => {
     })
   })
 
-  // The text layer covers the page and asks for an I-beam of its own, so it must
-  // hand the tool's through — or the reader sees an I-beam whichever tool is on.
+  // Text runs ask for an I-beam while the rest of the page keeps the default
+  // pointer; any active drawing tool must override both across the whole page.
   it("gives every drawing tool a pointer of its own over the page", async () => {
     // The rectangle takes the system crosshair; the other three carry a glyph
     // of their own, which reaches the page as an inlined image.
@@ -238,10 +238,12 @@ describe("TFolio annotations", () => {
 
       const cursors = await browser.execute(() => {
         const layer = document.querySelector(".pdf-text-layer")!
+        const span = layer.querySelector("span")!
         const viewer = layer.closest("main")!
 
         return {
           layer: getComputedStyle(layer).cursor,
+          span: getComputedStyle(span).cursor,
           tool: viewer.getAttribute("data-tool-cursor"),
           viewer: getComputedStyle(viewer).cursor,
         }
@@ -250,6 +252,7 @@ describe("TFolio annotations", () => {
       expect(cursors.tool).toBe(tool)
       expect(cursors.viewer).toContain(pointer)
       expect(cursors.layer).toBe(cursors.viewer)
+      expect(cursors.span).toBe(cursors.viewer)
       seen.push(cursors.viewer)
 
       await toggle.click()
@@ -259,10 +262,125 @@ describe("TFolio annotations", () => {
     // Four tools, four pointers: one shared with another would say nothing.
     expect(new Set(seen).size).toBe(tools.length)
 
-    const idle = await browser.execute(
-      () => getComputedStyle(document.querySelector(".pdf-text-layer")!).cursor,
-    )
+    // With every tool off, blank areas on the page show the default arrow
+    // pointer while selectable text runs show the I-beam.
+    const idle = await browser.execute(() => {
+      const layer = document.querySelector(".pdf-text-layer")!
+      const span = layer.querySelector("span")!
+      const layerBox = layer.getBoundingClientRect()
+      const spanBox = span.getBoundingClientRect()
+      const blankHit = document.elementFromPoint(layerBox.left + 8, layerBox.top + 8)!
+      const textHit = document.elementFromPoint(
+        spanBox.left + spanBox.width / 2,
+        spanBox.top + spanBox.height / 2,
+      )!
 
-    expect(idle).toBe("text")
+      return {
+        blankCursor: getComputedStyle(blankHit).cursor,
+        blankIsLayer: blankHit === layer,
+        layer: getComputedStyle(layer).cursor,
+        span: getComputedStyle(span).cursor,
+        textCursor: getComputedStyle(textHit).cursor,
+        textIsSpan: textHit === span,
+      }
+    })
+
+    expect(idle.layer).toBe("default")
+    expect(idle.span).toBe("text")
+    expect(idle.blankIsLayer).toBe(true)
+    expect(idle.blankCursor).toBe("default")
+    expect(idle.textIsSpan).toBe(true)
+    expect(idle.textCursor).toBe("text")
+
+    // Clicking blank space does not flash the I-beam, whereas dragging out a
+    // text selection holds it across blank margins until release.
+    const drag = await browser.execute(() => {
+      const layer = document.querySelector(".pdf-text-layer")!
+      const span = layer.querySelector("span")!
+      const viewer = layer.closest("main")!
+      const layerBox = layer.getBoundingClientRect()
+      const spanBox = span.getBoundingClientRect()
+
+      const blankDown = {
+        bubbles: true,
+        button: 0,
+        buttons: 1,
+        cancelable: true,
+        clientX: layerBox.left + 8,
+        clientY: layerBox.top + 8,
+        detail: 1,
+      }
+      layer.dispatchEvent(new MouseEvent("mousedown", blankDown))
+      const blankClickCursor = getComputedStyle(layer).cursor
+      document.dispatchEvent(new MouseEvent("mouseup", { ...blankDown, buttons: 0 }))
+
+      const start = {
+        bubbles: true,
+        button: 0,
+        buttons: 1,
+        cancelable: true,
+        clientX: spanBox.left + 2,
+        clientY: spanBox.top + spanBox.height / 2,
+        detail: 1,
+      }
+      span.dispatchEvent(new MouseEvent("mousedown", start))
+      document.dispatchEvent(
+        new MouseEvent("mousemove", { ...start, clientX: spanBox.left + 24 }),
+      )
+      const whileDragging = {
+        layer: getComputedStyle(layer).cursor,
+        viewer: getComputedStyle(viewer).cursor,
+      }
+      document.dispatchEvent(new MouseEvent("mouseup", { ...start, buttons: 0 }))
+      const afterRelease = {
+        layer: getComputedStyle(layer).cursor,
+        span: getComputedStyle(span).cursor,
+        viewer: getComputedStyle(viewer).cursor,
+      }
+
+      return { afterRelease, blankClickCursor, whileDragging }
+    })
+
+    expect(drag.blankClickCursor).toBe("default")
+    expect(drag.whileDragging).toEqual({ layer: "text", viewer: "text" })
+    expect(drag.afterRelease).toEqual({ layer: "default", span: "text", viewer: "default" })
+
+    // A highlight drag still wears the highlighter, not the plain I-beam.
+    await $("button[aria-label='Highlight text']").click()
+    await expect($("button[aria-label='Highlight text']")).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    )
+    const highlightDrag = await browser.execute(() => {
+      const layer = document.querySelector(".pdf-text-layer")!
+      const span = layer.querySelector("span")!
+      const viewer = layer.closest("main")!
+      const spanBox = span.getBoundingClientRect()
+      const start = {
+        bubbles: true,
+        button: 0,
+        buttons: 1,
+        cancelable: true,
+        clientX: spanBox.left + 2,
+        clientY: spanBox.top + spanBox.height / 2,
+        detail: 1,
+      }
+
+      span.dispatchEvent(new MouseEvent("mousedown", start))
+      document.dispatchEvent(
+        new MouseEvent("mousemove", { ...start, clientX: spanBox.left + 24 }),
+      )
+      const active = {
+        layer: getComputedStyle(layer).cursor,
+        span: getComputedStyle(span).cursor,
+        viewer: getComputedStyle(viewer).cursor,
+      }
+      document.dispatchEvent(new MouseEvent("mouseup", { ...start, buttons: 0 }))
+      return active
+    })
+
+    expect(highlightDrag.viewer).toContain("data:image/svg+xml")
+    expect(highlightDrag.layer).toBe(highlightDrag.viewer)
+    expect(highlightDrag.span).toBe(highlightDrag.viewer)
   })
 })

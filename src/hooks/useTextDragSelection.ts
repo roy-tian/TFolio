@@ -50,6 +50,15 @@ export function useTextDragSelection({ enabled, pages, viewRotation, viewerRef }
     let pointer = { x: 0, y: 0 }
     let previous: { mounted: MountedTextPage; line: TextLine } | null = null
     let dirty = false
+    let dragging = false
+    let startedOnSpan = false
+
+    function setDragging(active: boolean) {
+      if (dragging === active) return
+      dragging = active
+      if (active) viewer!.dataset.textDragging = "true"
+      else delete viewer!.dataset.textDragging
+    }
 
     function caretAt(x: number, y: number): TextCaret | null {
       const mounted = textPageAtPoint(viewer!, x, y)
@@ -70,7 +79,7 @@ export function useTextDragSelection({ enabled, pages, viewRotation, viewerRef }
         totalPageRotation(page, rotation))
     }
 
-    function update() {
+    function update(live = true) {
       if (!anchor?.node.isConnected) {
         stop()
         return
@@ -83,6 +92,7 @@ export function useTextDragSelection({ enabled, pages, viewRotation, viewerRef }
           selection.focusNode !== focus.node || selection.focusOffset !== focus.offset) {
         selection.setBaseAndExtent(anchor.node, anchor.offset, focus.node, focus.offset)
       }
+      if (live && !selection.isCollapsed) setDragging(true)
     }
 
     function tick() {
@@ -105,12 +115,14 @@ export function useTextDragSelection({ enabled, pages, viewRotation, viewerRef }
       cancelAnimationFrame(frame)
       previous = null
       dirty = false
+      startedOnSpan = false
+      setDragging(false)
     }
 
     function finish(x: number, y: number) {
       if (!anchor) return
       pointer = { x, y }
-      update()
+      update(false)
       stop()
     }
     finishRef.current = finish
@@ -128,6 +140,7 @@ export function useTextDragSelection({ enabled, pages, viewRotation, viewerRef }
       const selection = window.getSelection()
       anchor = event.shiftKey && selection?.anchorNode instanceof Text &&
         viewer.contains(selection.anchorNode) ? { node: selection.anchorNode, offset: selection.anchorOffset } : caret
+      startedOnSpan = event.target.closest(".pdf-text-layer span") !== null
       event.preventDefault()
       // Cancelling mousedown also cancels focus transfer from an input.
       viewer.focus({ preventScroll: true })
@@ -141,6 +154,7 @@ export function useTextDragSelection({ enabled, pages, viewRotation, viewerRef }
         return
       }
       event.preventDefault()
+      if (startedOnSpan) setDragging(true)
       pointer = { x: event.clientX, y: event.clientY }
       dirty = true
     }
