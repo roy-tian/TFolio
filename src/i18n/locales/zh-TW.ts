@@ -627,6 +627,8 @@ const zhTW = {
     changed: "檔案在讀取後已在磁碟上被修改。請重新加入，以使用它現在的內容。",
     added_one: "已加入 {{count}} 個檔案，從第 {{at}} 頁開始",
     added_other: "已加入 {{count}} 個檔案，從第 {{at}} 頁開始",
+    insertedPages_one: "已將 {{count}} 頁插入第 {{at}} 頁前",
+    insertedPages_other: "已將 {{count}} 頁插入第 {{at}} 頁前",
     combined:
       "已另存為一個 PDF：各檔案已合併，不能再依檔案調整，先前的變更也不能再復原。",
   },
@@ -646,6 +648,9 @@ const zhTW = {
     resizeRestore: "連按兩下恢復側欄（1 欄縮圖）",
     addFiles: "追加檔案…",
     dropFiles: "放開以加入目前文件",
+    dropAsFile_one: "放開以作為獨立檔案加入",
+    dropAsFile_other: "放開以作為獨立檔案加入",
+    dropInsertPages: "放開以將頁面插入第 {{page}} 頁前",
     dropFilesAtEnd: "放開以加到目前文件結尾",
     dropMerge: "放開以合併為一個新的 PDF",
     files: "檔案",

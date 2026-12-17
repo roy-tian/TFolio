@@ -56,11 +56,15 @@ export function foldedBarKey(firstKey: number) {
     the drag is over the sidebar, a bar where the files would go. What a drop
     does is said in the bar over the pages, where it covers none of them. */
 export function PagesDropTarget({
+  asFiles = true,
   flowRef,
   grid,
   label,
   slot,
 }: {
+  /** True at a file boundary (adds as separate file(s)); false between two
+      pages of one file (inserts pages into that file). */
+  asFiles?: boolean
   flowRef: RefObject<HTMLOListElement | null>
   /** Whether the pages stand in rows of several, not down one column. */
   grid: boolean
@@ -76,7 +80,7 @@ export function PagesDropTarget({
   return (
     <SidebarDropEdge>
       {drop === "over" && slot !== null ? (
-        <DropMarker flowRef={flowRef} grid={grid} slot={slot} />
+        <DropMarker asFiles={asFiles} flowRef={flowRef} grid={grid} slot={slot} />
       ) : null}
       {label ? (
         <p
@@ -101,10 +105,12 @@ export function PagesDropTarget({
     in the drop target's own space. Placed again as the point moves or the
     flow scrolls under it, re-rendering nothing else. */
 function DropMarker({
+  asFiles,
   flowRef,
   grid,
   slot,
 }: {
+  asFiles: boolean
   flowRef: RefObject<HTMLOListElement | null>
   grid: boolean
   slot: number
@@ -112,9 +118,13 @@ function DropMarker({
   // Read for the scroll an edge brings, which moves the cells under it.
   const point = useSidebarDropPoint()
   const markerRef = useRef<HTMLDivElement>(null)
-  const [box, setBox] = useState<{ height: number; left: number; top: number; width: number } | null>(
-    null,
-  )
+  const [box, setBox] = useState<{
+    height: number
+    left: number
+    top: number
+    vertical: boolean
+    width: number
+  } | null>(null)
 
   useLayoutEffect(() => {
     const flow = flowRef.current
@@ -143,36 +153,64 @@ function DropMarker({
     const paper = (cell.querySelector("[data-thumbnail-page]") ?? cell).getBoundingClientRect()
     const origin = dropEdgeOrigin(host)
     const after = slot >= cells.length
+    const heading =
+      !after && asFiles && cell.previousElementSibling?.matches("[data-section-header]")
+        ? cell.previousElementSibling.getBoundingClientRect()
+        : null
 
-    // A folded file's name is a row of its own, whatever stands around it.
-    if (grid && !landing.bar) {
-      const half = parseFloat(style.columnGap) / 2 || 0
-
-      setBox({
-        height: paper.height,
-        left: (after ? edge.right + half : edge.left - half) - origin.left - 1.5,
-        top: paper.top - origin.top,
-        width: 3,
-      })
-    } else {
+    if (heading) {
       const half = parseFloat(style.rowGap) / 2 || 0
 
       setBox({
         height: 3,
+        left: heading.left - origin.left,
+        top: heading.top - half - origin.top - 1.5,
+        vertical: false,
+        width: heading.width,
+      })
+    } else if (grid && !landing.bar) {
+      // A folded file's name is a row of its own, whatever stands around it.
+      const half = parseFloat(style.columnGap) / 2 || 0
+      const thickness = asFiles ? 3 : 2
+
+      setBox({
+        height: paper.height,
+        left: (after ? edge.right + half : edge.left - half) - origin.left - thickness / 2,
+        top: paper.top - origin.top,
+        vertical: true,
+        width: thickness,
+      })
+    } else {
+      const half = parseFloat(style.rowGap) / 2 || 0
+      const thickness = asFiles ? 3 : 2
+
+      setBox({
+        height: thickness,
         left: paper.left - origin.left,
-        top: (after ? edge.bottom + half : edge.top - half) - origin.top - 1.5,
+        top: (after ? edge.bottom + half : edge.top - half) - origin.top - thickness / 2,
+        vertical: false,
         width: paper.width,
       })
     }
-  }, [flowRef, grid, point, slot])
+  }, [asFiles, flowRef, grid, point, slot])
 
   return (
     <div
-      className="absolute rounded-full bg-primary"
+      className={cn(
+        "absolute",
+        asFiles
+          ? "rounded-full bg-primary"
+          : box?.vertical
+            ? "border-l-2 border-dashed border-primary"
+            : "border-t-2 border-dashed border-primary",
+      )}
+      data-drop-mode={asFiles ? "files" : "pages"}
       data-testid="pages-drop-marker"
       hidden={box === null}
       ref={markerRef}
-      style={box ?? undefined}
+      style={
+        box ? { height: box.height, left: box.left, top: box.top, width: box.width } : undefined
+      }
     />
   )
 }

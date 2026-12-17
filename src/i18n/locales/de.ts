@@ -633,6 +633,8 @@ const de = {
     changed: "Eine Datei hat sich nach dem Einlesen auf dem Datenträger geändert. Fügen Sie sie erneut hinzu, um sie im jetzigen Stand zu übernehmen.",
     added_one: "{{count}} Datei hinzugefügt, ab Seite {{at}}",
     added_other: "{{count}} Dateien hinzugefügt, ab Seite {{at}}",
+    insertedPages_one: "1 Seite vor Seite {{at}} eingefügt",
+    insertedPages_other: "{{count}} Seiten vor Seite {{at}} eingefügt",
     combined:
       "Als ein PDF gespeichert. Seine Dateien lassen sich nicht mehr einzeln anordnen, und frühere Änderungen lassen sich nicht mehr rückgängig machen.",
   },
@@ -652,6 +654,9 @@ const de = {
     resizeRestore: "Doppelklick zum Zurücksetzen der Seitenleiste (1 Spalte Miniaturen)",
     addFiles: "Dateien anhängen…",
     dropFiles: "Ablegen, um sie diesem Dokument hinzuzufügen",
+    dropAsFile_one: "Als eigene Datei hinzufügen",
+    dropAsFile_other: "Als eigene Dateien hinzufügen",
+    dropInsertPages: "Seiten vor Seite {{page}} einfügen",
     dropFilesAtEnd: "Ablegen, um sie am Ende dieses Dokuments hinzuzufügen",
     dropMerge: "Ablegen, um sie zu einem neuen PDF zusammenzuführen",
     files: "Dateien",

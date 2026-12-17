@@ -44,6 +44,7 @@ import { PageCarryContext, usePageCarry } from "@/hooks/usePageCarry"
 import {
   PageGridDropContext,
   SidebarDropContext,
+  setDraggedFileCount,
   setSidebarDropPoint,
   type SidebarDrop,
 } from "@/hooks/useSidebarDrop"
@@ -2173,6 +2174,7 @@ export default function App() {
       setSidebarDrop(null)
       setGridDrop(null)
       setSidebarDropPoint(null)
+      setDraggedFileCount(0)
     }
 
     void getCurrentWebview()
@@ -2212,8 +2214,11 @@ export default function App() {
         }
 
         if (event.payload.type === "enter") {
+          const openable = partitionOpenable(event.payload.paths).openable.length
+
           namesNoFile = event.payload.paths.length === 0
-          severalDragged = several(event.payload.paths)
+          severalDragged = openable >= 2
+          setDraggedFileCount(openable || event.payload.paths.length)
         }
 
         if (!namesNoFile) {

@@ -631,6 +631,8 @@ const it = {
     changed: "Un file è cambiato sul disco dopo essere stato letto. Aggiungilo di nuovo per prenderlo com’è ora.",
     added_one: "{{count}} file aggiunto, a partire da pagina {{at}}",
     added_other: "{{count}} file aggiunti, a partire da pagina {{at}}",
+    insertedPages_one: "1 pagina inserita prima della pagina {{at}}",
+    insertedPages_other: "{{count}} pagine inserite prima della pagina {{at}}",
     combined:
       "Salvato come un unico PDF. I suoi file non si possono più disporre uno per uno e le modifiche precedenti non si possono più annullare.",
   },
@@ -650,6 +652,9 @@ const it = {
     resizeRestore: "Doppio clic per ripristinare la barra laterale (1 colonna di miniature)",
     addFiles: "Accoda file…",
     dropFiles: "Rilascia per aggiungerli a questo documento",
+    dropAsFile_one: "Rilascia come file separato",
+    dropAsFile_other: "Rilascia come file separati",
+    dropInsertPages: "Inserisci pagine prima di pagina {{page}}",
     dropFilesAtEnd: "Rilascia per aggiungerli alla fine di questo documento",
     dropMerge: "Rilascia per unirli in un nuovo PDF",
     files: "File",

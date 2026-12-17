@@ -174,10 +174,13 @@ export type InsertPagesCommand = {
   stashId: number
 }
 
-/** Files read from disk, added before `index` as files of their own. Like a
-    paste, the first apply reads them and a redo restores the undo's stash. */
+/** Files read from disk, added before `index` — as files of their own at a
+    file boundary, or as pages joining the enclosing file when `asPages` is set.
+    Like a paste, the first apply reads them and a redo restores the undo's stash. */
 export type InsertFilesCommand = {
   kind: "insertFiles"
+  /** True when inserted between two pages of one file, joining it as pages. */
+  asPages?: boolean
   index: number
   /** Pages in the document after the files landed. */
   pageCount: number
@@ -758,12 +761,14 @@ export function planInsertFiles(
   count: number,
   index: number,
   pageCount: number,
+  asPages = false,
 ) {
   if (titles.length === 0 || count < 1 || index < 1 || index > pageCount + 1) {
     return null
   }
 
   const command: InsertFilesCommand = {
+    ...(asPages ? { asPages: true } : {}),
     count,
     index,
     kind: "insertFiles",

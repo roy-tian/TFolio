@@ -40,7 +40,12 @@ import {
   useOutlineActiveKey,
   type OutlineActive,
 } from "@/hooks/useOutlineActive"
-import { useDropEdgeScroll, useSidebarDrop, useSidebarDropPoint } from "@/hooks/useSidebarDrop"
+import {
+  useDropEdgeScroll,
+  useSidebarDrop,
+  useSidebarDropPoint,
+  type SidebarFileDropLanding,
+} from "@/hooks/useSidebarDrop"
 import {
   activeFileOutlineTarget,
   bookmarkInsertPath,
@@ -64,7 +69,7 @@ import { cn } from "@/lib/utils"
 export type FileSectionsTreeHandle = {
   /** How many pages come before files let go at `point` on screen, between
       two of the runs listed; null for after the last. */
-  fileDropSlot: (point: { x: number; y: number }) => number | null
+  fileDropSlot: (point: { x: number; y: number }) => SidebarFileDropLanding | null
 }
 
 type FileSectionsTreeProps = {
@@ -187,7 +192,7 @@ export function FileSectionsTree({
         const list = listRef.current
         const before = list ? runLanding(list, point.y).before : null
 
-        return before ? before.first - 1 : null
+        return before ? { asFiles: true, at: before.first - 1 } : null
       },
     }),
     [],

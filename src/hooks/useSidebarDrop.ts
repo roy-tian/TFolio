@@ -61,6 +61,64 @@ export function useSidebarDropPoint() {
   return useSyncExternalStore(subscribeSidebarDropPoint, () => dropPoint)
 }
 
+/** How a drop at 0-based `at` among the sidebar's pages will land: as separate
+    file(s) at a file boundary, or as pages joining the enclosing file. */
+export type SidebarFileDropLanding = {
+  asFiles: boolean
+  at: number
+}
+
+let sidebarDropLanding: SidebarFileDropLanding | null = null
+const sidebarDropLandingListeners = new Set<() => void>()
+
+export function setSidebarFileDropLanding(next: SidebarFileDropLanding | null) {
+  if (next?.asFiles === sidebarDropLanding?.asFiles && next?.at === sidebarDropLanding?.at) {
+    return
+  }
+
+  sidebarDropLanding = next
+  sidebarDropLandingListeners.forEach((listener) => listener())
+}
+
+export function useSidebarFileDropLanding() {
+  return useSyncExternalStore(
+    (listener) => {
+      sidebarDropLandingListeners.add(listener)
+
+      return () => {
+        sidebarDropLandingListeners.delete(listener)
+      }
+    },
+    () => sidebarDropLanding,
+  )
+}
+
+let draggedFileCount = 0
+const draggedFileCountListeners = new Set<() => void>()
+
+/** Openable files in the current OS drag, read on `enter`; 0 when none/unknown. */
+export function setDraggedFileCount(count: number) {
+  if (count === draggedFileCount) {
+    return
+  }
+
+  draggedFileCount = count
+  draggedFileCountListeners.forEach((listener) => listener())
+}
+
+export function useDraggedFileCount() {
+  return useSyncExternalStore(
+    (listener) => {
+      draggedFileCountListeners.add(listener)
+
+      return () => {
+        draggedFileCountListeners.delete(listener)
+      }
+    },
+    () => draggedFileCount,
+  )
+}
+
 /** While files are held near the top or bottom of one of the sidebar's lists,
     it scrolls on, as it does under a page in hand: the OS drag moves no
     scroll of its own. Holding still keeps it going, so the loop does not wait

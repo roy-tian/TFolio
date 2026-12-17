@@ -630,6 +630,8 @@ const en = {
     changed: "A file changed on disk after it was read. Add it again to take it as it is now.",
     added_one: "Added {{count}} file, starting at page {{at}}",
     added_other: "Added {{count}} files, starting at page {{at}}",
+    insertedPages_one: "Inserted 1 page before page {{at}}",
+    insertedPages_other: "Inserted {{count}} pages before page {{at}}",
     combined:
       "Saved as one PDF. Its files can no longer be arranged one by one, and earlier changes can no longer be undone.",
   },
@@ -649,6 +651,9 @@ const en = {
     resizeRestore: "Double-click to restore sidebar (1-column thumbnails)",
     addFiles: "Append files…",
     dropFiles: "Drop to add to this document",
+    dropAsFile_one: "Drop to add as a separate file",
+    dropAsFile_other: "Drop to add as separate files",
+    dropInsertPages: "Drop to insert pages before page {{page}}",
     dropFilesAtEnd: "Drop to add at the end of this document",
     dropMerge: "Drop to combine into a new PDF",
     files: "Files",

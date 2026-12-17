@@ -5,7 +5,11 @@ import { useTranslation } from "react-i18next"
 import { SidebarDropHint } from "@/components/SidebarFileDrop"
 import { ToolbarTooltip } from "@/components/ToolbarTooltip"
 import { Button } from "@/components/ui/button"
-import { useSidebarDrop } from "@/hooks/useSidebarDrop"
+import {
+  useDraggedFileCount,
+  useSidebarDrop,
+  useSidebarFileDropLanding,
+} from "@/hooks/useSidebarDrop"
 import { cn } from "@/lib/utils"
 
 export type FoldAll = {
@@ -97,13 +101,31 @@ export function OutlineBar({
     button. While a file drag offers the sidebar, the words say what
     a drop does instead: down here they cover neither the bars' buttons nor
     the first file's name. */
-export function AddFilesButton({ dropLabel, onClick }: { dropLabel: string; onClick: () => void }) {
+export function AddFilesButton({
+  dropLabel,
+  followLanding = false,
+  onClick,
+}: {
+  dropLabel: string
+  /** Follow the live drop target over the sidebar's thumbnails to distinguish
+      adding as separate file(s) from inserting pages into one file. */
+  followLanding?: boolean
+  onClick: () => void
+}) {
   const { t } = useTranslation()
   const drop = useSidebarDrop()
+  const landing = useSidebarFileDropLanding()
+  const draggedCount = useDraggedFileCount()
+  const label =
+    followLanding && drop === "over" && landing
+      ? landing.asFiles
+        ? t("sidebar.dropAsFile", { count: draggedCount || 1 })
+        : t("sidebar.dropInsertPages", { page: landing.at + 1 })
+      : dropLabel
 
   return (
     <div className="relative flex min-w-0 flex-1 items-center">
-      <SidebarDropHint label={dropLabel} />
+      <SidebarDropHint label={label} />
       <Button
         className={cn("min-w-0 shrink", drop && "invisible")}
         data-slot="sidebar-add-files"

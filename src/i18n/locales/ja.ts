@@ -636,6 +636,8 @@ const ja = {
       "読み込み後にディスク上でファイルが変更されました。現在の内容を使うには、もう一度追加してください。",
     added_one: "{{count}} 個のファイルを {{at}} ページ目から追加しました",
     added_other: "{{count}} 個のファイルを {{at}} ページ目から追加しました",
+    insertedPages_one: "{{count}} ページを {{at}} ページ目の前に挿入しました",
+    insertedPages_other: "{{count}} ページを {{at}} ページ目の前に挿入しました",
     combined:
       "1 つの PDF として保存しました。ファイルごとの並べ替えはできなくなり、これまでの変更も元に戻せなくなりました。",
   },
@@ -655,6 +657,9 @@ const ja = {
     resizeRestore: "ダブルクリックでサイドバーを戻す（サムネイル 1 列）",
     addFiles: "ファイルを末尾に追加…",
     dropFiles: "ドロップしてこの文書に追加",
+    dropAsFile_one: "ドロップして独立したファイルとして追加",
+    dropAsFile_other: "ドロップして独立したファイルとして追加",
+    dropInsertPages: "ドロップして {{page}} ページ目の前に挿入",
     dropFilesAtEnd: "ドロップしてこの文書の末尾に追加",
     dropMerge: "ドロップして新しい PDF に結合",
     files: "ファイル",

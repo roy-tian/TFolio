@@ -61,7 +61,11 @@ import { usePageNumbers } from "@/hooks/usePageNumbers"
 import { useRecentView } from "@/hooks/useRecentView"
 import { useRectTool } from "@/hooks/useRectTool"
 import { useSidebar, useSidebarSized } from "@/hooks/useSidebar"
-import { PageGridDropContext, SidebarDropContext } from "@/hooks/useSidebarDrop"
+import {
+  PageGridDropContext,
+  SidebarDropContext,
+  type SidebarFileDropLanding,
+} from "@/hooks/useSidebarDrop"
 import { useTextNoteTool } from "@/hooks/useTextNoteTool"
 import { useTextSelectAll } from "@/hooks/useTextSelectAll"
 import { ThumbnailCellContext } from "@/hooks/useThumbnailCell"
@@ -115,7 +119,7 @@ import { e2eOverride } from "@/lib/e2e"
 import { createSingleFlightGate } from "@/lib/fileDialogGate"
 import { historyAction } from "@/lib/historyAction"
 import type { DocumentMenuState } from "@/lib/nativeMenu"
-import { fileMoveOrder, foldedAway, nearestFileEdge } from "@/lib/pageSections"
+import { fileMoveOrder, foldedAway, isFileBoundary, nearestFileEdge } from "@/lib/pageSections"
 import {
   answerSourceSignatures,
   endFilesProgress,
@@ -1473,15 +1477,18 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
     const addingFilesRef = useRef(false)
     const [filesPickerGate] = useState(createSingleFlightGate)
 
-    /** Files read from disk, added as files of their own in front of the
-        page `slot` pages in, or at the end; signed ones wait for the reader's
+    /** Files read from disk, added in front of `target.at` (as files of their
+        own at a file boundary, or as pages joining the enclosing file between
+        two pages of one file), or at the end; signed ones wait for the reader's
         word on their signatures, as a new file made of their pages would. */
     const addFiles = useCallback(
-      async (paths: string[], slot?: number | null) => {
+      async (paths: string[], target?: SidebarFileDropLanding | null) => {
         if (paths.length === 0) {
           return
         }
 
+        const slot = target?.at
+        const intendedAsFiles = target?.asFiles ?? true
         // By key, as pages are followed through edits: a read may take
         // minutes, and an edit landing meanwhile renumbers the pages.
         const beforeKey =
@@ -1520,26 +1527,29 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
             return
           }
 
+          const currentSections = current.pages.map((page) => page.section)
           const keyed =
             beforeKey === undefined ? -1 : thumbnailIdentityRef.current.keys.indexOf(beforeKey)
-          // A paste in front of that page meanwhile joins its file, which the
-          // files would then part: they go to the nearest edge between files.
+          // A boundary drop stays on a file edge even if a paste landed ahead
+          // of that page while the files were read; an interior drop follows it.
           const before =
             keyed < 0
               ? -1
-              : nearestFileEdge(
-                  current.pages.map((page) => page.section),
-                  keyed,
-                )
+              : intendedAsFiles
+                ? nearestFileEdge(currentSections, keyed)
+                : keyed
+          const first = before < 0 ? current.numPages + 1 : before + 1
+          const asFiles = before < 0 || isFileBoundary(currentSections, before)
           const landed = await annotations.insertFiles(
             read.flatMap((info) =>
               info.id === undefined
                 ? []
                 : [{ id: info.id, pages: info.pages.length, title: fileNameFromPath(info.path) }],
             ),
-            before < 0 ? current.numPages + 1 : before + 1,
+            first,
             current.numPages,
             {
+              asPages: !asFiles,
               onProgress: joinProgress(notices, read.length),
               options: storedFileOptions(),
               ownTitle: fileName,
@@ -1554,11 +1564,14 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
           // At the end, or wherever they were let go, they may be out of
           // sight: said, chosen, and shown where they landed.
           if (landed === true) {
-            const first = before < 0 ? current.numPages + 1 : before + 1
             const added = read.filter((info) => info.id !== undefined)
             const pages = added.reduce((total, info) => total + info.pages.length, 0)
 
-            notice.raise("filesAdded", { values: { at: first, count: added.length } })
+            if (asFiles) {
+              notice.raise("filesAdded", { values: { at: first, count: added.length } })
+            } else {
+              notice.raise("filesInsertedPages", { values: { at: first, count: pages } })
+            }
             showLanded(Array.from({ length: pages }, (_, offset) => first + offset))
           }
 
@@ -3007,6 +3020,7 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
                   ? t("sidebar.dropFilesAtEnd")
                   : t("sidebar.dropFiles")
               }
+              followLanding={sidebarPanel === "thumbnails"}
               onClick={() => void chooseFiles()}
             />
           }

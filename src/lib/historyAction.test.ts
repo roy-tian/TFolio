@@ -78,6 +78,30 @@ describe("historyAction", () => {
     ).toEqual({ count: 2, key: "annotate.actionInsertPages" })
   })
 
+  it("distinguishes files added as files from files inserted as pages", () => {
+    expect(
+      historyAction({
+        count: 4,
+        index: 4,
+        kind: "insertFiles",
+        pageCount: 7,
+        stashId: 1,
+        titles: ["a.pdf", "b.pdf"],
+      }),
+    ).toEqual({ count: 2, key: "annotate.actionInsertFiles" })
+    expect(
+      historyAction({
+        asPages: true,
+        count: 4,
+        index: 2,
+        kind: "insertFiles",
+        pageCount: 7,
+        stashId: 2,
+        titles: ["a.pdf", "b.pdf"],
+      }),
+    ).toEqual({ count: 4, key: "annotate.actionInsertPages" })
+  })
+
   it("counts the pages a turn took", () => {
     expect(
       historyAction({ degrees: 90, kind: "rotatePages", pages: [2, 3, 4] }),

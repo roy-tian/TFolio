@@ -368,8 +368,12 @@ describe("TFolio page grid", () => {
     await emitDrag("drag-over", point, [dropped])
     await expect($(`${layer} [data-testid='sidebar-drop']`)).toHaveAttribute("data-over", "")
     await expect($(`${layer} [data-testid='pages-drop-marker']`)).toBeDisplayed()
+    await expect($(`${layer} [data-testid='pages-drop-marker']`)).toHaveAttribute(
+      "data-drop-mode",
+      "files",
+    )
     await expect($(`${layer} [data-slot='grid-drop-hint']`)).toHaveText(
-      "Drop to add to this document",
+      "Drop to add as a separate file",
     )
     // No offer to open lies over the grid: the tab strip makes it.
     await expect($(offer)).toHaveAttribute("data-strip", "")
@@ -390,6 +394,38 @@ describe("TFolio page grid", () => {
       ),
     ).toEqual(["dropped.pdf", "own.pdf"])
     expect((await $$("[data-document-tab]").getElements()).length).toBe(1)
+
+    // Between own.pdf's first two pages (pages 3 and 4): inserts pages into own.pdf.
+    const insideOwn = await browser.execute((selector: string) => {
+      const box = document.querySelector(selector)!.getBoundingClientRect()
+
+      return { x: box.left + 4, y: box.top + box.height / 2 }
+    }, preview(grid, 4))
+    const inside = writeScratchPdf("inside.pdf", minimalPdf(1))
+
+    await emitDrag("drag-over", insideOwn, [inside])
+    await expect($(`${layer} [data-testid='pages-drop-marker']`)).toHaveAttribute(
+      "data-drop-mode",
+      "pages",
+    )
+    await expect($(`${layer} [data-slot='grid-drop-hint']`)).toHaveText(
+      "Drop to insert pages before page 4",
+    )
+    await emitDrag("drag-drop", insideOwn, [inside])
+    await browser.waitUntil(async () => (await pageCount(grid)) === 6, {
+      timeout: 30_000,
+      timeoutMsg: "the interior dropped file never inserted into own.pdf",
+    })
+    expect(
+      await browser.execute(
+        (scope: string) =>
+          Array.from(
+            document.querySelectorAll(`${scope} [data-slot='pages-file-name']`),
+            (heading) => heading.textContent ?? "",
+          ),
+        grid,
+      ),
+    ).toEqual(["dropped.pdf", "own.pdf"])
 
     // Let go on the tab strip, files open as tabs of their own.
     const strip = await browser.execute(() => {

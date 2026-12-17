@@ -633,6 +633,8 @@ const fr = {
     changed: "Un fichier a changé sur le disque après sa lecture. Ajoutez-le à nouveau pour le prendre tel qu’il est maintenant.",
     added_one: "{{count}} fichier ajouté, à partir de la page {{at}}",
     added_other: "{{count}} fichiers ajoutés, à partir de la page {{at}}",
+    insertedPages_one: "{{count}} page insérée avant la page {{at}}",
+    insertedPages_other: "{{count}} pages insérées avant la page {{at}}",
     combined:
       "Enregistré en un seul PDF. Ses fichiers ne peuvent plus être organisés un à un et les modifications précédentes ne peuvent plus être annulées.",
   },
@@ -652,6 +654,9 @@ const fr = {
     resizeRestore: "Double-cliquer pour rétablir la barre latérale (1 colonne de vignettes)",
     addFiles: "Ajouter des fichiers à la fin…",
     dropFiles: "Déposez pour les ajouter à ce document",
+    dropAsFile_one: "Déposer comme fichier séparé",
+    dropAsFile_other: "Déposer comme fichiers séparés",
+    dropInsertPages: "Insérer les pages avant la page {{page}}",
     dropFilesAtEnd: "Déposez pour les ajouter à la fin de ce document",
     dropMerge: "Déposez pour les combiner en un nouveau PDF",
     files: "Fichiers",

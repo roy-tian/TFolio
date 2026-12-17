@@ -372,6 +372,12 @@ export const noticeCatalogue = {
     textKey: "files.added",
     tone: "info",
   },
+  // Pages from dropped files inserted between two pages of one file.
+  filesInsertedPages: {
+    life: "transient",
+    textKey: "files.insertedPages",
+    tone: "info",
+  },
   // A Save As of several files leaves one: said, since the names over the
   // pages and the undo history go without another sign.
   filesCombined: {

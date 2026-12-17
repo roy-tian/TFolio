@@ -632,6 +632,8 @@ const ko = {
     changed: "파일을 읽은 뒤 디스크에서 파일이 변경되었습니다. 현재 내용을 사용하려면 다시 추가하세요.",
     added_one: "파일 {{count}}개를 추가했습니다({{at}}페이지부터)",
     added_other: "파일 {{count}}개를 추가했습니다({{at}}페이지부터)",
+    insertedPages_one: "페이지 {{count}}개를 {{at}}페이지 앞에 삽입했습니다",
+    insertedPages_other: "페이지 {{count}}개를 {{at}}페이지 앞에 삽입했습니다",
     combined:
       "하나의 PDF로 저장했습니다. 이제 파일별로 정리할 수 없으며, 이전 변경 내용은 실행 취소할 수 없습니다.",
   },
@@ -651,6 +653,9 @@ const ko = {
     resizeRestore: "더블클릭하여 사이드바 복원(축소판 1열)",
     addFiles: "끝에 파일 추가…",
     dropFiles: "놓아서 이 문서에 추가",
+    dropAsFile_one: "놓아서 별도 파일로 추가",
+    dropAsFile_other: "놓아서 별도 파일로 추가",
+    dropInsertPages: "놓아서 {{page}}페이지 앞에 삽입",
     dropFilesAtEnd: "놓아서 이 문서 끝에 추가",
     dropMerge: "놓아서 새 PDF로 결합",
     files: "파일",

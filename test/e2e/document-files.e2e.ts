@@ -431,11 +431,10 @@ describe("TFolio files added to an open document", () => {
     expect((await $$("[data-document-tab]").getElements()).length).toBe(1)
   })
 
-  it("adds files dropped among a file's pages at its nearer end, never parting it", async () => {
+  it("inserts files dropped between a file's pages there, staying directly savable", async () => {
     await openPdfFromDisk("own.pdf", minimalPdf(3))
     await waitForPages(3)
-    // Over the second page's top edge: the gap in front of it, nearer the
-    // file's start than its end.
+    // Over the second page's top edge: the gap between page 1 and page 2.
     const point = await browser.execute((scope: string) => {
       const box = document
         .querySelector(`${scope} button[data-thumbnail-page='2']`)!
@@ -447,23 +446,75 @@ describe("TFolio files added to an open document", () => {
 
     await emitDrag("drag-over", point, [dropped])
     await expect($("[data-testid='pages-drop-marker']")).toBeDisplayed()
+    await expect($("[data-testid='pages-drop-marker']")).toHaveAttribute("data-drop-mode", "pages")
     // What the drop does is said at the sidebar's foot, in place of the add
     // button: the bars over the pages keep every button showing.
-    await expect($(`${activeSidebar} [data-slot='sidebar-footer'] [data-slot='sidebar-drop-hint']`)).toHaveText(
-      "Drop to add to this document",
-    )
+    await expect(
+      $(`${activeSidebar} [data-slot='sidebar-footer'] [data-slot='sidebar-drop-hint']`),
+    ).toHaveText("Drop to insert pages before page 2")
     await expect($(`${activeSidebar} [data-slot='sidebar-fold-all']`)).toBeDisplayed()
     await expect($(`${activeSidebar} [data-slot='pages-rotate-left']`)).toBeDisplayed()
     await emitDrag("drag-drop", point, [dropped])
     await waitForPages(6)
     await expect($(`${activeSidebar} [data-slot='sidebar-fold-all']`)).toBeDisplayed()
-    expect(await headings()).toEqual(["between.pdf", "own.pdf"])
-    await switchSidebarPanel("bookmarks")
-    expect(await treeFiles()).toEqual(["between.pdf", "own.pdf"])
-    await switchSidebarPanel("thumbnails")
+    expect(await headings()).toEqual([])
+    await expect($(saveTrigger)).not.toHaveAttribute("data-save-as-only")
+    await expect($("[data-notice='filesInsertedPages']")).toHaveText(
+      expect.stringContaining("Inserted 3 pages before page 2"),
+    )
+    expect(await chosen()).toEqual([2, 3, 4])
 
     await browser.keys(["Control", "z"])
     await waitForPages(3)
+  })
+
+  it("adds files dropped at a file's edge as separate files, and inside a file as its pages", async () => {
+    await openPdfFromDisk("own.pdf", minimalPdf(2))
+    await waitForPages(2)
+    // Over the first page's top edge: the outer boundary before page 1.
+    const beforeFirst = await browser.execute((scope: string) => {
+      const box = document
+        .querySelector(`${scope} button[data-thumbnail-page='1']`)!
+        .getBoundingClientRect()
+
+      return { x: box.left + box.width / 2, y: box.top + 8 }
+    }, activeSidebar)
+    const first = writeScratchPdf("first.pdf", minimalPdf(2, "0 0 300 200"))
+
+    await emitDrag("drag-enter", beforeFirst, [first])
+    await expect($("[data-testid='pages-drop-marker']")).toBeDisplayed()
+    await expect($("[data-testid='pages-drop-marker']")).toHaveAttribute("data-drop-mode", "files")
+    await expect(
+      $(`${activeSidebar} [data-slot='sidebar-footer'] [data-slot='sidebar-drop-hint']`),
+    ).toHaveText("Drop to add as a separate file")
+    await emitDrag("drag-drop", beforeFirst, [first])
+    await waitForPages(4)
+    expect(await headings()).toEqual(["first.pdf", "own.pdf"])
+    await expect($(saveTrigger)).toHaveAttribute("data-save-as-only", "")
+    await switchSidebarPanel("bookmarks")
+    expect(await treeFiles()).toEqual(["first.pdf", "own.pdf"])
+    await switchSidebarPanel("thumbnails")
+
+    // Between own.pdf's two pages (pages 3 and 4): joins own.pdf without parting it.
+    const insideOwn = await browser.execute((scope: string) => {
+      const page = document.querySelector(`${scope} button[data-thumbnail-page='4']`)!
+
+      page.scrollIntoView({ block: "center" })
+      const box = page.getBoundingClientRect()
+
+      return { x: box.left + box.width / 2, y: box.top + 8 }
+    }, activeSidebar)
+    const inside = writeScratchPdf("inside.pdf", minimalPdf(1))
+
+    await emitDrag("drag-enter", insideOwn, [inside])
+    await expect($("[data-testid='pages-drop-marker']")).toHaveAttribute("data-drop-mode", "pages")
+    await expect(
+      $(`${activeSidebar} [data-slot='sidebar-footer'] [data-slot='sidebar-drop-hint']`),
+    ).toHaveText("Drop to insert pages before page 4")
+    await emitDrag("drag-drop", insideOwn, [inside])
+    await waitForPages(5)
+    expect(await headings()).toEqual(["first.pdf", "own.pdf"])
+    expect(await pageFiles()).toEqual(["first.pdf", "first.pdf", "own.pdf", "own.pdf", "own.pdf"])
   })
 
   it("shows the blanks dropped files would bring before they land", async () => {
@@ -471,6 +522,13 @@ describe("TFolio files added to an open document", () => {
     await waitForPages(3)
     const blankAfter = (page: number) => $(`${activeSidebar} [data-padding-after='${page}']`)
     const dropped = writeScratchPdf("dropped.pdf", minimalPdf(2))
+    const beforeFirst = await browser.execute((scope: string) => {
+      const box = document
+        .querySelector(`${scope} button[data-thumbnail-page='1']`)!
+        .getBoundingClientRect()
+
+      return { x: box.left + box.width / 2, y: box.top + 8 }
+    }, activeSidebar)
     const beforeSecond = await browser.execute((scope: string) => {
       const box = document
         .querySelector(`${scope} button[data-thumbnail-page='2']`)!
@@ -486,14 +544,19 @@ describe("TFolio files added to an open document", () => {
       return { x: box.left + box.width / 2, y: box.bottom - 60 }
     }, activeSidebar)
 
-    // In front of page 2 they go before the file's first page, never parting
-    // it: two pages, so the document's own starts on page 3, with no blank.
+    // Before page 1: two stand-in pages, so own.pdf starts on page 3 with no blank.
+    await emitDrag("drag-over", beforeFirst, [dropped])
+    await expect($("[data-testid='pages-drop-marker']")).toHaveAttribute("data-drop-mode", "files")
+    await expect(blankAfter(1)).not.toBeExisting()
+    await expect(blankAfter(3)).not.toBeExisting()
+    // Between page 1 and page 2: inserts as pages, so no padding blank preview.
     await emitDrag("drag-over", beforeSecond, [dropped])
-    await expect($("[data-testid='pages-drop-marker']")).toBeDisplayed()
+    await expect($("[data-testid='pages-drop-marker']")).toHaveAttribute("data-drop-mode", "pages")
     await expect(blankAfter(1)).not.toBeExisting()
     await expect(blankAfter(3)).not.toBeExisting()
     // After three pages, a blank backs the third.
     await emitDrag("drag-over", belowPages, [dropped])
+    await expect($("[data-testid='pages-drop-marker']")).toHaveAttribute("data-drop-mode", "files")
     await expect(blankAfter(3)).toBeDisplayed()
     await expect(blankAfter(1)).not.toBeExisting()
     await emitDrag("drag-leave", belowPages, [])

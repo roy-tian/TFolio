@@ -49,10 +49,13 @@ import { CARRY_KEY, useIncomingPages } from "@/hooks/useIncomingPages"
 import { usePageCarryContext, type CarryLanding } from "@/hooks/usePageCarry"
 import { useReflowAnchor } from "@/hooks/useReflowAnchor"
 import {
+  setSidebarFileDropLanding,
   sidebarDropPoint,
   subscribeSidebarDropPoint,
+  useDraggedFileCount,
   useDropEdgeScroll,
   useSidebarDrop,
+  type SidebarFileDropLanding,
 } from "@/hooks/useSidebarDrop"
 import { ThumbnailCellContext, useThumbnailCell } from "@/hooks/useThumbnailCell"
 import type { RenderEpochs } from "@/lib/annotations"
@@ -77,7 +80,7 @@ import {
 import { flowItems } from "@/lib/pageFlow"
 import type { ParkedPreviews } from "@/lib/parkedPreviews"
 import { paddingAroundDropped, paddingPositions, type PaddingSheet } from "@/lib/padding"
-import { fileRuns, landingInFile, nearestFileEdge, pagesOfSection } from "@/lib/pageSections"
+import { fileRuns, isFileBoundary, landingInFile, pagesOfSection } from "@/lib/pageSections"
 import type { FileOptions, PdfPageInfo, PdfSection } from "@/lib/pdf"
 import { isMacOS } from "@/lib/platform"
 import { THUMBNAIL_COLUMN_GAP, THUMBNAIL_GRID_GAP, thumbnailColumns } from "@/lib/sidebar"
@@ -146,8 +149,9 @@ function holdAt(view: HTMLElement, element: HTMLElement, top: number) {
 
 export type PageThumbnailsHandle = {
   /** Where files let go at a point on screen would go: the count of pages
-      before them, the page count past the last. */
-  fileDropSlot: (point: { x: number; y: number }) => number | null
+      before them, and whether that falls at a file boundary (`asFiles`) or
+      among one file's pages. */
+  fileDropSlot: (point: { x: number; y: number }) => SidebarFileDropLanding | null
 }
 
 type ColumnDrag = {
@@ -386,7 +390,13 @@ export const PageThumbnails = forwardRef<PageThumbnailsHandle, PageThumbnailsPro
   // agree. Over no page the last landing holds: in rows, a blank shown for
   // it may stand where the page under the point was.
   const fileDrop = useSidebarDrop()
-  const [fileLanding, setFileLanding] = useState<{ at: number; slot: number } | null>(null)
+  const draggedFileCount = useDraggedFileCount()
+  const [fileLanding, setFileLanding] = useState<{
+    asFiles: boolean
+    at: number
+    basis: PdfPageInfo[]
+    slot: number
+  } | null>(null)
   const fileLandingRef = useRef(fileLanding)
   const landFiles = useCallback(
     (point: { x: number; y: number } | null) => {
@@ -396,18 +406,19 @@ export const PageThumbnails = forwardRef<PageThumbnailsHandle, PageThumbnailsPro
         return null
       }
 
+      const basis = pagesRef.current
       const cells = measure(() => false)
+      const currentSlot =
+        fileLandingRef.current?.basis === basis ? fileLandingRef.current.slot : null
       const slot =
-        (point &&
-          flowLanding(pointInColumn(column, point), cells, fileLandingRef.current?.slot ?? null)) ??
-        cells.length
-      // Between files only: a file let go among another's pages never parts it.
-      const at = nearestFileEdge(
-        pagesRef.current.map((page) => page.section),
-        pagesBeforeSlot(cells, slot),
+        (point && flowLanding(pointInColumn(column, point), cells, currentSlot)) ?? cells.length
+      const at = pagesBeforeSlot(cells, slot)
+      const asFiles = isFileBoundary(
+        basis.map((page) => page.section),
+        at,
       )
 
-      return { at, slot: slotOfPages(cells, at) }
+      return { asFiles, at, basis, slot }
     },
     [measure],
   )
@@ -419,7 +430,12 @@ export const PageThumbnails = forwardRef<PageThumbnailsHandle, PageThumbnailsPro
     const next = landFiles(sidebarDropPoint())
     const last = fileLandingRef.current
 
-    if (next?.at !== last?.at || next?.slot !== last?.slot) {
+    if (
+      next?.asFiles !== last?.asFiles ||
+      next?.at !== last?.at ||
+      next?.basis !== last?.basis ||
+      next?.slot !== last?.slot
+    ) {
       fileLandingRef.current = next
       setFileLanding(next)
     }
@@ -444,8 +460,31 @@ export const PageThumbnails = forwardRef<PageThumbnailsHandle, PageThumbnailsPro
     return subscribeSidebarDropPoint(moved)
   }, [active, fileDrop, placeFiles])
 
+  // An edit finishing during a stationary OS drag can shift a page gap onto or
+  // off a file boundary; recompute before paint rather than keeping a stale mode.
   useLayoutEffect(() => {
-    if (fileLanding && fileReflowsRef.current < 2) {
+    if (fileDrop === "over" && active) {
+      fileReflowsRef.current = 0
+      placeFiles()
+    }
+  }, [active, fileDrop, pages, placeFiles])
+
+  useEffect(() => {
+    if (home !== "sidebar" || !active) {
+      return
+    }
+
+    setSidebarFileDropLanding(
+      fileLanding ? { asFiles: fileLanding.asFiles, at: fileLanding.at } : null,
+    )
+
+    return () => {
+      setSidebarFileDropLanding(null)
+    }
+  }, [active, fileLanding, home])
+
+  useLayoutEffect(() => {
+    if (fileLanding?.asFiles && fileReflowsRef.current < 2) {
       fileReflowsRef.current += 1
       placeFiles()
     }
@@ -560,7 +599,12 @@ export const PageThumbnails = forwardRef<PageThumbnailsHandle, PageThumbnailsPro
     () => ({
       // Where the marker stands, once one shows: the drop's own point is the
       // last the drag reported.
-      fileDropSlot: (point) => (fileLandingRef.current ?? landFiles(point))?.at ?? null,
+      fileDropSlot: (point) => {
+        const cached = fileLandingRef.current
+        const landing = cached?.basis === pagesRef.current ? cached : landFiles(point)
+
+        return landing ? { asFiles: landing.asFiles, at: landing.at } : null
+      },
     }),
     [landFiles],
   )
@@ -1314,7 +1358,7 @@ export const PageThumbnails = forwardRef<PageThumbnailsHandle, PageThumbnailsPro
       incomingAt !== null && incoming
         ? { at: incomingAt, joins: incoming.joins, sizes: incoming.carried.sizes }
         : null,
-    files: fileLanding
+    files: fileLanding?.asFiles
       ? {
           at: fileLanding.at,
           // As the add will lay them out: by the document's choice once it
@@ -1866,9 +1910,18 @@ export const PageThumbnails = forwardRef<PageThumbnailsHandle, PageThumbnailsPro
         </ContextMenu>
         <OverlayScrollbars viewportRef={listRef} />
         <PagesDropTarget
+          asFiles={fileLanding?.asFiles ?? true}
           flowRef={columnRef}
           grid={grid}
-          label={home === "grid" ? t("sidebar.dropFiles") : undefined}
+          label={
+            home !== "grid"
+              ? undefined
+              : fileDrop === "over" && fileLanding
+                ? fileLanding.asFiles
+                  ? t("sidebar.dropAsFile", { count: draggedFileCount || 1 })
+                  : t("sidebar.dropInsertPages", { page: fileLanding.at + 1 })
+                : t("sidebar.dropFiles")
+          }
           slot={fileLanding?.slot ?? null}
         />
       </div>

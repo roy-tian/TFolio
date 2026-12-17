@@ -238,6 +238,18 @@ describe("isDirty, judged by what a save would write", () => {
     expect(isDirty(added)).toBe(true)
   })
 
+  // Files dropped between two pages of one file join it as pages, so deleting
+  // those exact pages returns the document to its opened state.
+  it("judges interior file-page insertions clean once those pages are deleted", () => {
+    const inserted = after(
+      emptyHistory,
+      (history) => planInsertFiles(history, ["scan.pdf"], 2, 2, 3, true),
+    )
+
+    expect(isDirty(inserted)).toBe(true)
+    expect(isDirty(after(inserted, remove([2, 3], 5)))).toBe(false)
+  })
+
   it("compares with what was saved, not with the file as opened", () => {
     const saved = markSaved(after(emptyHistory, turn([1], 90)))
 

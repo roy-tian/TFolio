@@ -82,7 +82,9 @@ export function historyAction(command: AnnotationCommand): HistoryAction {
         key: "annotate.actionInsertPages",
       }
     case "insertFiles":
-      return { count: command.titles.length, key: "annotate.actionInsertFiles" }
+      return command.asPages
+        ? { count: command.count, key: "annotate.actionInsertPages" }
+        : { count: command.titles.length, key: "annotate.actionInsertFiles" }
     case "renameSection":
       return { key: "annotate.actionRenameFile" }
     case "addBookmark":

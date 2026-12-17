@@ -632,6 +632,8 @@ const es = {
     changed: "Un archivo cambió en el disco después de leerse. Vuelve a añadirlo para usarlo tal como está ahora.",
     added_one: "Se añadió {{count}} archivo, a partir de la página {{at}}",
     added_other: "Se añadieron {{count}} archivos, a partir de la página {{at}}",
+    insertedPages_one: "1 página insertada antes de la página {{at}}",
+    insertedPages_other: "{{count}} páginas insertadas antes de la página {{at}}",
     combined:
       "Guardado como un solo PDF. Sus archivos ya no se pueden organizar uno a uno y los cambios anteriores ya no se pueden deshacer.",
   },
@@ -651,6 +653,9 @@ const es = {
     resizeRestore: "Doble clic para restaurar la barra lateral (1 columna de miniaturas)",
     addFiles: "Añadir archivos al final…",
     dropFiles: "Suelta para añadirlos a este documento",
+    dropAsFile_one: "Suelta para añadir como archivo aparte",
+    dropAsFile_other: "Suelta para añadir como archivos aparte",
+    dropInsertPages: "Insertar páginas antes de la página {{page}}",
     dropFilesAtEnd: "Suelta para añadirlos al final de este documento",
     dropMerge: "Suelta para combinarlos en un PDF nuevo",
     files: "Archivos",

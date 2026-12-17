@@ -610,6 +610,8 @@ const zhCN = {
     changed: "文件在读取后已在磁盘上被修改。请重新添加，以使用它现在的内容。",
     added_one: "已添加 {{count}} 个文件，从第 {{at}} 页开始",
     added_other: "已添加 {{count}} 个文件，从第 {{at}} 页开始",
+    insertedPages_one: "已插入 {{count}} 页到第 {{at}} 页前",
+    insertedPages_other: "已插入 {{count}} 页到第 {{at}} 页前",
     combined:
       "已另存为一个 PDF：各文件已合并，不能再按文件调整，此前的修改也不能再撤销。",
   },
@@ -629,6 +631,9 @@ const zhCN = {
     resizeRestore: "双击恢复侧边栏（1列缩略图）",
     addFiles: "追加文件…",
     dropFiles: "松开以添加到当前文档",
+    dropAsFile_one: "松开以作为独立文件添加",
+    dropAsFile_other: "松开以作为独立文件添加",
+    dropInsertPages: "松开以插入页面到第 {{page}} 页前",
     dropFilesAtEnd: "松开以添加到当前文档末尾",
     dropMerge: "松开以合并为一个新 PDF",
     files: "文件",
