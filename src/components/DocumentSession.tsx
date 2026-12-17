@@ -204,6 +204,8 @@ export type DocumentSessionHandle = {
       also counts work still running, which no save can. */
   hasUnsavedChangesNow: () => boolean
   hasUnsavedWorkNow: () => boolean
+  /** Whether a save or edit operation is currently running on this document. */
+  isBusyNow: () => boolean
   /** Whether a save could only write a copy, never the document's own file. */
   isCopyOnlyNow: () => boolean
   /** Whether a write to disk is currently in flight for this document. */
@@ -1867,12 +1869,14 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
         unfontedEdit !== null
       )
     }, [annotations, textNote.draft?.text, unfontedEdit])
+    const { hasPendingWorkNow, isSavingNow } = annotations
+    const isBusyNow = useCallback(
+      () => isSavingNow() || hasPendingWorkNow(),
+      [hasPendingWorkNow, isSavingNow],
+    )
     const hasUnsavedWorkNow = useCallback(
-      () =>
-        annotations.isSavingNow() ||
-        hasUnsavedChangesNow() ||
-        annotations.hasPendingWorkNow(),
-      [annotations, hasUnsavedChangesNow],
+      () => isBusyNow() || hasUnsavedChangesNow(),
+      [hasUnsavedChangesNow, isBusyNow],
     )
 
     // Shown only once a save runs long, as its notice is: a quick one would
@@ -2721,8 +2725,9 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
         gridShownNow: () => gridShownRef.current,
         hasUnsavedChangesNow,
         hasUnsavedWorkNow,
+        isBusyNow,
         isCopyOnlyNow,
-        isSavingNow: annotations.isSavingNow,
+        isSavingNow,
         openCompress: () => setCompressOpen(true),
         openExportImages: () => setImageExportOpen(true),
         openFitA4: () => setA4Open(true),
@@ -2793,8 +2798,9 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
         fetchNoteFont,
         hasUnsavedChangesNow,
         hasUnsavedWorkNow,
+        isBusyNow,
         isCopyOnlyNow,
-        annotations.isSavingNow,
+        isSavingNow,
         openPageNumbersDialog,
         openWatermarkDialog,
         redoStep,

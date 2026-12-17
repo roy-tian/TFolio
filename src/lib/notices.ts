@@ -275,6 +275,17 @@ export const noticeCatalogue = {
     textKey: "tabs.moveNoteOpen",
     tone: "warning",
   },
+  tabReloadBusy: {
+    life: "transient",
+    textKey: "tabs.reloadBusy",
+    tone: "warning",
+  },
+  tabReloaded: {
+    life: "transient",
+    slot: "tabReload",
+    textKey: "tabs.reloaded",
+    tone: "info",
+  },
   // The release check is one slot the backend's status moves through, so a
   // download that starts replaces the offer to start it.
   updateAvailable: {
@@ -459,6 +470,7 @@ export const openRefusals = [
   "openFailed",
   "tabMoveBusy",
   "tabMoveFailed",
+  "tabReloadBusy",
   "wordUnavailable",
 ] as const satisfies readonly NoticeKind[]
 

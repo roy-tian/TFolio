@@ -62,11 +62,19 @@ const it = {
     discardAndCloseTabs: "Scarta e chiudi schede",
     discardAndCloseAll: "Scarta e chiudi tutto",
     saveBeforeClose: "Salva",
+    reload: "Ricarica",
+    reloadNoFile: "Non ancora salvato in un file",
     reloadTitle: "“{{name}}” è stato modificato altrove",
     reloadDescription:
       "Un altro programma ha modificato questo file da quando è stato aperto qui, e questa scheda contiene modifiche non salvate. Ricaricandolo si apre il file com’è ora e quelle modifiche verranno scartate.",
+    reloadManualTitle: "Ricaricare “{{name}}”?",
+    reloadManualDescription:
+      "Questa scheda contiene modifiche non salvate. Ricaricandolo si apre il file com’è ora e quelle modifiche verranno scartate.",
     reloadKeep: "Mantieni le mie modifiche",
     reloadConfirm: "Scarta e ricarica",
+    reloadBusy:
+      "Attendi che termini l’operazione in corso su questa scheda prima di ricaricarla.",
+    reloaded: "“{{name}}” ricaricato",
     unsavedQuitDescription:
       "I documenti aperti contengono modifiche non salvate. Uscendo, verranno scartate.",
     unsavedQuitElsewhereDescription:

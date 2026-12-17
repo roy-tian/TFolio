@@ -1,3 +1,7 @@
+import type { TFunction } from "i18next"
+
+import type { NativeContextMenuItem } from "@/lib/nativeMenu"
+
 /** The strip's fixed first tab. It is not a document, so it needs an id no
     backend document id can be. */
 export const HOME_TAB_ID = "home" as const
@@ -112,5 +116,111 @@ export function tabIdForKey(
       return tabIds.at(-1) ?? null
     default:
       return null
+  }
+}
+
+/** Whether a tab has a file on disk to read again, and is not mid-save. */
+export function canReloadTab(tab: {
+  convertedFrom?: string
+  path: string
+  saving?: boolean
+}): boolean {
+  return Boolean((tab.path || tab.convertedFrom) && !tab.saving)
+}
+
+export type TabMenuActions = {
+  canCloseOthers: boolean
+  canCloseRight: boolean
+  canReload: boolean
+  name: string
+  onClose: () => void
+  onCloseAll: () => void
+  onCloseOthers: () => void
+  onCloseRight: () => void
+  onMoveToNewWindow?: () => void
+  onReload?: () => void
+}
+
+export function buildTabMenuItems(
+  { canCloseOthers, canCloseRight, canReload, name }: TabMenuActions,
+  t: TFunction,
+): NativeContextMenuItem[] {
+  const items: NativeContextMenuItem[] = [
+    {
+      enabled: canReload,
+      id: "tab-reload",
+      kind: "item",
+      label: t("tabs.reload"),
+    },
+    {
+      id: "tab-move-new-window",
+      kind: "item",
+      label: t("tabs.moveToNewWindow"),
+    },
+    { kind: "separator" },
+    {
+      id: "tab-close",
+      kind: "item",
+      label: t("tabs.close", { name }),
+    },
+  ]
+
+  if (canCloseOthers) {
+    items.push({
+      id: "tab-close-others",
+      kind: "item",
+      label: t("tabs.closeOthers"),
+    })
+  }
+
+  if (canCloseRight) {
+    items.push({
+      id: "tab-close-right",
+      kind: "item",
+      label: t("tabs.closeToRight"),
+    })
+  }
+
+  if (canCloseOthers) {
+    items.push({
+      id: "tab-close-all",
+      kind: "item",
+      label: t("tabs.closeAll"),
+    })
+  }
+
+  return items
+}
+
+export function runTabMenuAction(actionId: string, actions: TabMenuActions): boolean {
+  switch (actionId) {
+    case "tab-reload":
+      if (actions.canReload) {
+        actions.onReload?.()
+      }
+      return true
+    case "tab-move-new-window":
+      actions.onMoveToNewWindow?.()
+      return true
+    case "tab-close":
+      actions.onClose()
+      return true
+    case "tab-close-others":
+      if (actions.canCloseOthers) {
+        actions.onCloseOthers()
+      }
+      return true
+    case "tab-close-right":
+      if (actions.canCloseRight) {
+        actions.onCloseRight()
+      }
+      return true
+    case "tab-close-all":
+      if (actions.canCloseOthers) {
+        actions.onCloseAll()
+      }
+      return true
+    default:
+      return false
   }
 }

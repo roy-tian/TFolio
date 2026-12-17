@@ -948,6 +948,88 @@ describe("independent document tabs", () => {
     )
   })
 
+  it("reloads a tab from its context menu, handles unsaved changes and missing files, and disables reload on sourceless tabs", async () => {
+    const frontPath = writePdf("front.pdf", 2)
+    const backPath = writePdf("back.pdf", 2)
+    const prompt = () => $("[data-slot='reload-prompt']")
+    const undo = () => $("[data-active='true'] button[aria-label^='Undo']")
+
+    await openPathViaDialog(frontPath)
+    await waitForPageCount(2, "front.pdf never opened")
+    await openPathViaDialog(backPath)
+    await waitForPageCount(2, "back.pdf never opened")
+
+    // Switch to front.pdf so back.pdf reloads while staying in the background.
+    await tabButton("front.pdf").click()
+    await expect(tabButton("front.pdf")).toHaveAttribute("aria-selected", "true")
+    const oldBackPanel = await tabButton("back.pdf").getAttribute("aria-controls")
+
+    writeFileSync(backPath, minimalPdf(5))
+    await openTabMenu("back.pdf")
+    await $("[data-action='tab-reload']").waitForDisplayed()
+    await $("[data-action='tab-reload']").click()
+
+    await browser.waitUntil(
+      async () =>
+        (await tabButton("back.pdf").getAttribute("aria-controls")) !==
+        oldBackPanel,
+      { timeoutMsg: "background tab reload never replaced back.pdf" },
+    )
+    await expect(tabButton("front.pdf")).toHaveAttribute("aria-selected", "true")
+    await $("[data-notice='tabReloaded']").waitForDisplayed()
+    await expect($("[data-notice='tabReloaded']")).toHaveText(
+      expect.stringContaining("Reloaded back.pdf"),
+    )
+
+    await tabButton("back.pdf").click()
+    await waitForPageCount(5, "reloaded back.pdf did not show the updated pages")
+
+    // With unsaved changes, reloading from the background brings the tab forward and asks.
+    await deletePageFromSidebar(1)
+    await waitForPageCount(4, "the page deletion never landed")
+    await tabButton("front.pdf").click()
+    await expect(tabButton("front.pdf")).toHaveAttribute("aria-selected", "true")
+
+    writeFileSync(backPath, minimalPdf(6))
+    await openTabMenu("back.pdf")
+    await $("[data-action='tab-reload']").waitForDisplayed()
+    await $("[data-action='tab-reload']").click()
+
+    await prompt().waitForDisplayed()
+    await expect(tabButton("back.pdf")).toHaveAttribute("aria-selected", "true")
+    await expect(prompt()).toHaveText(expect.stringContaining("Reload back.pdf?"))
+    await $("[data-action='reload-keep']").click()
+    await prompt().waitForDisplayed({ reverse: true })
+    expect(await activePageStatus()).toMatch(/ of 4$/)
+    await expect(undo()).toBeEnabled()
+
+    await openTabMenu("back.pdf")
+    await $("[data-action='tab-reload']").waitForDisplayed()
+    await $("[data-action='tab-reload']").click()
+    await prompt().waitForDisplayed()
+    await $("[data-action='reload-confirm']").click()
+    await waitForPageCount(6, "discard and reload never loaded the updated file")
+    await expect(undo()).toBeDisabled()
+
+    // Deleting the file on disk keeps the existing tab intact and reports the error.
+    rmSync(backPath)
+    await openTabMenu("back.pdf")
+    await $("[data-action='tab-reload']").waitForDisplayed()
+    await $("[data-action='tab-reload']").click()
+    await $("[data-notice='openFailed']").waitForDisplayed()
+    expect(await activePageStatus()).toMatch(/ of 6$/)
+
+    // A sourceless new PDF keeps Reload visible but disabled.
+    await newDocumentButton().click()
+    await tabButton("Untitled.pdf").waitForExist()
+    await openTabMenu("Untitled.pdf")
+    const disabledReload = $("[data-action='tab-reload']")
+    await disabledReload.waitForDisplayed()
+    await expect(disabledReload).toHaveAttribute("aria-disabled", "true")
+    await browser.keys("Escape")
+    await disabledReload.waitForDisplayed({ reverse: true })
+  })
+
   // A tab opened behind another was never laid out; were its size left to the
   // resize observer, its first frame would show pages fitted to no width at all.
   it("shows a tab opened in the background fitted from its first frame", async () => {

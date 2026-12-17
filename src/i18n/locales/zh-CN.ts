@@ -61,11 +61,18 @@ const zhCN = {
     discardAndCloseTabs: "丢弃并关闭这些标签页",
     discardAndCloseAll: "丢弃并全部关闭",
     saveBeforeClose: "保存",
+    reload: "刷新",
+    reloadNoFile: "尚未保存为文件",
     reloadTitle: "“{{name}}”已在别处修改",
     reloadDescription:
       "此文件在这里打开后已被其他程序改写，而此标签页尚有未保存的修改。重新加载将读取文件的当前内容，并丢弃这些修改。",
+    reloadManualTitle: "刷新“{{name}}”？",
+    reloadManualDescription:
+      "此标签页尚有未保存的修改。刷新将读取文件的当前内容，并丢弃这些修改。",
     reloadKeep: "保留我的修改",
     reloadConfirm: "丢弃并重新加载",
+    reloadBusy: "此标签页仍有操作进行中，请稍候再刷新。",
+    reloaded: "已刷新 {{name}}",
     unsavedQuitDescription: "已打开文档尚有未保存的修改，退出将丢弃这些修改。",
     unsavedQuitElsewhereDescription:
       "其他窗口尚有未保存的修改，或未能应答，退出将丢弃这些修改。",

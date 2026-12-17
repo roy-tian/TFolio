@@ -62,11 +62,19 @@ const fr = {
     discardAndCloseTabs: "Abandonner et fermer les onglets",
     discardAndCloseAll: "Abandonner et tout fermer",
     saveBeforeClose: "Enregistrer",
+    reload: "Recharger",
+    reloadNoFile: "Pas encore enregistré dans un fichier",
     reloadTitle: "« {{name}} » a été modifié ailleurs",
     reloadDescription:
       "Un autre programme a modifié ce fichier depuis son ouverture ici, et cet onglet contient des modifications non enregistrées. Le recharger reprend le fichier tel qu’il est maintenant, et ces modifications seront perdues.",
+    reloadManualTitle: "Recharger « {{name}} » ?",
+    reloadManualDescription:
+      "Cet onglet contient des modifications non enregistrées. Le recharger reprend le fichier tel qu’il est maintenant, et ces modifications seront perdues.",
     reloadKeep: "Garder mes modifications",
     reloadConfirm: "Abandonner et recharger",
+    reloadBusy:
+      "Attendez la fin de l’opération en cours sur cet onglet avant de le recharger.",
+    reloaded: "« {{name}} » rechargé",
     unsavedQuitDescription:
       "Des documents ouverts contiennent des modifications non enregistrées. Si vous quittez, elles seront perdues.",
     unsavedQuitElsewhereDescription:

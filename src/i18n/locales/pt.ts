@@ -62,11 +62,19 @@ const pt = {
     discardAndCloseTabs: "Descartar e fechar guias",
     discardAndCloseAll: "Descartar e fechar tudo",
     saveBeforeClose: "Salvar",
+    reload: "Recarregar",
+    reloadNoFile: "Ainda não salvo em um arquivo",
     reloadTitle: "“{{name}}” foi alterado em outro lugar",
     reloadDescription:
       "Outro programa alterou este arquivo depois que ele foi aberto aqui, e esta guia tem alterações não salvas. Recarregar abre o arquivo como está agora e descarta essas alterações.",
+    reloadManualTitle: "Recarregar “{{name}}”?",
+    reloadManualDescription:
+      "Esta guia tem alterações não salvas. Recarregar abre o arquivo como está agora e descarta essas alterações.",
     reloadKeep: "Manter minhas alterações",
     reloadConfirm: "Descartar e recarregar",
+    reloadBusy:
+      "Aguarde o término da operação em andamento nesta guia antes de recarregá-la.",
+    reloaded: "“{{name}}” recarregado",
     unsavedQuitDescription:
       "Há documentos abertos com alterações não salvas. Ao sair, elas serão descartadas.",
     unsavedQuitElsewhereDescription:

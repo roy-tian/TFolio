@@ -62,11 +62,19 @@ const de = {
     discardAndCloseTabs: "Verwerfen und Tabs schließen",
     discardAndCloseAll: "Verwerfen und alle schließen",
     saveBeforeClose: "Speichern",
+    reload: "Neu laden",
+    reloadNoFile: "Noch nicht als Datei gespeichert",
     reloadTitle: "„{{name}}“ wurde an anderer Stelle geändert",
     reloadDescription:
       "Ein anderes Programm hat diese Datei geändert, seit sie hier geöffnet wurde, und dieser Tab enthält nicht gespeicherte Änderungen. Beim Neuladen wird die Datei in ihrem jetzigen Stand geöffnet und die Änderungen werden verworfen.",
+    reloadManualTitle: "„{{name}}“ neu laden?",
+    reloadManualDescription:
+      "Dieser Tab enthält nicht gespeicherte Änderungen. Beim Neuladen wird die Datei in ihrem jetzigen Stand geöffnet und die Änderungen werden verworfen.",
     reloadKeep: "Meine Änderungen behalten",
     reloadConfirm: "Verwerfen und neu laden",
+    reloadBusy:
+      "Warten Sie, bis der aktuelle Vorgang in diesem Tab abgeschlossen ist, bevor Sie ihn neu laden.",
+    reloaded: "„{{name}}“ neu geladen",
     unsavedQuitDescription:
       "Geöffnete Dokumente enthalten nicht gespeicherte Änderungen. Beim Beenden werden sie verworfen.",
     unsavedQuitElsewhereDescription:

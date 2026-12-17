@@ -665,6 +665,13 @@ export default function App() {
     [],
   )
 
+  const tabIsBusy = useCallback(
+    (documentId: number) =>
+      sessionRefs.current.get(documentId)?.isBusyNow() ??
+      tabsRef.current.some((tab) => tab.id === documentId && Boolean(tab.saving)),
+    [],
+  )
+
   // Fit to A4 opens as a new unsaved tab right beside the document it came
   // from, keeping the original tab untouched so the reader can compare and
   // save manually when ready.
@@ -705,11 +712,62 @@ export default function App() {
   )
   const reopenPrompt = useReopenTab<OpenBatch>({
     hasUnsavedWork: tabHasUnsavedWork,
+    isBusy: tabIsBusy,
     reload: reloadTab,
-    show: activateTab,
+    // Not `activateTab`: a context or app menu just clicked is still fading out,
+    // and would hold the tab back while `ReloadPrompt` asks about it.
+    show: showTab,
     tabName,
   })
   const reopenTab = reopenPrompt.reopen
+  const refreshReopenTab = reopenPrompt.refresh
+
+  // The tab context menu's Reload: re-reads the backing file from disk even
+  // when its fingerprint looks unchanged, keeping a background tab in back
+  // unless unsaved work needs a question first.
+  const refreshTab = useCallback(
+    (documentId: number) => {
+      void runOpenBatch(async () => {
+        const tab = tabsRef.current.find((item) => item.id === documentId)
+
+        if (!tab || (!tab.path && !tab.convertedFrom)) {
+          return
+        }
+
+        const reloaded = await refreshReopenTab(documentId, {
+          wordAvailable: null,
+          wordStopped: false,
+        })
+
+        if (!mountedRef.current) {
+          return
+        }
+
+        if (reloaded.error) {
+          notices.raise({ kind: reloaded.error, owner: workspaceOwner })
+          return
+        }
+
+        if (reloaded.id !== null && reloaded.id !== documentId) {
+          const name =
+            tabsRef.current.find((item) => item.id === reloaded.id)?.name ??
+            tab.name
+
+          notices.retract(workspaceOwner, openRefusals)
+          notices.raise({
+            kind: "tabReloaded",
+            owner: workspaceOwner,
+            values: { name },
+          })
+
+          if (activeIdRef.current === reloaded.id) {
+            focusWorkspaceTarget(reloaded.id)
+          }
+        }
+      })
+    },
+    [notices, refreshReopenTab, runOpenBatch],
+  )
 
   const batchLimitPrompt = useBatchLimitPrompt()
   const askBatchLimit = batchLimitPrompt.ask
@@ -2731,6 +2789,7 @@ export default function App() {
         onTabDragMove={handleTabDragMove}
         onTabDropOutside={handleTabDropOutside}
         onMoveToNewWindow={moveTabToNewWindowNow}
+        onReload={refreshTab}
         opening={isOpening}
         tabs={tabs}
       />
@@ -2818,6 +2877,7 @@ export default function App() {
         name={reopenPrompt.name}
         onAnswer={reopenPrompt.answer}
         open={reopenPrompt.open}
+        reason={reopenPrompt.reason}
       />
       <BatchLimitPrompt
         limit={batchLimitPrompt.limit}

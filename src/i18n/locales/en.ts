@@ -60,11 +60,19 @@ const en = {
     discardAndCloseTabs: "Discard and close tabs",
     discardAndCloseAll: "Discard and close all",
     saveBeforeClose: "Save",
+    reload: "Reload",
+    reloadNoFile: "Not saved to a file yet",
     reloadTitle: "{{name}} was changed elsewhere",
     reloadDescription:
       "Another program has written this file since it was opened here, and this tab has unsaved changes. Reloading takes the file as it now stands and discards them.",
+    reloadManualTitle: "Reload {{name}}?",
+    reloadManualDescription:
+      "This tab has unsaved changes. Reloading takes the file as it now stands and discards them.",
     reloadKeep: "Keep my changes",
     reloadConfirm: "Discard and reload",
+    reloadBusy:
+      "Wait for the current work on this tab to finish before reloading it.",
+    reloaded: "Reloaded {{name}}",
     unsavedQuitDescription:
       "Open documents have changes that are not saved. Quitting will discard them.",
     unsavedQuitElsewhereDescription:

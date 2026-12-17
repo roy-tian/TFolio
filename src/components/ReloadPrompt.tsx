@@ -11,15 +11,23 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 
+export type ReloadReason = "changed" | "manual"
+
 type ReloadPromptProps = {
   name: string
   onAnswer: (reload: boolean) => void
   open: boolean
+  reason?: ReloadReason
 }
 
-/** Asked when a file opened again was changed elsewhere while its tab holds
-    unsaved work: keep that work, or take the file as it now stands. */
-export function ReloadPrompt({ name, onAnswer, open }: ReloadPromptProps) {
+/** Asked before reloading a tab that holds unsaved work — whether triggered by
+    opening a file changed elsewhere, or by refreshing the tab directly. */
+export function ReloadPrompt({
+  name,
+  onAnswer,
+  open,
+  reason = "changed",
+}: ReloadPromptProps) {
   const { t } = useTranslation()
 
   return (
@@ -33,9 +41,17 @@ export function ReloadPrompt({ name, onAnswer, open }: ReloadPromptProps) {
     >
       <AlertDialogContent data-slot="reload-prompt">
         <AlertDialogHeader>
-          <AlertDialogTitle>{t("tabs.reloadTitle", { name })}</AlertDialogTitle>
+          <AlertDialogTitle>
+            {t(reason === "manual" ? "tabs.reloadManualTitle" : "tabs.reloadTitle", {
+              name,
+            })}
+          </AlertDialogTitle>
           <AlertDialogDescription>
-            {t("tabs.reloadDescription")}
+            {t(
+              reason === "manual"
+                ? "tabs.reloadManualDescription"
+                : "tabs.reloadDescription",
+            )}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

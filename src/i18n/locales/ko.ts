@@ -63,11 +63,18 @@ const ko = {
     discardAndCloseTabs: "버리고 탭 닫기",
     discardAndCloseAll: "버리고 모두 닫기",
     saveBeforeClose: "저장",
+    reload: "다시 불러오기",
+    reloadNoFile: "아직 파일로 저장되지 않았습니다",
     reloadTitle: "{{name}} 파일이 다른 곳에서 변경되었습니다",
     reloadDescription:
       "이 파일을 여기에서 연 뒤 다른 프로그램이 파일을 변경했으며, 이 탭에는 저장하지 않은 변경 내용이 있습니다. 다시 불러오면 파일의 현재 내용을 가져오고 저장하지 않은 변경 내용은 사라집니다.",
+    reloadManualTitle: "{{name}} 파일을 다시 불러올까요?",
+    reloadManualDescription:
+      "이 탭에는 저장하지 않은 변경 내용이 있습니다. 다시 불러오면 파일의 현재 내용을 가져오고 저장하지 않은 변경 내용은 사라집니다.",
     reloadKeep: "내 변경 내용 유지",
     reloadConfirm: "버리고 다시 불러오기",
+    reloadBusy: "이 탭에서 진행 중인 작업이 끝난 뒤 다시 불러오세요.",
+    reloaded: "{{name}} 파일을 다시 불러왔습니다",
     unsavedQuitDescription:
       "열려 있는 문서에 저장하지 않은 변경 내용이 있습니다. 종료하면 변경 내용이 사라집니다.",
     unsavedQuitElsewhereDescription:

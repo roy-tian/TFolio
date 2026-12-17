@@ -62,11 +62,19 @@ const es = {
     discardAndCloseTabs: "Descartar y cerrar pestañas",
     discardAndCloseAll: "Descartar y cerrar todo",
     saveBeforeClose: "Guardar",
+    reload: "Recargar",
+    reloadNoFile: "Aún no se ha guardado en un archivo",
     reloadTitle: "«{{name}}» se ha modificado en otro lugar",
     reloadDescription:
       "Otro programa ha modificado este archivo desde que se abrió aquí, y esta pestaña tiene cambios sin guardar. Al recargarlo, se abrirá tal como está ahora y esos cambios se descartarán.",
+    reloadManualTitle: "¿Recargar «{{name}}»?",
+    reloadManualDescription:
+      "Esta pestaña tiene cambios sin guardar. Al recargarlo, se abrirá el archivo tal como está ahora y esos cambios se descartarán.",
     reloadKeep: "Conservar mis cambios",
     reloadConfirm: "Descartar y recargar",
+    reloadBusy:
+      "Espera a que termine el trabajo en curso en esta pestaña antes de recargarla.",
+    reloaded: "«{{name}}» recargado",
     unsavedQuitDescription:
       "Hay documentos abiertos con cambios sin guardar. Si sales, se descartarán.",
     unsavedQuitElsewhereDescription:

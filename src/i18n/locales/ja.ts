@@ -63,11 +63,18 @@ const ja = {
     discardAndCloseTabs: "破棄してタブを閉じる",
     discardAndCloseAll: "破棄してすべて閉じる",
     saveBeforeClose: "保存",
+    reload: "再読み込み",
+    reloadNoFile: "まだファイルに保存されていません",
     reloadTitle: "「{{name}}」が別の場所で変更されました",
     reloadDescription:
       "このファイルは、ここで開いた後に別のプログラムによって書き換えられました。このタブには保存されていない変更があります。再読み込みすると、現在のファイルの内容が読み込まれ、その変更は破棄されます。",
+    reloadManualTitle: "「{{name}}」を再読み込みしますか？",
+    reloadManualDescription:
+      "このタブには保存されていない変更があります。再読み込みすると、現在のファイルの内容が読み込まれ、その変更は破棄されます。",
     reloadKeep: "変更を保持",
     reloadConfirm: "破棄して再読み込み",
+    reloadBusy: "このタブの処理が終わってから再読み込みしてください。",
+    reloaded: "「{{name}}」を再読み込みしました",
     unsavedQuitDescription:
       "開いている文書に保存されていない変更があります。終了すると、変更は破棄されます。",
     unsavedQuitElsewhereDescription:
