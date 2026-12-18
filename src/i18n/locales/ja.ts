@@ -558,6 +558,7 @@ const ja = {
     unsavedCloseConfirm: "破棄して閉じる",
     unsavedCancel: "編集を続ける",
     pageLabel: "{{pageNumber}} ページ目",
+    pagePeek: "{{pageNumber}} ページ目のプレビュー。任意の場所をクリックするか Esc キーを押して閉じます。",
     pageError: "{{pageNumber}} ページ目を表示できませんでした",
     copyText: "コピー",
     highlightText: "ハイライト",

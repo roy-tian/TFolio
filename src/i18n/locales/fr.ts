@@ -559,6 +559,7 @@ const fr = {
     unsavedCloseConfirm: "Abandonner et fermer",
     unsavedCancel: "Continuer à modifier",
     pageLabel: "Page {{pageNumber}}",
+    pagePeek: "Aperçu de la page {{pageNumber}}. Cliquez où vous voulez ou appuyez sur Échap pour fermer.",
     pageError: "Impossible d’afficher la page {{pageNumber}}",
     copyText: "Copier",
     highlightText: "Surligner",

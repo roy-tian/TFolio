@@ -557,6 +557,7 @@ const en = {
     unsavedCloseConfirm: "Discard and close",
     unsavedCancel: "Keep editing",
     pageLabel: "Page {{pageNumber}}",
+    pagePeek: "Preview of page {{pageNumber}}. Click anywhere or press Escape to close.",
     pageError: "Page {{pageNumber}} could not be rendered",
     copyText: "Copy",
     highlightText: "Highlight",

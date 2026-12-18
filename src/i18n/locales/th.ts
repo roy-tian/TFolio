@@ -558,6 +558,7 @@ const th = {
     unsavedCloseConfirm: "ละทิ้งและปิด",
     unsavedCancel: "แก้ไขต่อ",
     pageLabel: "หน้า {{pageNumber}}",
+    pagePeek: "ตัวอย่างหน้า {{pageNumber}} คลิกที่ใดก็ได้หรือกด Esc เพื่อปิด",
     pageError: "ไม่สามารถแสดงหน้า {{pageNumber}} ได้",
     copyText: "คัดลอก",
     highlightText: "ไฮไลต์",

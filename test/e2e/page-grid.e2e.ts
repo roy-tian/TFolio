@@ -14,10 +14,11 @@ import {
   tooltipOn,
   writeScratchPdf,
 } from "./helpers"
-import { calibratePointer, pointer } from "./nativePointer"
+import { calibratePointer, doubleClickAt, pointer } from "./nativePointer"
 
 const session = "[data-document-session][data-active='true']"
 const grid = `${session} [data-slot='page-grid']`
+const peek = "[data-slot='page-peek']"
 const preview = (scope: string, pageNumber: number) =>
   `${scope} button[data-thumbnail-page='${pageNumber}']`
 
@@ -48,6 +49,14 @@ function selectedThumbs() {
   )
 }
 
+function selectThumb(pageNumber: number, modifier: "ctrlKey" | "shiftKey") {
+  return browser.execute((selector: string, key: string) => {
+    document.querySelector(selector)!.dispatchEvent(
+      new MouseEvent("click", { bubbles: true, [key]: true }),
+    )
+  }, preview(grid, pageNumber), modifier)
+}
+
 /** Page numbers row by row, as the grid lays them out on screen. */
 function rows() {
   return browser.execute((scope: string) => {
@@ -65,11 +74,12 @@ function rows() {
   }, grid)
 }
 
-/** A press and a drag of one preview to the gap before another, in one go. */
-function dragThumbBefore(from: number, target: number) {
+/** Hold one preview over the gap before another until the caller releases it. */
+function holdThumbBefore(from: number, target: number) {
   return browser.execute(
     (fromSelector: string, targetSelector: string) => {
-      const source = document.querySelector(fromSelector)!
+      const source = document.querySelector<HTMLElement>(fromSelector)!
+      source.focus({ preventScroll: true })
       const fromBox = source.getBoundingClientRect()
       const targetBox = document.querySelector(targetSelector)!.getBoundingClientRect()
       const start = { x: fromBox.left + fromBox.width / 2, y: fromBox.top + fromBox.height / 2 }
@@ -90,9 +100,7 @@ function dragThumbBefore(from: number, target: number) {
       document.dispatchEvent(
         new PointerEvent("pointermove", { bubbles: true, clientX: dest.x, clientY: dest.y }),
       )
-      document.dispatchEvent(
-        new PointerEvent("pointerup", { bubbles: true, clientX: dest.x, clientY: dest.y }),
-      )
+      return dest
     },
     preview(grid, from),
     preview(grid, target),
@@ -255,22 +263,109 @@ describe("TFolio page grid", () => {
     await $(preview(activeSidebar, 3)).waitForExist()
     await expect($(`${session} button[aria-label='Highlight text']`)).toBeEnabled()
 
-    // So does a double-click, which WebDriver makes none of on its own.
-    await showGrid()
-    await browser.execute((selector: string) => {
-      document
-        .querySelector(selector)!
-        .dispatchEvent(new MouseEvent("dblclick", { bubbles: true, detail: 2 }))
-    }, preview(grid, 5))
-    await $(grid).waitForExist({ reverse: true })
-    await browser.waitUntil(async () => (await pageStatus()) === "Page 5 of 6", {
-      timeoutMsg: "the reading view never came back on page 5",
-    })
-
     // A search shows its matches in the reading view, which it goes back to.
     await showGrid()
     await browser.keys(["Control", "f"])
     await $(grid).waitForExist({ reverse: true })
+  })
+
+  it("peeks at a page over the grid and keeps its group, scroll position and focus", async () => {
+    await openPdfFromDisk("peek.pdf", bandedPdf(24))
+    await showGrid()
+    const target = preview(grid, 14)
+    const offset = await calibratePointer()
+    await browser.execute((selector: string) => {
+      document.querySelector(selector)!.scrollIntoView({ block: "center" })
+    }, target)
+    await $(`${target} canvas[data-rendered='true']`).waitForExist()
+    // Delete would be refused even without a modal if every page were chosen.
+    await selectThumb(13, "ctrlKey")
+    await selectThumb(15, "shiftKey")
+    const chosen = [13, 14, 15]
+    expect(await selectedThumbs()).toEqual(chosen)
+    await expect($(`${session} [data-slot='pages-delete']`)).toBeEnabled()
+    const top = await cellTop(14)
+    const center = await browser.execute((selector: string) => {
+      const box = document.querySelector(selector)!.getBoundingClientRect()
+      return { x: box.left + box.width / 2, y: box.top + box.height / 2 }
+    }, target)
+
+    // Both real clicks precede dblclick and would normally clear the group.
+    doubleClickAt({ x: center.x + offset.x, y: center.y + offset.y })
+    await $(`${peek} canvas[data-rendered='true']`).waitForExist()
+    await expect($(peek)).toHaveAttribute("aria-label", expect.stringContaining("page 14."))
+    await expect($(grid)).toExist()
+    await browser.waitUntil(() =>
+      browser.execute((selector: string) => {
+        const canvas = document.querySelector<HTMLCanvasElement>(selector)!
+        const box = canvas.getBoundingClientRect()
+
+        return box.height > window.innerHeight * 0.9 && box.top >= 0 &&
+          box.bottom <= window.innerHeight && canvas.height >= box.height
+      }, `${peek} canvas[data-rendered]`),
+    )
+    await browser.saveScreenshot("artifacts/e2e/page-peek.png")
+    await browser.keys("Delete")
+    await $(`${peek} canvas[data-rendered]`).click()
+    await $(peek).waitForExist({ reverse: true })
+    expect(await pageCount(grid)).toBe(24)
+    expect(await selectedThumbs()).toEqual(chosen)
+    expect(await cellTop(14)).toBe(top)
+    expect(
+      await browser.execute((selector: string) => document.activeElement?.matches(selector), target),
+    ).toBe(true)
+
+    await browser.keys(" ")
+    await $(peek).waitForExist()
+    await browser.keys("Escape")
+    await $(peek).waitForExist({ reverse: true })
+    expect(await selectedThumbs()).toEqual(chosen)
+
+    await browser.keys(" ")
+    await $(peek).waitForExist()
+    pointer([{ x: offset.x + 20, y: offset.y + 80 }, { down: true }, { down: false }])
+    await $(peek).waitForExist({ reverse: true })
+    await expect($(grid)).toExist()
+    expect(await selectedThumbs()).toEqual(chosen)
+
+    await selectThumb(12, "shiftKey")
+    expect(await selectedThumbs()).toEqual([12, 13])
+  })
+
+  it("turns the held thumbnail in Peek before the new bitmap arrives", async () => {
+    await openPdfFromDisk("peek-turn.pdf", bandedPdf(2))
+    await showGrid()
+    const target = preview(grid, 1)
+    await $(`${target} canvas[data-rendered='true']`).waitForExist()
+    await $(target).click()
+    // Open in the same turn as the shape change, ahead of the decode worker.
+    await browser.execute((selector: string) => {
+      const paper = document.querySelector<HTMLElement>(selector)!
+      const observer = new MutationObserver(() => {
+        if (parseFloat(paper.style.width) > parseFloat(paper.style.height)) {
+          observer.disconnect()
+          paper.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: " " }))
+        }
+      })
+      observer.observe(paper, { attributes: true, attributeFilter: ["style"] })
+    }, target)
+    await $(`${session} [data-slot='pages-rotate-right']`).click()
+    await $(peek).waitForExist()
+    // The vertical black band on the left of page one now runs across the top.
+    const snapshot = await browser.execute((selector: string) => {
+      const canvas = document.querySelector<HTMLCanvasElement>(selector)!
+      const context = canvas.getContext("2d")!
+      const red = (y: number) =>
+        context.getImageData(canvas.width / 2, canvas.height * y, 1, 1).data[0]!
+
+      return { landscape: canvas.width > canvas.height, top: red(0.175), bottom: red(0.825) }
+    }, `${peek} canvas:not([data-rendered])`)
+    expect(snapshot.landscape).toBe(true)
+    expect(snapshot.top).toBeLessThan(30)
+    expect(snapshot.bottom).toBeGreaterThan(225)
+    await $(`${peek} canvas[data-rendered='true']`).waitForExist()
+    await browser.keys(" ")
+    await $(peek).waitForExist({ reverse: true })
   })
 
   it("sizes its pages from the zoom's place, the zoom keys and the wheel, for every tab", async () => {
@@ -490,7 +585,15 @@ describe("TFolio page grid", () => {
     await showGrid()
     const [first, second, third, fourth] = await settledBands(4)
 
-    await dragThumbBefore(4, 1)
+    const dest = await holdThumbBefore(4, 1)
+    await $(`${session} [data-pages-dragging]`).waitForExist()
+    await browser.keys(" ")
+    await expect($(peek)).not.toExist()
+    await browser.execute(({ x, y }: { x: number; y: number }) => {
+      document.dispatchEvent(
+        new PointerEvent("pointerup", { bubbles: true, clientX: x, clientY: y }),
+      )
+    }, dest)
     await browser.waitUntil(
       async () => (await bandOrder()).join() === [fourth, first, second, third].join(),
       { timeout: 15_000, timeoutMsg: "the dragged page never landed first" },

@@ -558,6 +558,7 @@ const it = {
     unsavedCloseConfirm: "Scarta e chiudi",
     unsavedCancel: "Continua a modificare",
     pageLabel: "Pagina {{pageNumber}}",
+    pagePeek: "Anteprima della pagina {{pageNumber}}. Fai clic ovunque o premi Esc per chiudere.",
     pageError: "Impossibile visualizzare la pagina {{pageNumber}}",
     copyText: "Copia",
     highlightText: "Evidenzia",

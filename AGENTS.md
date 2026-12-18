@@ -270,7 +270,9 @@
   tabs and tabs put in place keep it). While the grid shows, the sidebar shows the outline, its
   thumbnails choice greyed and the stored choice untouched; the drawing tools, fits and view turn
   grey, the grid showing pages as the file has them; a click chooses the page and makes it current,
-  a double-click or Enter reads it in the view beneath. The grid's squares take the reader's size
+  a double-click or Space previews it over the grid, keeping a group it belongs to. A click
+  anywhere, Escape or Space dismisses the preview. Enter on a thumbnail reads it in the view
+  beneath. The grid's squares take the reader's size
   from the zoom's place in the bar, its keys and Ctrl and the wheel (`useGridSize`, one
   `ui.gridThumbnailSize` for every tab), their renders following once it rests; the sidebar's stay
   160. The sidebar's pages stand down one column as it opens, in rows of fixed-size cells once

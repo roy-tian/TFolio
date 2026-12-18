@@ -557,6 +557,7 @@ const ko = {
     unsavedCloseConfirm: "버리고 닫기",
     unsavedCancel: "계속 편집",
     pageLabel: "{{pageNumber}}페이지",
+    pagePeek: "{{pageNumber}}페이지 미리보기. 아무 곳이나 클릭하거나 Esc 키를 눌러 닫으세요.",
     pageError: "{{pageNumber}}페이지를 표시하지 못했습니다",
     copyText: "복사",
     highlightText: "강조 표시",

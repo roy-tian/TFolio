@@ -536,6 +536,7 @@ const zhCN = {
     unsavedCloseConfirm: "丢弃并关闭",
     unsavedCancel: "继续编辑",
     pageLabel: "第 {{pageNumber}} 页",
+    pagePeek: "第 {{pageNumber}} 页预览。单击任意位置或按 Esc 关闭。",
     pageError: "第 {{pageNumber}} 页渲染失败",
     copyText: "复制",
     highlightText: "高亮",

@@ -554,6 +554,7 @@ const zhTW = {
     unsavedCloseConfirm: "捨棄並關閉",
     unsavedCancel: "繼續編輯",
     pageLabel: "第 {{pageNumber}} 頁",
+    pagePeek: "第 {{pageNumber}} 頁預覽。按一下任意位置或按 Esc 關閉。",
     pageError: "無法顯示第 {{pageNumber}} 頁",
     copyText: "複製",
     highlightText: "醒目提示",

@@ -3236,6 +3236,7 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
                       home="grid"
                       onNavigate={navigateInGrid}
                       onOpen={openFromGrid}
+                      onRestoreGroup={thumbnailSelection.restoreGroup}
                       // The grid is where pages are turned for good, and shows
                       // them as the file has them: a turn of the view here would
                       // pass for one a save keeps.

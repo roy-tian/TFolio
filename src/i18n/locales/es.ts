@@ -559,6 +559,7 @@ const es = {
     unsavedCloseConfirm: "Descartar y cerrar",
     unsavedCancel: "Seguir editando",
     pageLabel: "Página {{pageNumber}}",
+    pagePeek: "Vista previa de la página {{pageNumber}}. Haz clic en cualquier lugar o pulsa Esc para cerrar.",
     pageError: "No se pudo mostrar la página {{pageNumber}}",
     copyText: "Copiar",
     highlightText: "Resaltar",

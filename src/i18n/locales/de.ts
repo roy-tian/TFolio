@@ -560,6 +560,7 @@ const de = {
     unsavedCloseConfirm: "Verwerfen und schließen",
     unsavedCancel: "Weiter bearbeiten",
     pageLabel: "Seite {{pageNumber}}",
+    pagePeek: "Vorschau von Seite {{pageNumber}}. Zum Schließen beliebig klicken oder Esc drücken.",
     pageError: "Seite {{pageNumber}} konnte nicht dargestellt werden",
     copyText: "Kopieren",
     highlightText: "Hervorheben",

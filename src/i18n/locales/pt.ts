@@ -560,6 +560,7 @@ const pt = {
     unsavedCloseConfirm: "Descartar e fechar",
     unsavedCancel: "Continuar editando",
     pageLabel: "Página {{pageNumber}}",
+    pagePeek: "Pré-visualização da página {{pageNumber}}. Clique em qualquer lugar ou pressione Esc para fechar.",
     pageError: "Não foi possível exibir a página {{pageNumber}}",
     copyText: "Copiar",
     highlightText: "Realçar",
