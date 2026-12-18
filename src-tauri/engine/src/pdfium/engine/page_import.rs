@@ -113,6 +113,8 @@ pub(super) struct ImportRollback {
 
 impl ImportRollback {
     pub(super) fn of(entry: &mut OpenDocument) -> Result<Self, String> {
+        // Another command can take the lock between files of an import.
+        entry.page_undo = None;
         Ok(Self {
             snapshot: entry.snapshot()?,
             page_ids: entry.page_ids.clone(),
@@ -186,6 +188,7 @@ impl PdfiumEngine {
             entry.owned_content.as_ref(),
         )?;
         entry.document = document;
+        entry.page_undo = None;
         entry.needs_compaction = false;
 
         Ok(snapshot)

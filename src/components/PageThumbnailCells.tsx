@@ -19,12 +19,12 @@ import { dropEdgeOrigin, SidebarDropEdge } from "@/components/SidebarFileDrop"
 import { useNearViewport } from "@/hooks/useNearViewport"
 import { useSidebarDrop, useSidebarDropPoint } from "@/hooks/useSidebarDrop"
 import { useThumbnailCell } from "@/hooks/useThumbnailCell"
+import { insertGapLayout } from "@/lib/insertGap"
 import type { CarriedPages } from "@/lib/pageCarry"
 import { flowCells } from "@/lib/pageDrag"
 import type { ParkedPreviews } from "@/lib/parkedPreviews"
 import type { PaddingSheet } from "@/lib/padding"
 import { dimensionsForRotation } from "@/lib/pdf"
-import { THUMBNAIL_COLUMN_GAP, THUMBNAIL_GRID_GAP } from "@/lib/sidebar"
 import type { SelectionModifiers } from "@/lib/thumbnailSelection"
 import { cn } from "@/lib/utils"
 import { THUMBNAIL_CAPTION_HEIGHT, thumbnailPaper } from "@/lib/viewMode"
@@ -38,9 +38,6 @@ const RETAIN_MARGIN = "1500px 0px"
 // sidebar cost. A row beyond the view is enough to have them there before the
 // pointer.
 const CONTROLS_MARGIN = "320px 0px"
-
-// A blank's way in, as tall as its button, where one column's gap is narrower.
-const INSERT_SEAM = 20
 
 /** The name of a file's pages under one heading: the handle a press chooses
     the file by, a drag carries it by, and a folded file's ghost lands on. */
@@ -420,57 +417,114 @@ export function FileHeading({
   )
 }
 
-/** A blank page's way in, in the gap before a page — beside it across a row,
-    above it down one column: shown under the pointer or the keyboard's focus
-    only, since a row of plus signs would crowd the pages. */
+/** A blank page's way in, spanning the gap between pages — vertical across a
+    row, horizontal down one column: hovering anywhere in the gap reveals a
+    page-sized dashed line with a plus in the middle. */
 function InsertGap({
+  afterHeading = false,
   caption,
   grid,
+  leadHeight = 0,
+  leadReach = 0,
   onInsert,
+  paperHeight,
+  paperWidth,
   side,
 }: {
+  afterHeading?: boolean
   caption: number
   grid: boolean
+  leadHeight?: number
+  leadReach?: number
   onInsert: () => void
+  paperHeight: number
+  paperWidth: number
   side: "before" | "after"
 }) {
   const { cell } = useThumbnailCell()
   const { t } = useTranslation()
+  const plusRef = useRef<HTMLSpanElement>(null)
   const label = t(side === "before" ? "pageEdit.insertBefore" : "pageEdit.insertAfter", {
     pageNumber: caption,
+  })
+  const layout = insertGapLayout({
+    afterHeading,
+    cell,
+    grid,
+    leadHeight,
+    leadReach,
+    paperHeight,
+    paperWidth,
+    side,
   })
 
   return (
     <div
-      // Only the button takes a press: down one column the seam reaches a
-      // little over the papers it lies between.
-      className="pointer-events-none absolute z-10 grid place-items-center in-data-[pages-dragging]:hidden"
+      className="absolute z-10 in-data-[pages-dragging]:hidden"
       data-page-control
       style={
-        grid
+        layout.horizontal
           ? {
-              [side === "before" ? "left" : "right"]: -THUMBNAIL_GRID_GAP,
-              height: cell,
-              top: 0,
-              width: THUMBNAIL_GRID_GAP,
-            }
-          : {
-              [side === "before" ? "top" : "bottom"]: -(THUMBNAIL_COLUMN_GAP + INSERT_SEAM) / 2,
-              height: INSERT_SEAM,
+              bottom: layout.bottom,
+              height: layout.height,
               left: 0,
               right: 0,
+              top: layout.top,
+            }
+          : {
+              height: layout.height,
+              left: layout.left,
+              right: layout.right,
+              top: layout.top,
+              width: layout.width,
             }
       }
     >
-      <HintTooltip label={label}>
+      {/* Anchor to the centered plus rather than the full gap box so the hint
+          sits beside the icon even in tall grid cells or asymmetric gaps. */}
+      <HintTooltip anchor={plusRef} label={label}>
         <button
           aria-label={label}
-          className="pointer-events-auto grid size-5 place-items-center rounded-full bg-primary text-primary-foreground opacity-0 shadow-sm outline-none transition-opacity hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring/50 in-data-[pages-busy]:cursor-wait"
+          className="group/insert relative block size-full cursor-pointer opacity-0 outline-none transition-opacity hover:opacity-100 focus-visible:opacity-100 in-data-[pages-busy]:cursor-wait"
           data-insert-gap={side}
           onClick={onInsert}
           type="button"
         >
-          <Plus className="size-3.5" />
+          <span
+            aria-hidden
+            className={cn(
+              "pointer-events-none absolute flex items-center gap-1",
+              layout.horizontal
+                ? "left-1/2 -translate-x-1/2 -translate-y-1/2"
+                : "inset-y-0 -translate-x-1/2 flex-col",
+            )}
+            data-insert-guide
+            style={
+              layout.horizontal
+                ? { top: layout.guideTop, width: layout.guideWidth }
+                : { left: layout.guideLeft }
+            }
+          >
+            <span
+              className={cn(
+                "flex-1 border-dashed border-primary/60",
+                layout.horizontal ? "border-t-2" : "border-l-2",
+              )}
+            />
+            <span
+              className="grid size-5 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground shadow-sm group-focus-visible/insert:ring-2 group-focus-visible/insert:ring-ring/50"
+              data-insert-plus
+              ref={plusRef}
+            >
+              <Plus className="size-3.5" />
+            </span>
+            <span
+              className={cn(
+                "flex-1 border-dashed border-primary/60",
+                layout.horizontal ? "border-t-2" : "border-l-2",
+              )}
+            />
+          </span>
         </button>
       </HintTooltip>
     </div>
@@ -480,6 +534,7 @@ function InsertGap({
 /** Memoised on primitives alone, so the reader's page moving re-renders the
     two previews it moves between, not the flow. */
 export const PageCell = memo(function PageCell({
+  afterHeading = false,
   caption,
   deleteDisabled,
   documentId,
@@ -492,6 +547,8 @@ export const PageCell = memo(function PageCell({
   isLast,
   isSelected,
   label,
+  leadHeight = 0,
+  leadReach = 0,
   onAction,
   onInsertBlank,
   onSelect,
@@ -504,6 +561,8 @@ export const PageCell = memo(function PageCell({
   rotation,
   signed,
 }: {
+  /** Whether a file heading sits directly above this cell. */
+  afterHeading?: boolean
   caption: number
   deleteDisabled: boolean
   documentId: number
@@ -519,6 +578,10 @@ export const PageCell = memo(function PageCell({
   isLast: boolean
   isSelected: boolean
   label: string
+  /** Paper height of the preceding cell in the same row, or 0 at row start. */
+  leadHeight?: number
+  /** Empty margin beside the preceding cell's paper in the same row, or 0. */
+  leadReach?: number
   onAction: (pageNumber: number, action: PageAction) => void
   /** A blank before the page, or after it from the last page's gap. */
   onInsertBlank: (pageNumber: number, side: "before" | "after") => void
@@ -661,9 +724,14 @@ export const PageCell = memo(function PageCell({
       {showControls ? (
         <>
           <InsertGap
+            afterHeading={afterHeading}
             caption={caption}
             grid={grid}
+            leadHeight={leadHeight}
+            leadReach={leadReach}
             onInsert={() => onInsertBlank(pageNumber, "before")}
+            paperHeight={paper.height}
+            paperWidth={paper.width}
             side="before"
           />
           {isLast ? (
@@ -671,6 +739,8 @@ export const PageCell = memo(function PageCell({
               caption={caption}
               grid={grid}
               onInsert={() => onInsertBlank(pageNumber, "after")}
+              paperHeight={paper.height}
+              paperWidth={paper.width}
               side="after"
             />
           ) : null}

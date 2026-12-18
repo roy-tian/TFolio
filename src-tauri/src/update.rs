@@ -12,6 +12,7 @@ use std::{
 use base64::Engine as _;
 use minisign_verify::{PublicKey, Signature};
 use serde::{Deserialize, Serialize};
+use tauri::utils::config::BundleType;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_updater::{Update, UpdaterExt};
 
@@ -51,6 +52,19 @@ const RETRY_BASE_DELAY: Duration = Duration::from_secs(1);
 /// Compiled-in fallback page for manual downloads; no command accepts a URL
 /// from the WebView.
 const RELEASES_URL: &str = "https://github.com/roy-tian/TFolio/releases/latest";
+
+/// The same executable ships in both installers. NSIS installs for the current
+/// user, but MSI needs to be able to request elevation, which quiet mode prevents.
+pub fn configure_install_mode(config: &mut tauri::Config, bundle: Option<BundleType>) {
+    let mode = match bundle {
+        Some(BundleType::Nsis) => "quiet",
+        Some(BundleType::Msi) => "passive",
+        _ => return,
+    };
+    if let Some(updater) = config.plugins.0.get_mut("updater") {
+        updater["windows"]["installMode"] = mode.into();
+    }
+}
 
 /// The last known offer, in the shape `src/lib/update.ts` reads. A failed check
 /// keeps it; About reports that request's error without discarding an installer.
@@ -662,6 +676,34 @@ mod tests {
         pin::pin,
         task::{Context, Poll, Waker},
     };
+
+    #[test]
+    fn only_per_user_windows_updates_are_silent() {
+        let windows: serde_json::Value =
+            serde_json::from_str(include_str!("../tauri.windows.conf.json")).unwrap();
+        assert_eq!(
+            windows["bundle"]["windows"]["nsis"]["installMode"],
+            "currentUser"
+        );
+
+        let mut config = tauri::Config::default();
+        let base: serde_json::Value =
+            serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        config.plugins = serde_json::from_value(base["plugins"].clone()).unwrap();
+        let original = config.plugins.0["updater"].clone();
+        configure_install_mode(&mut config, None);
+        configure_install_mode(&mut config, Some(BundleType::AppImage));
+        assert_eq!(config.plugins.0["updater"], original);
+
+        let mut args = |bundle| {
+            configure_install_mode(&mut config, Some(bundle));
+            let updater: tauri_plugin_updater::Config =
+                serde_json::from_value(config.plugins.0["updater"].clone()).unwrap();
+            updater.windows.unwrap().install_mode
+        };
+        assert_eq!(args(BundleType::Nsis).nsis_args(), &["/S"]);
+        assert_eq!(args(BundleType::Msi).msiexec_args(), &["/passive"]);
+    }
 
     fn assert_shared_check(state: &UpdateState, outcome: Result<(), String>) {
         let finished = Cell::new(false);

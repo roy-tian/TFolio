@@ -47,6 +47,7 @@ describe("update installation confirmation", () => {
 
   it("installs directly from an empty workspace", async () => {
     await offerUpdate()
+    await expect($("[data-notice='updateReady'] button")).toHaveText("Restart to update")
     await requestInstall()
     await expectInstalled()
   })
@@ -59,6 +60,7 @@ describe("update installation confirmation", () => {
     await offerUpdate()
     await requestInstall()
     await expect($("[role='alertdialog']")).toBeDisplayed()
+    await expect($("[data-notice='updateReady']")).not.toExist()
     expect(await browser.execute(
       () => document.documentElement.dataset.installRequested === "true",
     )).toBe(false)

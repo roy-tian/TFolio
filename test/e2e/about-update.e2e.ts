@@ -91,10 +91,13 @@ describe("About updates", () => {
     expect(await browser.execute(() => document.documentElement.dataset.downloadRequested)).toBe("true")
 
     await publish({ state: "ready", version: "0.1.15" })
-    await expect(action()).toHaveText("Install now")
+    await expect(action()).toHaveText("Restart to update")
+    await expect($("[data-notice='updateReady']")).not.toExist()
     await action().click()
     await browser.waitUntil(installed)
     await expect($("[role='alertdialog']")).not.toBeDisplayed()
+    await $("[role='dialog'] button[aria-label='Close']").click()
+    await expect($("[data-notice='updateReady']")).toBeDisplayed()
   })
 
   it("asks before installing from About even when the update notice was dismissed", async () => {
@@ -105,7 +108,7 @@ describe("About updates", () => {
     await publish({ state: "ready", version: "0.1.15" })
     await $("[data-notice='updateReady'] button[aria-label='Dismiss notification']").click()
     await clickAppMenuItem("about")
-    await expect(action()).toHaveText("Install now")
+    await expect(action()).toHaveText("Restart to update")
     await expect(action()).toBeEnabled()
     await action().click()
     await expect($("[role='alertdialog']")).toBeDisplayed()
@@ -167,7 +170,7 @@ describe("About updates", () => {
     await expect($("#settings-panel-about")).not.toHaveText(expect.stringContaining("内部测试版"))
     await browser.saveScreenshot("artifacts/e2e/about-update-available.png")
     await publish({ state: "ready", version: "0.1.15" })
-    await expect(action()).toHaveText("立即安装")
+    await expect(action()).toHaveText("立即重启更新")
     await browser.saveScreenshot("artifacts/e2e/about-update-ready.png")
   })
 })

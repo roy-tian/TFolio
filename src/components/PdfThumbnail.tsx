@@ -258,6 +258,7 @@ export function PdfThumbnail({
             >
               <canvas
                 className="block h-full w-full"
+                data-painted-rotation={paintedPage.rotation}
                 data-rendered={hasRendered}
                 height={1}
                 ref={canvasRef}

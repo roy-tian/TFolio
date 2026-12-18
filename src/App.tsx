@@ -1255,12 +1255,23 @@ export default function App() {
       quitCheckRef.current = false
     }
   }, [askToClose, hasUnsavedChangesNow, hasUnsavedWorkNow, isSavingAnyNow, quitNow])
+
+  // The window's one settings dialog: the menu that opens it moves between the
+  // sidebar and the toolbar as the window narrows, and must not take it along.
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [settingsSection, setSettingsSection] =
+    useState<SettingsSection>("appearance")
+  const [aboutCheckKey, setAboutCheckKey] = useState(0)
+
   const {
     confirmingInstall, setConfirmingInstall, installFailed, status, visible,
   } = appUpdate
+  // The corner would cover the same action in About or the confirmation.
+  const showUpdateNotice =
+    visible && !confirmingInstall && !(settingsOpen && settingsSection === "about")
   const update = useMemo(
-    () => updateNotice({ installFailed, status, visible }),
-    [installFailed, status, visible],
+    () => updateNotice({ installFailed, status, visible: showUpdateNotice }),
+    [installFailed, status, showUpdateNotice],
   )
 
   // Mirrored rather than raised: the check belongs to the backend and is shared
@@ -1891,12 +1902,6 @@ export default function App() {
 
   const canSaveAll = tabs.some((tab) => tab.savable)
 
-  // The window's one settings dialog: the menu that opens it moves between the
-  // sidebar and the toolbar as the window narrows, and must not take it along.
-  const [settingsOpen, setSettingsOpen] = useState(false)
-  const [settingsSection, setSettingsSection] =
-    useState<SettingsSection>("appearance")
-  const [aboutCheckKey, setAboutCheckKey] = useState(0)
   const showSettings = useCallback(
     (section: SettingsSection, options?: { recheck?: boolean }) => {
       setSettingsSection(section)

@@ -78,6 +78,13 @@ export function useThumbnailSelection({
     [stopWatch],
   )
 
+  // The grid keeps this closure from before the first click of a double-click.
+  // Restore the range anchor too, so the next Shift-click extends the same range.
+  const restoreGroup = useCallback(() => {
+    stopWatch()
+    setSelection(selection)
+  }, [selection, stopWatch])
+
   const deselect = useCallback((pages: readonly number[]) => {
     setSelection((current) => selectionWithout(current, pages))
   }, [])
@@ -103,5 +110,5 @@ export function useThumbnailSelection({
     }
   }, [active, clear])
 
-  return { clear, deselect, select, selectAll, selectGroup, selectedPages: selection.pages }
+  return { clear, deselect, restoreGroup, select, selectAll, selectGroup, selectedPages: selection.pages }
 }

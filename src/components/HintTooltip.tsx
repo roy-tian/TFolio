@@ -21,6 +21,9 @@ import {
 const HINT_TOOLTIP_DELAY = 600
 
 type HintTooltipProps = {
+  /** Positions the popup against a mark inside a wider trigger rather than the
+      trigger's full box. */
+  anchor?: ComponentProps<typeof TooltipContent>["anchor"]
   children: ReactElement
   /** The text on screen that the label only repeats: the hint then opens
       only while that text is cut short. */
@@ -49,6 +52,7 @@ export function HintTooltipGroup({ children }: { children: ReactNode }) {
 }
 
 type SharedHint = {
+  anchor: HintTooltipProps["anchor"]
   label: string
   side: NonNullable<HintTooltipProps["side"]>
   sideOffset: HintTooltipProps["sideOffset"]
@@ -69,7 +73,11 @@ export function SharedHintTooltips({ children }: { children: ReactNode }) {
       <TooltipPrimitive.Root disableHoverablePopup handle={handle}>
         {({ payload }) =>
           payload ? (
-            <TooltipContent side={payload.side} sideOffset={payload.sideOffset}>
+            <TooltipContent
+              anchor={payload.anchor}
+              side={payload.side}
+              sideOffset={payload.sideOffset}
+            >
               {payload.label}
             </TooltipContent>
           ) : null
@@ -82,6 +90,7 @@ export function SharedHintTooltips({ children }: { children: ReactNode }) {
 /** What content inside the app says under a resting pointer; the bars' own
     controls answer faster — see `ToolbarTooltip`. */
 export function HintTooltip({
+  anchor,
   children,
   cutShort,
   disabled,
@@ -112,7 +121,7 @@ export function HintTooltip({
       <TooltipTrigger
         delay={triggerDelay}
         handle={shared}
-        payload={{ label, side, sideOffset }}
+        payload={{ anchor, label, side, sideOffset }}
         render={children}
       />
     )
@@ -140,7 +149,7 @@ export function HintTooltip({
       trackCursorAxis={trackCursorAxis}
     >
       <TooltipTrigger delay={triggerDelay} render={children} />
-      <TooltipContent side={side} sideOffset={sideOffset}>
+      <TooltipContent anchor={anchor} side={side} sideOffset={sideOffset}>
         {label}
       </TooltipContent>
     </Tooltip>

@@ -59,6 +59,8 @@ pub fn run() {
     #[cfg(all(target_os = "windows", not(debug_assertions)))]
     webview_overrides::refuse();
 
+    let mut context = tauri::generate_context!();
+    update::configure_install_mode(context.config_mut(), tauri::utils::platform::bundle_type());
     let builder = tauri::Builder::default();
 
     // Registered first: a second instance just hands its file over and exits.
@@ -263,7 +265,7 @@ pub fn run() {
             release_pdf_compression,
             close_pdf
         ])
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("error while running TFolio")
         // Built and run in two steps for the one event below, which no builder
         // hook reports.

@@ -12,6 +12,7 @@ import {
 import { useTranslation } from "react-i18next"
 
 import { OverlayScrollbars } from "@/components/OverlayScrollbars"
+import { PagePeek } from "@/components/PagePeek"
 import type { PageAction } from "@/components/PageCardControls"
 import {
   landingBox,
@@ -62,6 +63,7 @@ import { ThumbnailCellContext, useThumbnailCell } from "@/hooks/useThumbnailCell
 import type { RenderEpochs } from "@/lib/annotations"
 import { isTypingTarget } from "@/lib/contextMenu"
 import { storedFileOptions } from "@/lib/fileSources"
+import { insertGapSideReach } from "@/lib/insertGap"
 import { popupNativeContextMenu } from "@/lib/nativeMenu"
 import { stripSpotAt, type CarriedPages } from "@/lib/pageCarry"
 import {
@@ -82,11 +84,12 @@ import { flowItems } from "@/lib/pageFlow"
 import type { ParkedPreviews } from "@/lib/parkedPreviews"
 import { paddingAroundDropped, paddingPositions, type PaddingSheet } from "@/lib/padding"
 import { fileRuns, isFileBoundary, landingInFile, pagesOfSection } from "@/lib/pageSections"
-import type { FileOptions, PdfPageInfo, PdfSection } from "@/lib/pdf"
+import { dimensionsForRotation, type FileOptions, type PdfPageInfo, type PdfSection } from "@/lib/pdf"
 import { isMacOS } from "@/lib/platform"
 import { THUMBNAIL_COLUMN_GAP, THUMBNAIL_GRID_GAP, thumbnailColumns } from "@/lib/sidebar"
 import { lowestPage, type SelectionModifiers } from "@/lib/thumbnailSelection"
 import { cn } from "@/lib/utils"
+import { thumbnailPaper } from "@/lib/viewMode"
 
 // The click a drag ends on belongs to the drag; one later than this is a choice.
 const DRAG_CLICK_GRACE_MS = 300
@@ -218,9 +221,9 @@ type PageThumbnailsProps = {
   /** A plain click on a page, or on a file's name, goes there; so does an
       arrow key, which says `stay`: the sidebar keeps the keys it is given. */
   onNavigate: (pageNumber: number, stay?: boolean) => void
-  /** The grid's: a double-click or Enter on a page reads it in the view the
-      grid lies over. */
+  /** Enter reads the page in the view beneath the grid. */
   onOpen?: (pageNumber: number) => void
+  onRestoreGroup?: () => void
   onPastePages: (index: number, section?: number) => void
   /** From a file's name: every page of the file, out of the document. */
   onRemoveFile: (section: number) => void
@@ -287,6 +290,7 @@ export const PageThumbnails = forwardRef<PageThumbnailsHandle, PageThumbnailsPro
   onRemoveFile,
   onRenameFile,
   onReorderPages,
+  onRestoreGroup,
   onRotatePage,
   onRotatePages,
   onSelectPage,
@@ -305,6 +309,22 @@ export const PageThumbnails = forwardRef<PageThumbnailsHandle, PageThumbnailsPro
   const pageLabel = usePageLabel(home === "grid" ? "viewer.pageLabel" : "sidebar.thumbnailLabel")
   const macOS = isMacOS()
   const listRef = useRef<HTMLDivElement>(null)
+  const firstClick = useRef<{
+    paper: HTMLElement
+    pages: PdfPageInfo[]
+    restore?: () => void
+    top: number
+  } | null>(null)
+  const [peek, setPeek] = useState<{
+    pageNumber: number
+    pages: PdfPageInfo[]
+    source: HTMLElement
+  } | null>(null)
+
+  if (peek && (!active || peek.pages !== pages)) {
+    setPeek(null)
+  }
+
   const surfaceRef = useRef<HTMLDivElement>(null)
   const columnRef = useRef<HTMLOListElement>(null)
   const current = useCurrentPage(currentPage)
@@ -538,6 +558,7 @@ export const PageThumbnails = forwardRef<PageThumbnailsHandle, PageThumbnailsPro
   const unpadRef = useRef<(() => void) | null>(null)
   // From a release until the column is its own again, a press is no drag.
   const settlingRef = useRef(false)
+  const pressedRef = useRef(false)
   const draggedAtRef = useRef(0)
   const selectionRef = useRef(selectedPages)
   const pagesRef = useRef(pages)
@@ -569,11 +590,8 @@ export const PageThumbnails = forwardRef<PageThumbnailsHandle, PageThumbnailsPro
   const fittedColumnsRef = useRef(columns)
   const grid = columns > 1
   const numPages = pages.length
-  const { forget, prime } = useFlipLayout(
-    columnRef,
-    drag !== null || ghost !== null || incoming !== null,
-    thumbnailKeys,
-  )
+  const pagesInHand = drag !== null || ghost !== null || incoming !== null
+  const { forget, prime } = useFlipLayout(columnRef, pagesInHand, thumbnailKeys)
   primeRef.current = prime
   const filesInHand = drag?.file !== undefined
   const order =
@@ -942,6 +960,25 @@ export const PageThumbnails = forwardRef<PageThumbnailsHandle, PageThumbnailsPro
       })
   }, [fileNameOf, forget, landing])
 
+  const showPeek = (source: HTMLElement, doubleClick = false) => {
+    // Even before the drag threshold, the press has document-level listeners
+    // that would keep moving and dropping pages behind a modal.
+    if (pressedRef.current || pagesInHand || settlingRef.current) {
+      return
+    }
+
+    const first = firstClick.current
+    firstClick.current = null
+
+    if (doubleClick && first?.paper === source && first.pages === pages) {
+      first.restore?.()
+      listRef.current?.scrollTo({ behavior: "instant", top: first.top })
+    }
+
+    source.focus({ preventScroll: true })
+    setPeek({ pageNumber: Number(source.dataset.thumbnailPage), pages, source })
+  }
+
   // A plain click both chooses the page and goes to it; Ctrl or Shift only
   // add to the choice, leaving the reader where they are.
   const select = useCallback(
@@ -1242,6 +1279,7 @@ export const PageThumbnails = forwardRef<PageThumbnailsHandle, PageThumbnailsPro
       retarget()
     }
     const finish = (commit: boolean) => {
+      pressedRef.current = false
       cancelAnimationFrame(frame)
       document.removeEventListener("pointermove", move)
       document.removeEventListener("pointerup", release)
@@ -1320,6 +1358,7 @@ export const PageThumbnails = forwardRef<PageThumbnailsHandle, PageThumbnailsPro
       }
     }
 
+    pressedRef.current = true
     document.addEventListener("pointermove", move)
     document.addEventListener("pointerup", release)
     document.addEventListener("pointercancel", cancel)
@@ -1451,7 +1490,7 @@ export const PageThumbnails = forwardRef<PageThumbnailsHandle, PageThumbnailsPro
       data-pages-busy={busy ? "" : undefined}
       // Pages under a stack in hand, these or another tab's, show none of
       // their controls.
-      data-pages-dragging={drag !== null || ghost !== null || incoming !== null ? "" : undefined}
+      data-pages-dragging={pagesInHand ? "" : undefined}
       data-pages-surface
       ref={surfaceRef}
     >
@@ -1508,14 +1547,39 @@ export const PageThumbnails = forwardRef<PageThumbnailsHandle, PageThumbnailsPro
                 className="overlay-scroll-viewport h-full overflow-y-auto overscroll-contain px-6 pt-5 pb-8 outline-none select-none"
                 data-slot={home === "grid" ? "page-grid" : "sidebar-thumbnails"}
                 data-thumbnail-scroll-root
+                onClickCapture={(event) => {
+                  // Let a single click act immediately. Only a second click
+                  // on the same paper needs the group and position from before.
+                  if (home !== "grid" || event.detail !== 1) {
+                    return
+                  }
+
+                  const paper = (event.target as Element).closest<HTMLElement>(
+                    "[data-thumbnail-page]",
+                  )
+
+                  firstClick.current = paper
+                    ? {
+                        paper,
+                        pages,
+                        restore:
+                          selectedPages.size > 1 && selectedPages.has(Number(paper.dataset.thumbnailPage))
+                            ? onRestoreGroup
+                            : undefined,
+                        top: event.currentTarget.scrollTop,
+                      }
+                    : null
+                }}
                 onDoubleClick={(event) => {
                   const paper = (event.target as Element).closest<HTMLElement>(
                     "[data-thumbnail-page]",
                   )
 
-                  if (onOpen && paper) {
-                    onOpen(Number(paper.dataset.thumbnailPage))
+                  if (home !== "grid" || !paper || event.ctrlKey || event.metaKey || event.shiftKey) {
+                    return
                   }
+
+                  showPeek(paper, true)
                 }}
                 onBlur={(event) => {
                   if (!event.currentTarget.contains(event.relatedTarget)) {
@@ -1590,6 +1654,12 @@ export const PageThumbnails = forwardRef<PageThumbnailsHandle, PageThumbnailsPro
 
                     setFileMenu(targetFile)
                     setMenu(null)
+                    return
+                  }
+
+                  // An insertion gap sits between pages, not on the page beside it.
+                  if ((event.target as Element).closest("[data-insert-gap]")) {
+                    event.preventDefault()
                     return
                   }
 
@@ -1678,12 +1748,25 @@ export const PageThumbnails = forwardRef<PageThumbnailsHandle, PageThumbnailsPro
                   }
 
                   // Ahead of the button's own click, which would only choose it.
-                  const paper =
-                    event.key === "Enter"
-                      ? (event.target as Element).closest<HTMLElement>("[data-thumbnail-page]")
-                      : null
+                  const space =
+                    event.key === " " && !event.ctrlKey && !event.metaKey &&
+                    !event.shiftKey && !event.altKey
+                  const paper = (event.target as Element).closest<HTMLElement>(
+                    "[data-thumbnail-page]",
+                  )
 
-                  if (onOpen && paper) {
+                  if (home === "grid" && space && (paper || event.target === event.currentTarget)) {
+                    event.preventDefault()
+                    const target = paper ?? cellOf(current)
+
+                    if (!event.repeat && target?.hasAttribute("data-thumbnail-page")) {
+                      showPeek(target)
+                    }
+
+                    return
+                  }
+
+                  if (event.key === "Enter" && onOpen && paper) {
                     event.preventDefault()
                     onOpen(Number(paper.dataset.thumbnailPage))
                     return
@@ -1743,99 +1826,157 @@ export const PageThumbnails = forwardRef<PageThumbnailsHandle, PageThumbnailsPro
                 }
               >
                 {/* Flat, so each preview keeps its key among the column's rows. */}
-                {[...items, null].flatMap((item) => {
-                  const index = item?.index ?? order.length
-                  const holesHere =
-                    index === incomingAt ? (
-                      <CarriedHoles
-                        carryKey={CARRY_KEY}
-                        key={CARRY_KEY}
-                        rotation={viewRotation}
-                        sizes={incoming!.carried.sizes}
-                      />
-                    ) : null
-                  const blankAfterHoles =
-                    index === incomingAt && blankAfterCarried ? (
-                      <PaddingCell
-                        key={`padding-${CARRY_KEY}`}
-                        label={t("sidebar.paddingPage")}
-                        onDismiss={dismissPadding}
-                        rotation={viewRotation}
-                        sheet={blankAfterCarried}
-                      />
-                    ) : null
+                {(() => {
+                  let col = 0
+                  let prevHeight = 0
+                  let prevReach = 0
 
-                  if (item === null) {
-                    return [holesHere, blankAfterHoles]
+                  const advance = (width: number, height: number) => {
+                    const paper = thumbnailPaper(
+                      dimensionsForRotation(viewRotation, width, height),
+                      cell,
+                    )
+
+                    col = (col + 1) % columns
+                    prevHeight = col === 0 ? 0 : paper.height
+                    prevReach = col === 0 ? 0 : insertGapSideReach(cell, paper.width)
                   }
 
-                  // A folded file's pages, and the blanks among them, stand
-                  // under its name alone.
-                  if (item.kind === "bar") {
+                  const resetRow = () => {
+                    col = 0
+                    prevHeight = 0
+                    prevReach = 0
+                  }
+
+                  return [...items, null].flatMap((item) => {
+                    const index = item?.index ?? order.length
+                    const holesHere =
+                      index === incomingAt ? (
+                        <CarriedHoles
+                          carryKey={CARRY_KEY}
+                          key={CARRY_KEY}
+                          rotation={viewRotation}
+                          sizes={incoming!.carried.sizes}
+                        />
+                      ) : null
+                    const blankAfterHoles =
+                      index === incomingAt && blankAfterCarried ? (
+                        <PaddingCell
+                          key={`padding-${CARRY_KEY}`}
+                          label={t("sidebar.paddingPage")}
+                          onDismiss={dismissPadding}
+                          rotation={viewRotation}
+                          sheet={blankAfterCarried}
+                        />
+                      ) : null
+
+                    if (item === null) {
+                      return [holesHere, blankAfterHoles]
+                    }
+
+                    // A folded file's pages, and the blanks among them, stand
+                    // under its name alone.
+                    if (item.kind === "bar") {
+                      resetRow()
+                      return [
+                        holesHere,
+                        blankAfterHoles,
+                        fileHeading(item.section, item.pages[0]!, item.pages),
+                      ]
+                    }
+
+                    const { pageNumber } = item
+                    const page = pages[pageNumber - 1]!
+                    const key = keyOf(pageNumber)
+                    const carriedAhead =
+                      incomingAt !== null && index >= incomingAt
+                        ? incoming!.carried.pages.length
+                        : 0
+                    const heading =
+                      item.heads === undefined ? null : fileHeading(item.heads, pageNumber)
+                    // Pages carried in that would join this file stand under its
+                    // name, as they will once let go, not over it.
+                    const under =
+                      heading !== null && holesHere !== null && incoming?.joins === item.heads
+
+                    if (under) {
+                      resetRow()
+                    }
+
+                    if (holesHere !== null) {
+                      for (const size of incoming!.carried.sizes) {
+                        advance(size.width, size.height)
+                      }
+
+                      if (blankAfterCarried) {
+                        advance(blankAfterCarried.width, blankAfterCarried.height)
+                      }
+                    }
+
+                    if (heading !== null && !under) {
+                      resetRow()
+                    }
+
+                    const leadHeight = grid && col > 0 ? prevHeight : 0
+                    const leadReach = grid && col > 0 ? prevReach : 0
+
+                    advance(page.width, page.height)
+
+                    const blank = blanks.get(pageNumber)
+
+                    if (blank) {
+                      advance(blank.width, blank.height)
+                    }
+
                     return [
+                      under ? heading : null,
                       holesHere,
                       blankAfterHoles,
-                      fileHeading(item.section, item.pages[0]!, item.pages),
-                    ]
-                  }
-
-                  const { pageNumber } = item
-                  const page = pages[pageNumber - 1]!
-                  const key = keyOf(pageNumber)
-                  const carriedAhead =
-                    incomingAt !== null && index >= incomingAt ? incoming!.carried.pages.length : 0
-                  const heading =
-                    item.heads === undefined ? null : fileHeading(item.heads, pageNumber)
-                  // Pages carried in that would join this file stand under its
-                  // name, as they will once let go, not over it.
-                  const under =
-                    heading !== null && holesHere !== null && incoming?.joins === item.heads
-
-                  return [
-                    under ? heading : null,
-                    holesHere,
-                    blankAfterHoles,
-                    under ? null : heading,
-                    <PageCell
-                      // Where the page stands in a drag's preview, as it will once
-                      // the pages land.
-                      caption={index + 1 + carriedAhead}
-                      // A document keeps one page; the backend refuses a delete of them all.
-                      deleteDisabled={numPages <= 1}
-                      documentId={documentId}
-                      flipKey={key}
-                      grid={grid}
-                      hole={(holes.has(key) && !carriedOut) || arrived.has(key)}
-                      intrinsicRotation={page.rotation}
-                      isCurrent={current === pageNumber}
-                      isCut={cutPages.has(pageNumber)}
-                      isLast={pageNumber === numPages}
-                      isSelected={selectedPages.has(pageNumber)}
-                      key={key}
-                      label={pageLabel(pageNumber)}
-                      onAction={act}
-                      onInsertBlank={insertBlank}
-                      onSelect={select}
-                      onToggle={toggle}
-                      pageHeight={page.height}
-                      pageNumber={pageNumber}
-                      pageWidth={page.width}
-                      parked={parkedPreviews}
-                      renderEpoch={renderEpochs[pageNumber] ?? 0}
-                      rotation={viewRotation}
-                      signed={page.signed === true}
-                    />,
-                    blanks.has(pageNumber) ? (
-                      <PaddingCell
-                        key={`padding-${key}`}
-                        label={t("sidebar.paddingPage")}
-                        onDismiss={dismissPadding}
+                      under ? null : heading,
+                      <PageCell
+                        afterHeading={heading !== null && !under}
+                        // Where the page stands in a drag's preview, as it will once
+                        // the pages land.
+                        caption={index + 1 + carriedAhead}
+                        // A document keeps one page; the backend refuses a delete of them all.
+                        deleteDisabled={numPages <= 1}
+                        documentId={documentId}
+                        flipKey={key}
+                        grid={grid}
+                        hole={(holes.has(key) && !carriedOut) || arrived.has(key)}
+                        intrinsicRotation={page.rotation}
+                        isCurrent={current === pageNumber}
+                        isCut={cutPages.has(pageNumber)}
+                        isLast={pageNumber === numPages}
+                        isSelected={selectedPages.has(pageNumber)}
+                        key={key}
+                        label={pageLabel(pageNumber)}
+                        leadHeight={leadHeight}
+                        leadReach={leadReach}
+                        onAction={act}
+                        onInsertBlank={insertBlank}
+                        onSelect={select}
+                        onToggle={toggle}
+                        pageHeight={page.height}
+                        pageNumber={pageNumber}
+                        pageWidth={page.width}
+                        parked={parkedPreviews}
+                        renderEpoch={renderEpochs[pageNumber] ?? 0}
                         rotation={viewRotation}
-                        sheet={blanks.get(pageNumber)!}
-                      />
-                    ) : null,
-                  ]
-                })}
+                        signed={page.signed === true}
+                      />,
+                      blank ? (
+                        <PaddingCell
+                          key={`padding-${key}`}
+                          label={t("sidebar.paddingPage")}
+                          onDismiss={dismissPadding}
+                          rotation={viewRotation}
+                          sheet={blank}
+                        />
+                      ) : null,
+                    ]
+                  })
+                })()}
               </ol>
             </ThumbnailCellContext.Provider>
           </ContextMenuTrigger>
@@ -1923,6 +2064,16 @@ export const PageThumbnails = forwardRef<PageThumbnailsHandle, PageThumbnailsPro
           slot={fileLanding?.slot ?? null}
         />
       </div>
+      {peek && peek.pages === pages && active ? (
+        <PagePeek
+          documentId={documentId}
+          onDismiss={() => setPeek(null)}
+          page={pages[peek.pageNumber - 1]!}
+          pageNumber={peek.pageNumber}
+          renderEpoch={renderEpochs[peek.pageNumber] ?? 0}
+          source={peek.source}
+        />
+      ) : null}
     </div>
   )
 })

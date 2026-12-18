@@ -78,6 +78,7 @@ impl PdfiumEngine {
         entry: &mut OpenDocument,
         snapshot: DocumentSnapshot,
     ) -> Result<(), String> {
+        entry.page_undo = None;
         (entry.document, entry.clean_snapshot) = snapshot
             .load(self.pdfium)
             .map_err(|error| error.to_string())?;
