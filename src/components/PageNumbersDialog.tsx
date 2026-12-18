@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next"
 import { OperationProgress } from "@/components/OperationProgress"
 import { OverlayScrollbars } from "@/components/OverlayScrollbars"
 import { PageNumbersSettings } from "@/components/PageNumbersSettings"
+import { ToolbarTooltip } from "@/components/ToolbarTooltip"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -23,6 +24,7 @@ import type { PdfProgress } from "@/lib/progress"
 
 type PageNumbersDialogProps = {
   draft: PageNumbersDraft
+  editPending: boolean
   firstPrinted: number
   hasPageNumbers: boolean
   isApplying: boolean
@@ -40,6 +42,7 @@ type PageNumbersDialogProps = {
 
 export function PageNumbersDialog({
   draft,
+  editPending,
   firstPrinted,
   hasPageNumbers,
   isApplying,
@@ -128,14 +131,16 @@ export function PageNumbersDialog({
             <DialogClose render={<Button disabled={isApplying} variant="outline" />}>
               {t("pageNumbers.cancel")}
             </DialogClose>
-            <Button
-              data-testid="page-numbers-apply"
-              disabled={isApplying || validationError !== null}
-              onClick={onApply}
-              type="button"
-            >
-              {hasPageNumbers ? t("pageNumbers.replace") : t("pageNumbers.apply")}
-            </Button>
+            <ToolbarTooltip disabled={!editPending || isApplying} label={t("annotate.historyBusy")}>
+              <Button
+                data-testid="page-numbers-apply"
+                disabled={editPending || isApplying || validationError !== null}
+                onClick={onApply}
+                type="button"
+              >
+                {hasPageNumbers ? t("pageNumbers.replace") : t("pageNumbers.apply")}
+              </Button>
+            </ToolbarTooltip>
           </div>
         </DialogFooter>
       </DialogContent>

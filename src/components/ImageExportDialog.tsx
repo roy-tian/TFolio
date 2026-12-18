@@ -2,6 +2,7 @@ import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { OperationProgress } from "@/components/OperationProgress"
+import { ToolbarTooltip } from "@/components/ToolbarTooltip"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -72,6 +73,7 @@ const DEFAULT_IMAGE_DPI =
 
 type ImageExportDialogProps = {
   document: PdfDocumentInfo
+  editPending: boolean
   /** Its tab is not the one showing: out of sight, with its state kept. */
   hidden?: boolean
   suggestedName: string
@@ -81,6 +83,7 @@ type ImageExportDialogProps = {
 
 export function ImageExportDialog({
   document,
+  editPending,
   hidden = false,
   suggestedName,
   onExport,
@@ -257,13 +260,15 @@ export function ImageExportDialog({
                   : "imageExport.cancel",
             )}
           </Button>
-          <Button
-            disabled={busy || selectionError !== undefined}
-            onClick={() => void start()}
-            data-testid="image-export-start"
-          >
-            {t("imageExport.save")}
-          </Button>
+          <ToolbarTooltip disabled={!editPending || busy} label={t("annotate.historyBusy")}>
+            <Button
+              disabled={editPending || busy || selectionError !== undefined}
+              onClick={() => void start()}
+              data-testid="image-export-start"
+            >
+              {t("imageExport.save")}
+            </Button>
+          </ToolbarTooltip>
         </DialogFooter>
       </DialogContent>
     </Dialog>

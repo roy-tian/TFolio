@@ -1044,6 +1044,15 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
         () => documentRef.current?.numPages ?? openedDocument.numPages,
         [openedDocument.numPages],
       ),
+      isSheetLayoutCurrent: useCallback(() => {
+        const live = documentRef.current
+
+        return (
+          live?.id === pdfDocument.id &&
+          live.numPages === pdfDocument.numPages &&
+          samePadding(live.padding ?? NO_PADDING, padding)
+        )
+      }, [padding, pdfDocument.id, pdfDocument.numPages]),
       initial: movedSeed && { history: movedSeed.history, marks: movedSeed.marks },
       onAnnotateError: useCallback(
         (error?: unknown, command?: AnnotationCommand) => {
@@ -3091,6 +3100,7 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
         {imageExportOpen ? (
           <ImageExportDialog
             document={pdfDocument}
+            editPending={annotations.isBusy}
             hidden={!active}
             suggestedName={exportBaseName}
             onExport={annotations.exportArchive}
@@ -3288,6 +3298,7 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
 
         <SessionDialogs
           active={active}
+          editPending={annotations.isBusy}
           pageNumbers={pageNumbers}
           watermarkPreview={{
             document: pdfDocument,

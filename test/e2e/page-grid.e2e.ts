@@ -311,10 +311,16 @@ describe("TFolio page grid", () => {
     const opacity = await browser.execute(async (selector: string) => {
       const dialog = document.querySelector<HTMLDialogElement>(selector)!
       dialog.querySelector<HTMLCanvasElement>("canvas[data-rendered]")!.click()
-      // WebKit lists the reversed animation only on the next frame.
-      await new Promise(requestAnimationFrame)
-      await dialog.getAnimations()[0]?.finished
-      return dialog.open ? Number(getComputedStyle(dialog).opacity) : 0
+      // WebKit can take more than one frame to expose the reversed fade.
+      while (dialog.open) {
+        await new Promise(requestAnimationFrame)
+        const fade = dialog.getAnimations().find((animation) => animation.playbackRate < 0)
+        if (fade && !fade.pending) {
+          await fade.finished
+          return dialog.open ? Number(getComputedStyle(dialog).opacity) : 0
+        }
+      }
+      return 0
     }, peek)
     expect(opacity).toBe(0)
     await $(peek).waitForExist({ reverse: true })

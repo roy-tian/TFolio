@@ -3,6 +3,7 @@ import path from "node:path"
 import { $, $$, browser, expect } from "@wdio/globals"
 import "@wdio/tauri-service"
 
+import type { E2eOverrides } from "../../src/lib/e2e"
 import {
   activeSidebar,
   clickAppMenuItem,
@@ -1303,6 +1304,44 @@ describe("TFolio blank pages between files", () => {
     )
     await waitForPages(3)
     expect(await blanksIn(activeSidebar)).toEqual([])
+  })
+
+  it("waits for queued padding changes before accepting a sheet range", async () => {
+    await openPdfFromDisk("own.pdf", minimalPdf(1))
+    await addFilesFromPicker([writeScratchPdf("added.pdf", minimalPdf(2))])
+    await waitForPages(3)
+    await browser.waitUntil(async () => (await blanksIn(activeSidebar)).join() === "1")
+
+    // Hold the queue ahead of the toggle, so both dialogs see the old layout.
+    type HeldSave = Window & { __tfolioE2E?: E2eOverrides; __finishSaveAs?: () => void }
+    await browser.execute(() => {
+      const page = window as HeldSave
+      page.__tfolioE2E = {
+        ...page.__tfolioE2E,
+        exportPdf: () => new Promise((resolve) => {
+          page.__finishSaveAs = () => resolve(null)
+        }),
+      }
+    })
+    await clickAppMenuItem("save-as")
+    await browser.waitUntil(() => browser.execute(() => !!(window as HeldSave).__finishSaveAs))
+    try {
+      await togglePadding()
+      await clickAppMenuItem("export-images")
+      await $("[data-testid='image-pages-input']").setValue("3")
+      await expect($("[data-testid='image-export-start']")).toBeDisabled()
+      await $("[data-testid='image-export-cancel']").click()
+      await $("[data-testid='image-export-dialog']").waitForExist({ reverse: true })
+
+      await $("button[aria-label='Page numbers']").click()
+      await expect($("[data-testid='page-numbers-range']")).toHaveValue("1-4")
+      await expect($("[data-testid='page-numbers-apply']")).toBeDisabled()
+    } finally {
+      await browser.execute(() => (window as HeldSave).__finishSaveAs?.())
+    }
+    await expect($("[data-testid='page-numbers-range']")).toHaveValue("1-3")
+    await expect($("[data-testid='page-numbers-apply']")).toBeEnabled()
+    await browser.keys("Escape")
   })
 
   it("counts blanks in captions and typed jumps, including those under a folded file", async () => {
