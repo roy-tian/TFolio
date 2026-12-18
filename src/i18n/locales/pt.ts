@@ -18,7 +18,7 @@ const pt = {
     download: "Atualizar",
     downloading: "Baixando a versão {{version}}",
     ready: "A versão {{version}} está pronta para instalação",
-    install: "Instalar",
+    install: "Reiniciar para atualizar",
     installTitle: "Instalar a atualização?",
     installDescription:
       "A instalação reinicia o TFolio, e todas as alterações não salvas, nesta janela ou em outra, são perdidas. O download fica guardado de qualquer forma, e a instalação pode ser oferecida de novo em uma próxima inicialização.",
@@ -737,7 +737,6 @@ const pt = {
     version: "Versão {{version}}",
     updateAvailable: "Nova versão {{version}} disponível",
     updateNow: "Atualizar agora",
-    installNow: "Instalar agora",
     downloading: "Baixando…",
     checking: "Verificando atualizações…",
     checkFailed: "Não foi possível verificar se há atualizações.",

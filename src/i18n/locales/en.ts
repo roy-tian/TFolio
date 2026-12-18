@@ -16,7 +16,7 @@ const en = {
     download: "Update",
     downloading: "Downloading version {{version}}",
     ready: "Version {{version}} is ready to install",
-    install: "Install",
+    install: "Restart to update",
     installTitle: "Install the update?",
     installDescription:
       "Installing restarts TFolio, and every change not saved — in this window or another — is lost. The download is kept either way, so a later launch can offer it again.",
@@ -733,7 +733,6 @@ const en = {
     version: "Version {{version}}",
     updateAvailable: "New version {{version}} available",
     updateNow: "Update now",
-    installNow: "Install now",
     downloading: "Downloading…",
     checking: "Checking for updates…",
     checkFailed: "Could not check for updates.",

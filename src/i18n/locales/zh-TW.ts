@@ -18,7 +18,7 @@ const zhTW = {
     download: "更新",
     downloading: "正在下載版本 {{version}}",
     ready: "版本 {{version}} 已可安裝",
-    install: "安裝",
+    install: "立即重新啟動並更新",
     installTitle: "要安裝更新嗎？",
     installDescription:
       "安裝時會重新啟動 TFolio，所有視窗中尚未儲存的變更都會遺失。無論是否安裝，下載的檔案都會保留，之後啟動時仍可再次安裝。",
@@ -721,7 +721,6 @@ const zhTW = {
     version: "版本 {{version}}",
     updateAvailable: "有新版本 {{version}} 可用",
     updateNow: "立即更新",
-    installNow: "立即安裝",
     downloading: "正在下載…",
     checking: "正在檢查更新…",
     checkFailed: "無法檢查更新。",

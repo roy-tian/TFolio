@@ -18,7 +18,7 @@ const it = {
     download: "Aggiorna",
     downloading: "Download della versione {{version}} in corso",
     ready: "La versione {{version}} è pronta per l’installazione",
-    install: "Installa",
+    install: "Riavvia per aggiornare",
     installTitle: "Installare l’aggiornamento?",
     installDescription:
       "L’installazione riavvia TFolio e ogni modifica non salvata, in questa finestra o in un’altra, andrà persa. Il download viene comunque conservato, così potrà essere proposto di nuovo a un avvio successivo.",
@@ -734,7 +734,6 @@ const it = {
     version: "Versione {{version}}",
     updateAvailable: "Nuova versione {{version}} disponibile",
     updateNow: "Aggiorna ora",
-    installNow: "Installa ora",
     downloading: "Download in corso…",
     checking: "Ricerca di aggiornamenti…",
     checkFailed: "Impossibile verificare la disponibilità di aggiornamenti.",

@@ -18,7 +18,7 @@ const ja = {
     download: "アップデート",
     downloading: "バージョン {{version}} をダウンロード中",
     ready: "バージョン {{version}} をインストールできます",
-    install: "インストール",
+    install: "再起動して更新",
     installTitle: "アップデートをインストールしますか？",
     installDescription:
       "インストールすると TFolio が再起動し、このウィンドウを含むすべてのウィンドウで、保存されていない変更が失われます。ダウンロードしたファイルは保持されるため、次回以降の起動時にもインストールできます。",
@@ -738,7 +738,6 @@ const ja = {
     version: "バージョン {{version}}",
     updateAvailable: "新しいバージョン {{version}} を利用できます",
     updateNow: "今すぐアップデート",
-    installNow: "今すぐインストール",
     downloading: "ダウンロード中…",
     checking: "アップデートを確認中…",
     checkFailed: "アップデートを確認できませんでした。",

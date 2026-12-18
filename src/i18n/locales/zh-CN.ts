@@ -18,7 +18,7 @@ const zhCN = {
     download: "更新",
     downloading: "正在下载版本 {{version}}",
     ready: "版本 {{version}} 已下载完成",
-    install: "安装",
+    install: "立即重启更新",
     installTitle: "安装此更新？",
     installDescription:
       "安装会重启 TFolio，所有窗口中尚未保存的修改都将丢失。安装包已下载并保留在本机，稍后启动时仍可安装。",
@@ -704,7 +704,6 @@ const zhCN = {
     version: "版本 {{version}}",
     updateAvailable: "发现新版本 {{version}}",
     updateNow: "立即更新",
-    installNow: "立即安装",
     downloading: "正在下载…",
     checking: "正在检查更新…",
     checkFailed: "检查更新失败。",

@@ -76,7 +76,7 @@ export function AboutUpdate() {
               onClick={status.state === "ready" ? update.requestInstall : update.download}
               variant="link"
             >
-              {status.state === "ready" ? t("about.installNow") : t("about.updateNow")}
+              {status.state === "ready" ? t("update.install") : t("about.updateNow")}
             </Button>
           )}
           {status.state === "failed" ? ` ${t("update.failed")}` : null}

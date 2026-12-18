@@ -18,7 +18,7 @@ const ko = {
     download: "업데이트",
     downloading: "버전 {{version}} 다운로드 중",
     ready: "버전 {{version}} 설치 준비 완료",
-    install: "설치",
+    install: "다시 시작하여 업데이트",
     installTitle: "업데이트를 설치할까요?",
     installDescription:
       "설치하면 TFolio가 다시 시작되며, 이 창과 다른 창에서 저장하지 않은 변경 내용이 모두 사라집니다. 다운로드한 파일은 그대로 보관되므로 나중에 실행할 때 다시 설치할 수 있습니다.",
@@ -734,7 +734,6 @@ const ko = {
     version: "버전 {{version}}",
     updateAvailable: "새 버전 {{version}} 사용 가능",
     updateNow: "지금 업데이트",
-    installNow: "지금 설치",
     downloading: "다운로드 중…",
     checking: "업데이트 확인 중…",
     checkFailed: "업데이트를 확인하지 못했습니다.",

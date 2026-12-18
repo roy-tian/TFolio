@@ -18,7 +18,7 @@ const fr = {
     download: "Mettre à jour",
     downloading: "Téléchargement de la version {{version}}",
     ready: "La version {{version}} est prête à être installée",
-    install: "Installer",
+    install: "Redémarrer pour mettre à jour",
     installTitle: "Installer la mise à jour ?",
     installDescription:
       "L’installation redémarre TFolio, et toute modification non enregistrée — dans cette fenêtre ou une autre — sera perdue. Le téléchargement est conservé dans tous les cas, pour vous être proposé à nouveau lors d’un prochain lancement.",
@@ -736,7 +736,6 @@ const fr = {
     version: "Version {{version}}",
     updateAvailable: "Nouvelle version {{version}} disponible",
     updateNow: "Mettre à jour",
-    installNow: "Installer maintenant",
     downloading: "Téléchargement…",
     checking: "Recherche de mises à jour…",
     checkFailed: "Impossible de rechercher les mises à jour.",

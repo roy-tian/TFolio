@@ -18,7 +18,7 @@ const de = {
     download: "Aktualisieren",
     downloading: "Version {{version}} wird heruntergeladen",
     ready: "Version {{version}} ist bereit zur Installation",
-    install: "Installieren",
+    install: "Neu starten und aktualisieren",
     installTitle: "Update installieren?",
     installDescription:
       "Bei der Installation wird TFolio neu gestartet, und alle nicht gespeicherten Änderungen – in diesem oder einem anderen Fenster – gehen verloren. Der Download bleibt in jedem Fall erhalten, sodass er bei einem späteren Start erneut angeboten werden kann.",
@@ -736,7 +736,6 @@ const de = {
     version: "Version {{version}}",
     updateAvailable: "Neue Version {{version}} verfügbar",
     updateNow: "Jetzt aktualisieren",
-    installNow: "Jetzt installieren",
     downloading: "Wird heruntergeladen…",
     checking: "Suche nach Updates…",
     checkFailed: "Es konnte nicht nach Updates gesucht werden.",
