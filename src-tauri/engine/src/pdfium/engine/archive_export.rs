@@ -197,7 +197,7 @@ impl PdfiumEngine {
         mut on_progress: impl FnMut(usize, usize),
     ) -> Result<bool, String> {
         let operation = self.begin_operation(OperationTarget::Archive(document_id));
-        let (version, total, outline, flatten, dead_links, mut whole) = {
+        let (version, total, outline, padding, flatten, dead_links, mut whole) = {
             let documents = self.lock_documents()?;
             let entry = open_entry(&documents, document_id)?;
             // A ZIP can never replace an open PDF, including one reached through an alias.
@@ -230,6 +230,7 @@ impl PdfiumEngine {
                 entry.content_version,
                 total,
                 outline,
+                entry.padding_indices(),
                 flatten,
                 entry.linked.dead_links(Headed::Away),
                 whole,
@@ -237,6 +238,9 @@ impl PdfiumEngine {
         };
         // Drawn in already where the document had to be flattened whole.
         let flatten = flatten && whole.is_none();
+        // A virtual blank has no file of its own. Keep the gap in the names
+        // so a page still has the number shown under its thumbnail.
+        let sheet_number = |page: usize| page + 1 + padding.partition_point(|&after| after < page);
         let dpi = if let ArchiveOptions::Images { dpi, .. } = options {
             image_dpi(dpi)?
         } else {
@@ -286,7 +290,8 @@ impl PdfiumEngine {
                                 part.pages_mut()
                                     .copy_page_from_document(source, page, page - section.start)
                                     .map_err(|error| {
-                                        format!("could not copy page {}: {error}", page + 1)
+                                        let number = sheet_number(page as usize);
+                                        format!("could not copy page {number}: {error}")
                                     })?;
                                 on_progress((page + 1) as usize, total);
                             }
@@ -325,6 +330,7 @@ impl PdfiumEngine {
                     if operation.is_cancelled() {
                         return Ok(false);
                     }
+                    let number = sheet_number(page as usize);
                     let mut bytes =
                         self.with_archive_source(document_id, version, whole.as_mut(), |source| {
                             let mut part = self.pdfium.create_new_pdf().map_err(|error| {
@@ -333,7 +339,7 @@ impl PdfiumEngine {
                             part.pages_mut()
                                 .copy_page_from_document(source, page, 0)
                                 .map_err(|error| {
-                                    format!("could not copy page {}: {error}", page + 1)
+                                    format!("could not copy page {number}: {error}")
                                 })?;
                             part.save_to_bytes()
                                 .map_err(|error| format!("could not save a split PDF: {error}"))
@@ -347,7 +353,7 @@ impl PdfiumEngine {
                     }
                     // No navigation to restore: a single page carries no
                     // outline of its own, and every link off it is dropped.
-                    zip.start_file(format!("{:04}.pdf", page + 1), entry_options)
+                    zip.start_file(format!("{number:04}.pdf"), entry_options)
                         .map_err(failed)?;
                     zip.write_all(&bytes)
                         .map_err(|error| format!("could not write split PDF: {error}"))?;
@@ -355,16 +361,16 @@ impl PdfiumEngine {
                 }
             }
             ArchiveOptions::Images { image_format, .. } => {
-                // Names follow the document's own numbering, so a selection
-                // keeps the numbers the reader sees under each thumbnail.
                 for (done, &page) in selected.as_deref().unwrap_or_default().iter().enumerate() {
                     if operation.is_cancelled() {
                         return Ok(false);
                     }
+                    let number = sheet_number(page);
                     let raw = self.with_archive_source(document_id, version, None, |source| {
-                        let page_handle = source.pages().get(page as i32).map_err(|error| {
-                            format!("could not load page {}: {error}", page + 1)
-                        })?;
+                        let page_handle = source
+                            .pages()
+                            .get(page as i32)
+                            .map_err(|error| format!("could not load page {number}: {error}"))?;
                         let config = PdfRenderConfig::new()
                             .scale_page_by_factor(dpi as f32 / POINTS_PER_INCH)
                             .set_maximum_width(MAX_EXPORT_RENDER_WIDTH)
@@ -373,9 +379,9 @@ impl PdfiumEngine {
                             .render_form_data(true)
                             // What `RawBitmap::into_rgb` reads.
                             .set_reverse_byte_order(true);
-                        let bitmap = page_handle.render_with_config(&config).map_err(|error| {
-                            format!("could not render page {}: {error}", page + 1)
-                        })?;
+                        let bitmap = page_handle
+                            .render_with_config(&config)
+                            .map_err(|error| format!("could not render page {number}: {error}"))?;
                         RawBitmap::copy_of(&bitmap)
                     })?;
                     let pixels = raw.into_rgb()?;
@@ -404,11 +410,11 @@ impl PdfiumEngine {
                         .map(|()| png)
                         .map_err(|error| error.to_string())
                     }
-                    .map_err(|error| format!("could not encode page {}: {error}", page + 1))?;
-                    zip.start_file(format!("{:04}.{extension}", page + 1), entry_options)
+                    .map_err(|error| format!("could not encode page {number}: {error}"))?;
+                    zip.start_file(format!("{number:04}.{extension}"), entry_options)
                         .map_err(failed)?;
                     zip.write_all(&encoded)
-                        .map_err(|error| format!("could not write page {}: {error}", page + 1))?;
+                        .map_err(|error| format!("could not write page {number}: {error}"))?;
                     on_progress(done + 1, progress_total);
                 }
             }

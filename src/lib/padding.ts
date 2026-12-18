@@ -18,6 +18,52 @@ export type Sheet = { kind: "page"; pageNumber: number } | ({ kind: "padding" } 
 /** A document of one file has none: shared, so the empty list stays one value. */
 export const NO_PADDING: readonly PaddingSheet[] = []
 
+/** The 1-based position in the saved PDF. Padding is ordered by document page. */
+export function sheetNumber(page: number, padding: readonly PaddingSheet[]): number {
+  let low = 0
+  let high = padding.length
+
+  while (low < high) {
+    const mid = Math.floor((low + high) / 2)
+
+    if (padding[mid]!.after < page) {
+      low = mid + 1
+    } else {
+      high = mid
+    }
+  }
+
+  return page + low
+}
+
+/** A virtual blank cannot be current. A jump to one opens the file after it. */
+export function pageAtSheet(sheet: number, padding: readonly PaddingSheet[]): number {
+  let page = sheet
+
+  for (const blank of padding) {
+    if (page <= blank.after + 1) {
+      break
+    }
+
+    page -= 1
+  }
+
+  return page
+}
+
+/** Real pages inside an inclusive preview range. A blank at either edge
+    cannot select a page outside the range. */
+export function pagesInSheets(
+  from: number,
+  to: number,
+  padding: readonly PaddingSheet[],
+): [number, number] | null {
+  const first = pageAtSheet(from, padding)
+  const last = pageAtSheet(to + 1, padding) - 1
+
+  return first <= last ? [first, last] : null
+}
+
 /** The 0-based positions a blank follows, for pages whose files stand as
     `files` says, position by position: the engine's `SectionBook::padding`,
     for a preview it has not laid out. Before a file that would otherwise

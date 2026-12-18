@@ -23,6 +23,7 @@ import type { PdfProgress } from "@/lib/progress"
 
 type PageNumbersDialogProps = {
   draft: PageNumbersDraft
+  firstPrinted: number
   hasPageNumbers: boolean
   isApplying: boolean
   isStopping: boolean
@@ -39,6 +40,7 @@ type PageNumbersDialogProps = {
 
 export function PageNumbersDialog({
   draft,
+  firstPrinted,
   hasPageNumbers,
   isApplying,
   isStopping,
@@ -100,6 +102,7 @@ export function PageNumbersDialog({
             <PageNumbersSettings
               className="overlay-scroll-viewport min-h-0 flex-1 overflow-y-auto p-5"
               draft={draft}
+              firstPrinted={firstPrinted}
               onDraftChange={onDraftChange}
               pageCount={pageCount}
               ref={bodyRef}

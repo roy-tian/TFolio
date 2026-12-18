@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
 import type { PdfLayerOutcome, PdfProgress } from "@/lib/progress"
+import type { PaddingSheet } from "@/lib/padding"
 import {
+  draftFirstPrinted,
   draftFromConfig,
   draftFromPreferences,
+  pageNumbersRange,
   parsePageNumbersDraft,
   storedPageNumbersPreferences,
   storePageNumbersPreferences,
@@ -23,6 +26,7 @@ type UsePageNumbersOptions = {
     onProgress: (progress: PdfProgress) => void,
   ) => Promise<PdfLayerOutcome>
   pageCount: number
+  padding: readonly PaddingSheet[]
 }
 
 /**
@@ -32,10 +36,11 @@ type UsePageNumbersOptions = {
 function openingDraft(
   activeConfig: PageNumbersConfig | null,
   pageCount: number,
+  padding: readonly PaddingSheet[],
 ): PageNumbersDraft {
   return activeConfig
-    ? draftFromConfig(activeConfig, pageCount)
-    : draftFromPreferences(storedPageNumbersPreferences(), pageCount)
+    ? draftFromConfig(activeConfig, pageCount, padding)
+    : draftFromPreferences(storedPageNumbersPreferences(), pageCount + padding.length)
 }
 
 /** Owns the dialog's disposable draft; only apply and remove touch the PDF. */
@@ -45,10 +50,27 @@ export function usePageNumbers({
   onCancel,
   onSet,
   pageCount,
+  padding,
 }: UsePageNumbersOptions) {
-  const [draft, setDraft] = useState<PageNumbersDraft>(() =>
-    openingDraft(activeConfig, pageCount),
+  const [settings, setSettings] = useState<PageNumbersDraft>(() =>
+    openingDraft(activeConfig, pageCount, padding),
   )
+  // A pending layout edit can land after the dialog opens. Follow it until
+  // the reader types a range, even if they already changed the style.
+  const [rangeEdited, setRangeEdited] = useState(false)
+  const draft = useMemo(() => {
+    if (rangeEdited) {
+      return settings
+    }
+
+    return { ...settings, range: pageNumbersRange(activeConfig, pageCount, padding) }
+  }, [activeConfig, padding, pageCount, rangeEdited, settings])
+  const setDraft = (next: PageNumbersDraft) => {
+    if (next.range !== draft.range) {
+      setRangeEdited(true)
+    }
+    setSettings(next)
+  }
   const [isApplying, setIsApplying] = useState(false)
   const [isStopping, setIsStopping] = useState(false)
   const [progress, setProgress] = useState<PdfProgress | null>(null)
@@ -93,10 +115,11 @@ export function usePageNumbers({
       setOpen(nextOpen)
 
       if (nextOpen) {
-        setDraft(openingDraft(activeConfig, pageCount))
+        setRangeEdited(false)
+        setSettings(openingDraft(activeConfig, pageCount, padding))
       }
     },
-    [activeConfig, isApplying, pageCount],
+    [activeConfig, isApplying, pageCount, padding],
   )
 
   const openDialog = useCallback(() => onOpenChange(true), [onOpenChange])
@@ -104,8 +127,8 @@ export function usePageNumbers({
   // One parse feeds both the apply and the error the dialog shows, so the
   // config applied is always the one the reader saw validated.
   const parsed = useMemo(
-    () => parsePageNumbersDraft(draft, pageCount),
-    [draft, pageCount],
+    () => parsePageNumbersDraft(draft, pageCount, padding),
+    [draft, pageCount, padding],
   )
 
   const apply = useCallback(async () => {
@@ -210,6 +233,7 @@ export function usePageNumbers({
   return {
     apply,
     draft,
+    firstPrinted: draftFirstPrinted(draft, padding),
     hasPageNumbers: activeConfig !== null,
     isApplying,
     isStopping,
@@ -219,6 +243,7 @@ export function usePageNumbers({
     progress,
     remove,
     setDraft,
+    sheetCount: pageCount + padding.length,
     stop,
     validationError: parsed.error,
   }

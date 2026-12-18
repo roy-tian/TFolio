@@ -878,7 +878,7 @@ describe("TFolio files added to an open document", () => {
     await browser.waitUntil(
       async () =>
         (await $(`${session} [data-slot='page-status']`).getAttribute("aria-label")) ===
-        "Page 2 of 4",
+        "Page 3 of 5",
       { timeoutMsg: "the name never went to its file's first page" },
     )
 
@@ -1034,7 +1034,7 @@ describe("TFolio files added to an open document", () => {
     await browser.pause(600)
     await expect($(`${session} [data-slot='page-status']`)).toHaveAttribute(
       "aria-label",
-      expect.stringMatching(/ of 4$/),
+      expect.stringMatching(/ of 5$/),
     )
 
     // Folded, the files are a list to put in order.
@@ -1303,6 +1303,42 @@ describe("TFolio blank pages between files", () => {
     )
     await waitForPages(3)
     expect(await blanksIn(activeSidebar)).toEqual([])
+  })
+
+  it("counts blanks in captions and typed jumps, including those under a folded file", async () => {
+    await openPdfFromDisk("own.pdf", minimalPdf(1))
+    await addFilesFromPicker([
+      writeScratchPdf("even.pdf", minimalPdf(2)),
+      writeScratchPdf("odd.pdf", minimalPdf(1)),
+      writeScratchPdf("last.pdf", minimalPdf(1)),
+    ])
+    await waitForPages(5)
+    const status = $(`${session} [data-slot='page-status']`)
+    const last = $(`${activeSidebar} button[data-thumbnail-page='5']`)
+
+    await expect(last).toHaveAttribute("aria-label", "Go to page 7")
+    await expect($(`${viewer} [data-page-number='4']`)).toHaveAttribute("aria-label", "Page 5")
+    await press(`${activeSidebar} [data-section-header='0'] [data-fold-toggle]`)
+    await waitForPages(4)
+    await last.click()
+    await expect(status).toHaveAttribute("aria-label", "Page 7 of 7")
+    await expect($(`${activeSidebar} [data-thumbnail-caption='5']`)).toHaveText("7")
+    await expect($(`${activeSidebar} [data-padding-after='4'] > span`)).toHaveText("6")
+    await expect($(`${activeSidebar} [data-slot='pages-delete']`)).toHaveAttribute(
+      "aria-label",
+      "Delete page 7",
+    )
+
+    await $(`${session} input[aria-label='Page number']`).setValue("5")
+    await browser.keys("Enter")
+    await expect(status).toHaveAttribute("aria-label", "Page 5 of 7")
+    await expect($(`${activeSidebar} button[data-thumbnail-page='4']`)).toHaveAttribute(
+      "aria-current",
+      "page",
+    )
+    await togglePadding()
+    await expect(status).toHaveAttribute("aria-label", "Page 4 of 5")
+    await expect(last).toHaveAttribute("aria-label", "Go to page 5")
   })
 
   it("shows the blank a Save As adds, in the sidebar and the pages, until turned off", async () => {

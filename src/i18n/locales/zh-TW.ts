@@ -503,6 +503,7 @@ const zhTW = {
     stopping: "正在停止…",
     remove: "移除頁碼",
     cancel: "取消",
+    errorPadding: "範圍的起訖頁不能是自動補上的空白頁。",
     errorRange: "請輸入介於 1–{{max}} 之間的頁面範圍。",
     errorStart: "請輸入介於 1–{{max}} 之間的起始頁碼。",
   },

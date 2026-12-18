@@ -1,3 +1,4 @@
+import { NO_PADDING, pageAtSheet, pagesInSheets, sheetNumber, type PaddingSheet } from "@/lib/padding"
 import { rememberSettings, storedSettings } from "@/lib/settings"
 
 export type PageNumbersMode = "single" | "duplex"
@@ -45,7 +46,7 @@ export type PageNumbersDraft = {
   start: string
 }
 
-export type PageNumbersValidationError = "range" | "start"
+export type PageNumbersValidationError = "range" | "padding" | "start"
 
 // Mirrored by `src-tauri/engine/src/pdfium/page_numbers.rs`; both sides reject rather
 // than clamp, because Tauri commands remain callable outside this UI.
@@ -145,12 +146,13 @@ function parsePositiveCount(value: string): number | null {
 
 /** The number the range's first page would print, as far as a half-typed draft
     can say — what the preview draws on its first sheet. */
-export function draftFirstPrinted(draft: PageNumbersDraft): number {
-  return (
-    parsePositiveCount(draft.start) ??
-    parsePositiveCount(draft.range.split("-")[0] ?? "") ??
-    1
-  )
+export function draftFirstPrinted(
+  draft: PageNumbersDraft,
+  padding: readonly PaddingSheet[] = NO_PADDING,
+): number {
+  const first = pageAtSheet(parsePositiveCount(draft.range.split("-")[0] ?? "") ?? 1, padding)
+
+  return parsePositiveCount(draft.start) ?? (draft.blankCounted ? sheetNumber(first, padding) : first)
 }
 
 export function isPageNumbersPreferences(
@@ -229,9 +231,20 @@ export function draftFromPreferences(
   }
 }
 
+export function pageNumbersRange(
+  config: PageNumbersConfig | null,
+  pageCount: number,
+  padding: readonly PaddingSheet[],
+): string {
+  return config?.range
+    ? config.range.map((page) => sheetNumber(page, padding)).join("-")
+    : wholeRange(pageCount + padding.length)
+}
+
 export function draftFromConfig(
   config: PageNumbersConfig,
   pageCount: number,
+  padding: readonly PaddingSheet[] = NO_PADDING,
 ): PageNumbersDraft {
   return {
     mode: config.mode,
@@ -239,7 +252,7 @@ export function draftFromConfig(
     smartColor: config.smartColor,
     blankNumbered: config.blankNumbered,
     blankCounted: config.blankCounted,
-    range: config.range ? config.range.join("-") : wholeRange(pageCount),
+    range: pageNumbersRange(config, pageCount, padding),
     start: config.start === null ? "" : String(config.start),
   }
 }
@@ -247,6 +260,7 @@ export function draftFromConfig(
 export function parsePageNumbersDraft(
   draft: PageNumbersDraft,
   pageCount: number,
+  padding: readonly PaddingSheet[] = NO_PADDING,
 ): { config: PageNumbersConfig | null; error: PageNumbersValidationError | null } {
   const rangeText = draft.range.trim()
   let range: [number, number] | null = null
@@ -261,12 +275,18 @@ export function parsePageNumbersDraft(
 
     const from = Number(match[1])
     const to = Number(match[2] ?? match[1])
-    if (from < 1 || from > to || to > pageCount) {
+    if (from < 1 || from > to || to > pageCount + padding.length) {
       return { config: null, error: "range" }
     }
 
+    const pages = pagesInSheets(from, to, padding)
+    // The engine numbers a virtual blank only when both neighbours are in range.
+    if (!pages || sheetNumber(pages[0], padding) !== from || sheetNumber(pages[1], padding) !== to) {
+      return { config: null, error: "padding" }
+    }
+
     // Spelling out the whole document and leaving it blank mean the same thing.
-    range = from === 1 && to === pageCount ? null : [from, to]
+    range = pages[0] === 1 && pages[1] === pageCount ? null : pages
   }
 
   let start: number | null = null

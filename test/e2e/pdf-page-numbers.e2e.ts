@@ -376,7 +376,17 @@ describe("TFolio page numbers", () => {
 
     // Default: Automatic (duplex) + Count and show numbers.
     // Sheet 1 = page 1 (`— 1 —`), Sheet 2 = padding blank (`— 2 —`, bottomLeft), Sheet 3 = page 2 (`— 3 —`).
-    await applyPageNumbers()
+    await openPageNumbersDialog()
+    const range = $("[data-testid='page-numbers-range']")
+    await expect(range).toHaveValue("1-4")
+    await range.setValue("2-4")
+    await expect($("[data-testid='page-numbers-apply']")).toBeDisabled()
+    await expect($("[data-testid='page-numbers-dialog'] [data-slot='field-error']")).toHaveText(
+      "A range cannot start or end on an automatic blank page.",
+    )
+    await range.setValue("1-4")
+    await $("[data-testid='page-numbers-apply']").click()
+    await $("[data-testid='page-numbers-dialog']").waitForDisplayed({ reverse: true })
     const blankNumber = viewerBlank.$("[data-testid='padding-page-number']")
     await blankNumber.waitForExist({ timeout: 15_000 })
     await expect(blankNumber).toHaveText("— 2 —")

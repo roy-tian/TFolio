@@ -45,6 +45,22 @@ function draft(overrides: Partial<PageNumbersDraft> = {}): PageNumbersDraft {
 }
 
 describe("parsePageNumbersDraft", () => {
+  it("round-trips a sheet range through the real pages the engine stamps", () => {
+    const padding = [1, 4].map((after) => ({ after, height: 842, width: 595 }))
+    const parse = (range: string) => parsePageNumbersDraft(draft({ range }), 5, padding)
+
+    expect(parse("1-7").config?.range).toBeNull()
+    expect(parse("3").config?.range).toEqual([2, 2])
+    expect(parse("2-5").error).toBe("padding")
+    expect(parse("3-6").error).toBe("padding")
+    expect(parse("6").error).toBe("padding")
+    expect(parse("8").error).toBe("range")
+    const applied = parse("3-7").config!
+    expect(applied.range).toEqual([2, 5])
+    expect(draftFromConfig(applied, 5, padding).range).toBe("3-7")
+    expect(draftFromConfig(config(), 5, padding).range).toBe("1-7")
+  })
+
   it("numbers every page when the range is blank", () => {
     const { config: parsed, error } = parsePageNumbersDraft(draft(), 10)
 
@@ -273,6 +289,14 @@ describe("preferences", () => {
 })
 
 describe("draftFirstPrinted", () => {
+  it("counts preceding padding only when the numbering includes blanks", () => {
+    const padding = [{ after: 1, height: 842, width: 595 }]
+
+    expect(draftFirstPrinted(draft({ range: "2-4" }), padding)).toBe(3)
+    expect(draftFirstPrinted(draft({ range: "3", blankCounted: false }), padding)).toBe(2)
+    expect(draftFirstPrinted(draft({ range: "3", start: "8" }), padding)).toBe(8)
+  })
+
   it("prefers a custom start, then the range's first page, then one", () => {
     expect(draftFirstPrinted(draft())).toBe(1)
     expect(draftFirstPrinted(draft({ range: "4-10" }))).toBe(4)

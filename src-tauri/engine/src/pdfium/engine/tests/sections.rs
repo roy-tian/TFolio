@@ -3,7 +3,7 @@ use zip::ZipArchive;
 
 use super::support::*;
 use super::*;
-use crate::pdfium::archive::ArchiveOptions;
+use crate::pdfium::archive::{ArchiveOptions, ImageFormat};
 use crate::pdfium::compress::CompressionOptions;
 
 /// A window of its own: the file source tests release and evict theirs.
@@ -1019,7 +1019,11 @@ fn a_save_as_pads_a_file_that_would_leave_the_next_on_an_even_page() {
         .expect("PDFium should open the document");
     let ids = read_files(
         engine,
-        vec![write_file(&directory, "added.pdf", banded_pdf(&[60, 100]))],
+        vec![
+            write_file(&directory, "even.pdf", banded_pdf(&[40, 60])),
+            write_file(&directory, "odd.pdf", banded_pdf(&[80, 100, 120])),
+            write_file(&directory, "last.pdf", banded_pdf(&[140])),
+        ],
     );
     let padded = sections::FileOptions {
         smart_padding: true,
@@ -1027,10 +1031,10 @@ fn a_save_as_pads_a_file_that_would_leave_the_next_on_an_even_page() {
 
     let added = engine
         .insert_sources(SCOPE, own.id, &ids, 2, "own.pdf", padded, &HashMap::new())
-        .expect("the file should be added");
+        .expect("the files should be added");
     // The document itself takes no blank page; only what a Save As writes does,
     // which the viewer is told of to show it.
-    assert_eq!(added.num_pages, 3);
+    assert_eq!(added.num_pages, 7);
     assert_eq!(added.file_options, Some(padded));
     assert_eq!(
         added
@@ -1038,7 +1042,7 @@ fn a_save_as_pads_a_file_that_would_leave_the_next_on_an_even_page() {
             .iter()
             .map(|sheet| sheet.after)
             .collect::<Vec<_>>(),
-        vec![1]
+        vec![1, 6]
     );
 
     let written = directory.join("padded.pdf");
@@ -1054,16 +1058,20 @@ fn a_save_as_pads_a_file_that_would_leave_the_next_on_an_even_page() {
         .map(|item| (item.title.clone(), item.page_number))
         .collect();
 
-    assert_eq!(reopened.num_pages, 4);
+    assert_eq!(reopened.num_pages, 9);
     assert_eq!(
         starts,
         vec![
             ("own.pdf".to_string(), Some(1)),
-            ("added.pdf".to_string(), Some(3)),
+            ("even.pdf".to_string(), Some(3)),
+            ("odd.pdf".to_string(), Some(5)),
+            ("last.pdf".to_string(), Some(9)),
         ]
     );
-    // The blank is the back of the own file's leaf, sized as its page is.
-    assert_eq!(rendered_darkness(engine, reopened.id, 2), 0);
+    let blanks: Vec<_> = (1..=reopened.num_pages)
+        .filter(|&page| rendered_darkness(engine, reopened.id, page) == 0)
+        .collect();
+    assert_eq!(blanks, vec![2, 8]);
 
     // Off, the files run on as they stand.
     let unpadded = sections::FileOptions {
@@ -1083,7 +1091,7 @@ fn a_save_as_pads_a_file_that_would_leave_the_next_on_an_even_page() {
             .open_from_path(plain)
             .expect("the unpadded file should open")
             .num_pages,
-        3
+        7
     );
 
     fs::remove_dir_all(directory).ok();
@@ -1190,6 +1198,34 @@ fn own_and_second(engine: &PdfiumEngine, directory: &Path, smart_padding: bool) 
         .insert_sources(SCOPE, own.id, &ids, 4, "own.pdf", options, &HashMap::new())
         .expect("the file should be added");
     own
+}
+
+#[test]
+#[ignore = "requires `bun run pdfium:download`"]
+fn archive_names_keep_the_sheet_numbers_shown_after_a_blank() {
+    let _guard = sections_test_guard();
+    let engine = test_engine();
+    let directory = scratch_directory("sections-archive-names");
+    let own = own_and_second(engine, &directory, true);
+    let images = ArchiveOptions::Images {
+        image_format: ImageFormat::Png,
+        dpi: 72,
+        pages: vec![4],
+    };
+
+    for (options, extension, count) in [(images, "png", 1), (ArchiveOptions::Pages, "pdf", 5)] {
+        let destination = directory.join(format!("{extension}.zip"));
+        assert!(engine
+            .export_archive(own.id, &destination, options, |_, _| {})
+            .unwrap());
+        let mut zip = ZipArchive::new(fs::File::open(destination).unwrap()).unwrap();
+
+        assert_eq!(zip.len(), count);
+        assert!(zip.by_name(&format!("0005.{extension}")).is_ok());
+        assert!(zip.by_name(&format!("0004.{extension}")).is_err());
+    }
+
+    fs::remove_dir_all(directory).ok();
 }
 
 #[test]

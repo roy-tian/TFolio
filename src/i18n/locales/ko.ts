@@ -505,6 +505,7 @@ const ko = {
     stopping: "중지하는 중…",
     remove: "페이지 번호 제거",
     cancel: "취소",
+    errorPadding: "자동으로 추가된 빈 페이지는 범위의 시작이나 끝으로 지정할 수 없습니다.",
     errorRange: "1–{{max}} 사이의 페이지 범위를 입력하세요.",
     errorStart: "1–{{max}} 사이의 시작 번호를 입력하세요.",
   },

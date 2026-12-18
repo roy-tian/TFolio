@@ -506,6 +506,7 @@ const ja = {
     stopping: "中止しています…",
     remove: "ページ番号を削除",
     cancel: "キャンセル",
+    errorPadding: "自動挿入された白紙ページは範囲の先頭や末尾に指定できません。",
     errorRange: "1〜{{max}} のページ範囲を入力してください。",
     errorStart: "1〜{{max}} の開始番号を入力してください。",
   },

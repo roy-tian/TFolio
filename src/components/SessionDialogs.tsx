@@ -8,7 +8,6 @@ type SessionDialogsProps = {
   /** Dialogs mount only in the tab on screen: `open` alone would still run
       their exit animations under a hidden tab, behind the one on display. */
   active: boolean
-  pageCount: number
   pageNumbers: ReturnType<typeof usePageNumbers>
   watermarkPreview: Omit<DocumentWatermarkPreviewProps, "config">
   watermark: ReturnType<typeof useWatermark>
@@ -17,7 +16,6 @@ type SessionDialogsProps = {
 /** The session's modal surfaces: the two owned-layer dialogs. */
 export function SessionDialogs({
   active,
-  pageCount,
   pageNumbers,
   watermarkPreview,
   watermark,
@@ -42,6 +40,7 @@ export function SessionDialogs({
 
       <PageNumbersDialog
         draft={pageNumbers.draft}
+        firstPrinted={pageNumbers.firstPrinted}
         hasPageNumbers={pageNumbers.hasPageNumbers}
         isApplying={pageNumbers.isApplying}
         isStopping={pageNumbers.isStopping}
@@ -51,7 +50,7 @@ export function SessionDialogs({
         onRemove={() => void pageNumbers.remove()}
         onStop={pageNumbers.stop}
         open={active && pageNumbers.open}
-        pageCount={pageCount}
+        pageCount={pageNumbers.sheetCount}
         progress={pageNumbers.progress}
         validationError={pageNumbers.validationError}
       />

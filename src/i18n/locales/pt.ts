@@ -508,6 +508,7 @@ const pt = {
     stopping: "Parando…",
     remove: "Remover números de página",
     cancel: "Cancelar",
+    errorPadding: "O intervalo não pode começar nem terminar em uma página em branco inserida automaticamente.",
     errorRange: "Insira um intervalo de páginas entre 1 e {{max}}.",
     errorStart: "Insira um número inicial entre 1 e {{max}}.",
   },

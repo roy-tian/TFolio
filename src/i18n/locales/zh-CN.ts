@@ -488,6 +488,7 @@ const zhCN = {
     stopping: "正在停止…",
     remove: "移除页码",
     cancel: "取消",
+    errorPadding: "范围的起止页不能是自动补的空白页。",
     errorRange: "请输入 1–{{max}} 范围内的页码区间。",
     errorStart: "请输入 1–{{max}} 范围内的起始页码。",
   },

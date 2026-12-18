@@ -24,6 +24,7 @@ import {
 } from "@/lib/archiveExport"
 import type { PdfDocumentInfo } from "@/lib/pdf"
 import { parsePageRange } from "@/lib/pageRange"
+import { NO_PADDING } from "@/lib/padding"
 
 const FORMAT_OPTIONS: Array<{
   format: ImageFormat
@@ -94,14 +95,15 @@ export function ImageExportDialog({
     document.id,
     "cancel_pdf_archive",
   )
-  const selection = parsePageRange(pagesInput, document.numPages)
+  const padding = document.padding ?? NO_PADDING
+  const selection = parsePageRange(pagesInput, document.numPages, padding)
   const selectionError =
     selection.kind === "invalid"
       ? t("imageExport.pagesInvalid")
       : selection.kind === "beyond"
         ? t("imageExport.pagesBeyond", {
             page: selection.page,
-            total: document.numPages,
+            total: document.numPages + padding.length,
           })
         : undefined
 

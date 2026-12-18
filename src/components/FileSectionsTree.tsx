@@ -61,6 +61,7 @@ import {
 } from "@/lib/outlineFolds"
 import { DRAG_CLICK_WINDOW, dropGapForRow } from "@/lib/pageDrag"
 import { popupNativeContextMenu } from "@/lib/nativeMenu"
+import { sheetNumber, type PaddingSheet } from "@/lib/padding"
 import { fileRuns, type FileRun } from "@/lib/pageSections"
 import type { PdfPageInfo, PdfSection } from "@/lib/pdf"
 import { isMacOS } from "@/lib/platform"
@@ -98,6 +99,7 @@ type FileSectionsTreeProps = {
   onRemove: (sectionId: number) => void
   onRename: (sectionId: number, title: string) => void
   onRenameBookmark: (sectionId: number, path: number[], title: string, previous: string) => void
+  padding: readonly PaddingSheet[]
   pages: PdfPageInfo[]
   ref?: Ref<FileSectionsTreeHandle>
   sections: PdfSection[]
@@ -149,6 +151,7 @@ export function FileSectionsTree({
   onRemove,
   onRename,
   onRenameBookmark,
+  padding,
   pages,
   ref,
   sections,
@@ -349,7 +352,11 @@ export function FileSectionsTree({
                   bookmarksActive={bookmarksActive}
                   busy={busy}
                   canPaste={canPaste}
-                  draft={run.leads && draft?.sectionId === section.id ? draft : null}
+                  draft={
+                    run.leads && draft?.sectionId === section.id
+                      ? { path: draft.path, pageNumber: sheetNumber(draft.pageNumber, padding) }
+                      : null
+                  }
                   dragging={drag !== null}
                   editing={editing === rowKey}
                   editingKey={editing}

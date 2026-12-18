@@ -248,11 +248,13 @@ export function CarriedHoles({
     and on it the way to save without such pages.
     No flip key, so a drop counts it no cell. */
 export function PaddingCell({
+  caption,
   label,
   onDismiss,
   rotation,
   sheet,
 }: {
+  caption: number
   label: string
   onDismiss: () => void
   rotation: number
@@ -278,7 +280,12 @@ export function PaddingCell({
           </div>
         </HintTooltip>
       </div>
-      <span style={{ height: THUMBNAIL_CAPTION_HEIGHT }} />
+      <span
+        className="flex items-end font-mono text-xs text-muted-foreground tabular-nums"
+        style={{ height: THUMBNAIL_CAPTION_HEIGHT }}
+      >
+        {caption}
+      </span>
     </li>
   )
 }

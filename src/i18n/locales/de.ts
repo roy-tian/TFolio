@@ -508,6 +508,7 @@ const de = {
     stopping: "Wird gestoppt…",
     remove: "Seitenzahlen entfernen",
     cancel: "Abbrechen",
+    errorPadding: "Der Bereich darf nicht auf einer automatisch eingefügten Leerseite beginnen oder enden.",
     errorRange: "Geben Sie einen Seitenbereich zwischen 1 und {{max}} ein.",
     errorStart: "Geben Sie eine Startzahl zwischen 1 und {{max}} ein.",
   },

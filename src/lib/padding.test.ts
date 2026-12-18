@@ -3,13 +3,32 @@ import { describe, expect, test } from "bun:test"
 import {
   paddingAroundDropped,
   paddingPositions,
+  pageAtSheet,
   samePadding,
   samePaddingWithNumbers,
+  sheetNumber,
   sheetSpreads,
   sheetsOf,
   spreadPagesOf,
   spreadTurnTarget,
 } from "./padding"
+
+describe("preview page numbers", () => {
+  // Files of 1, 2, 3 and 1 pages. Only the first and third need a blank.
+  const padding = [1, 6].map((after) => ({ after, height: 842, width: 595 }))
+
+  test("counts every preceding blank and maps typed numbers back to real pages", () => {
+    const pages = [1, 2, 3, 4, 5, 6, 7]
+    const numbers = pages.map((page) => sheetNumber(page, padding))
+
+    expect(numbers).toEqual([1, 3, 4, 5, 6, 7, 9])
+    expect(numbers.map((number) => pageAtSheet(number, padding))).toEqual(pages)
+    expect(pageAtSheet(2, padding)).toBe(2)
+    expect(pageAtSheet(8, padding)).toBe(7)
+    expect(sheetNumber(4, [])).toBe(4)
+    expect(pageAtSheet(4, [])).toBe(4)
+  })
+})
 
 describe("sheets and spreads", () => {
   // Three pages of one file, then two of the next: a blank closes the first.
