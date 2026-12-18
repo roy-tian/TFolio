@@ -90,7 +90,9 @@ export function PagePeek({
       const x = from.left + from.width / 2 - to.left - to.width / 2
       const y = from.top + from.height / 2 - to.top - to.height / 2
       const transform = `translate(${x}px, ${y}px) scale(${from.width / to.width})`
-      const timing = { duration: 180, easing: "ease-out" }
+      // Hold the first frame after reversing until React unmounts the dialog.
+      // Otherwise the full-size preview can flash back into view.
+      const timing = { duration: 180, easing: "ease-out", fill: "backwards" } as const
 
       animations.current = [
         paper.animate([{ transform }, { transform: "none" }], timing),
