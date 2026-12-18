@@ -505,6 +505,7 @@ const en = {
     stopping: "Stopping…",
     remove: "Remove page numbers",
     cancel: "Cancel",
+    errorPadding: "A range cannot start or end on an automatic blank page.",
     errorRange: "Enter a page range within 1–{{max}}.",
     errorStart: "Enter a start number within 1–{{max}}.",
   },

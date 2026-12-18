@@ -41,10 +41,11 @@ type IndexedSearchMatch = {
 
 type PdfPageProps = {
   activeSearchIndex: number | null
+  caption: number
   documentId: number
   /** Live and released rectangles awaiting this page's pixels: its own only. */
   drafts: RectDraft[]
-  label: string
+  pageLabel: (caption: number) => string
   /** Written notes awaiting this page's pixels: its own only. */
   notes: HeldNote[]
   onPagePaint: (pageNumber: number, renderEpoch: number) => void
@@ -63,6 +64,7 @@ type PdfPageProps = {
 
 type PdfPageSurfaceProps = {
   activeSearchIndex: number | null
+  caption: number
   documentId: number
   drafts: RectDraft[]
   notes: HeldNote[]
@@ -85,6 +87,7 @@ type PdfPageSurfaceProps = {
     store, extracted text, and annotation preview instead of retaining them. */
 const PdfPageSurface = memo(function PdfPageSurface({
   activeSearchIndex,
+  caption,
   documentId,
   drafts,
   notes,
@@ -372,7 +375,7 @@ const PdfPageSurface = memo(function PdfPageSurface({
         <div className="absolute inset-0 grid place-items-center bg-white p-6 text-center text-sm text-zinc-500">
           <span className="flex flex-col items-center gap-2">
             <TriangleAlert className="size-5" />
-            {t("viewer.pageError", { pageNumber })}
+            {t("viewer.pageError", { pageNumber: caption })}
           </span>
         </div>
       ) : null}
@@ -392,9 +395,10 @@ const PdfPageSurface = memo(function PdfPageSurface({
 
 export const PdfPage = memo(function PdfPage({
   activeSearchIndex,
+  caption,
   documentId,
   drafts,
-  label,
+  pageLabel,
   notes,
   onPagePaint,
   page,
@@ -428,7 +432,7 @@ export const PdfPage = memo(function PdfPage({
 
   return (
     <div
-      aria-label={label}
+      aria-label={pageLabel(caption)}
       className="relative shrink-0 scroll-mt-5 overflow-hidden bg-white shadow-md ring-1 ring-black/10"
       data-page-number={pageNumber}
       data-rotation={rotation}
@@ -449,6 +453,7 @@ export const PdfPage = memo(function PdfPage({
         >
           <PdfPageSurface
             activeSearchIndex={activeSearchIndex}
+            caption={caption}
             documentId={documentId}
             drafts={drafts}
             notes={notes}

@@ -6,6 +6,7 @@ import { WatermarkPreview } from "@/components/WatermarkPreview"
 import { Button } from "@/components/ui/button"
 import { usePageBitmap } from "@/hooks/usePageBitmap"
 import type { RenderEpochs } from "@/lib/annotations"
+import { NO_PADDING, sheetNumber } from "@/lib/padding"
 import {
   MAX_THUMBNAIL_RENDER_WIDTH,
   type PdfDocumentInfo,
@@ -14,11 +15,13 @@ import {
 import type { WatermarkConfig } from "@/lib/watermark"
 
 function PageThumbnail({
+  caption,
   documentId,
   page,
   pageNumber,
   renderEpoch,
 }: {
+  caption: number
   documentId: number
   page: PdfPageInfo
   pageNumber: number
@@ -44,7 +47,7 @@ function PageThumbnail({
   return (
     <>
       <canvas
-        aria-label={t("viewer.pageLabel", { pageNumber })}
+        aria-label={t("viewer.pageLabel", { pageNumber: caption })}
         className="absolute inset-0 size-full"
         data-testid="watermark-thumbnail"
         data-ready={hasRendered}
@@ -57,7 +60,7 @@ function PageThumbnail({
           role="alert"
         >
           <TriangleAlert
-            aria-label={t("viewer.pageError", { pageNumber })}
+            aria-label={t("viewer.pageError", { pageNumber: caption })}
             className="size-5"
           />
         </div>
@@ -93,6 +96,8 @@ export function DocumentWatermarkPreview({
   const [selectedPage, setSelectedPage] = useState(initialPage)
   const pageNumber = Math.max(1, Math.min(selectedPage, document.pages.length))
   const page = document.pages[pageNumber - 1]
+  const padding = document.padding ?? NO_PADDING
+  const caption = sheetNumber(pageNumber, padding)
 
   if (!page) {
     return null
@@ -115,6 +120,7 @@ export function DocumentWatermarkPreview({
           {/* Remount for each page so an in-flight render cannot paint the
               previous page beneath the new page's watermark geometry. */}
           <PageThumbnail
+            caption={caption}
             documentId={document.id}
             key={`${document.id}:${pageNumber}`}
             page={page}
@@ -160,8 +166,8 @@ export function DocumentWatermarkPreview({
         data-testid="watermark-page-number"
       >
         {t("watermark.previewPage", {
-          page: pageNumber,
-          total: document.pages.length,
+          page: caption,
+          total: document.pages.length + padding.length,
         })}
       </p>
     </div>

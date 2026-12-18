@@ -27,8 +27,10 @@ import { OverlayScrollbars } from "@/components/OverlayScrollbars"
 import { FileSectionsTree, type FileSectionsTreeHandle } from "@/components/FileSectionsTree"
 import {
   NO_PADDING,
+  pageAtSheet,
   samePadding,
   samePaddingWithNumbers,
+  sheetNumber,
   sheetSpreads,
   sheetsOf,
   spreadPagesOf,
@@ -792,10 +794,10 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
           notice.raise(taken.mode === "cut" ? "pagesCut" : "pagesCopied", {
             values: {
               count: taken.pages.length,
-              pages: formatPageRanges(taken.pages),
+              pages: formatPageRanges(taken.pages.map((page) => sheetNumber(page, padding))),
             },
           }),
-        [notice],
+        [notice, padding],
       ),
       selectedPages: thumbnailSelection.selectedPages,
       shown: active && thumbnailsShown,
@@ -1042,6 +1044,15 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
         () => documentRef.current?.numPages ?? openedDocument.numPages,
         [openedDocument.numPages],
       ),
+      isSheetLayoutCurrent: useCallback(() => {
+        const live = documentRef.current
+
+        return (
+          live?.id === pdfDocument.id &&
+          live.numPages === pdfDocument.numPages &&
+          samePadding(live.padding ?? NO_PADDING, padding)
+        )
+      }, [padding, pdfDocument.id, pdfDocument.numPages]),
       initial: movedSeed && { history: movedSeed.history, marks: movedSeed.marks },
       onAnnotateError: useCallback(
         (error?: unknown, command?: AnnotationCommand) => {
@@ -1568,11 +1579,12 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
           if (landed === true) {
             const added = read.filter((info) => info.id !== undefined)
             const pages = added.reduce((total, info) => total + info.pages.length, 0)
+            const at = sheetNumber(first, documentRef.current?.padding ?? NO_PADDING)
 
             if (asFiles) {
-              notice.raise("filesAdded", { values: { at: first, count: added.length } })
+              notice.raise("filesAdded", { values: { at, count: added.length } })
             } else {
-              notice.raise("filesInsertedPages", { values: { at: first, count: pages } })
+              notice.raise("filesInsertedPages", { values: { at, count: pages } })
             }
             showLanded(Array.from({ length: pages }, (_, offset) => first + offset))
           }
@@ -1773,6 +1785,7 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
       onCancel: annotations.cancelOperation,
       onSet: annotations.setPageNumbers,
       pageCount: pdfDocument.numPages,
+      padding,
     })
     // Named apart from the hooks so the window's keys and the toolbar's buttons
     // open the one dialog; both openers are stable.
@@ -2827,11 +2840,8 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
         return
       }
 
-      const pageNumber = Math.min(
-        pdfDocument.numPages,
-        Math.max(1, requestedPage),
-      )
-      scrollToPage(pageNumber)
+      const sheet = Math.min(pdfDocument.numPages + padding.length, Math.max(1, requestedPage))
+      scrollToPage(pageAtSheet(sheet, padding))
     }
 
     // A press goes to its page and lets an overlay sidebar go; a key stays,
@@ -3028,6 +3038,7 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
               }
               followLanding={sidebarPanel === "thumbnails"}
               onClick={() => void chooseFiles()}
+              padding={padding}
             />
           }
           switcher={<SidebarPanelSwitch panel={sidebarPanel} thumbnailsApply={!gridShown} />}
@@ -3054,6 +3065,7 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
               onRenameBookmark={(sectionId, path, title, previous) =>
                 renameBookmark(path, title, previous, sectionId)
               }
+              padding={padding}
               pages={pdfDocument.pages}
               ref={filesTreeRef}
               sections={sections}
@@ -3088,6 +3100,7 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
         {imageExportOpen ? (
           <ImageExportDialog
             document={pdfDocument}
+            editPending={annotations.isBusy}
             hidden={!active}
             suggestedName={exportBaseName}
             onExport={annotations.exportArchive}
@@ -3257,6 +3270,7 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
                 count: pdfDocument.numPages,
                 current: currentPage,
                 onSubmit: submitPageNumber,
+                padding,
               }}
               viewMode={viewMode}
               zoom={zoom}
@@ -3284,7 +3298,7 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
 
         <SessionDialogs
           active={active}
-          pageCount={pdfDocument.numPages}
+          editPending={annotations.isBusy}
           pageNumbers={pageNumbers}
           watermarkPreview={{
             document: pdfDocument,

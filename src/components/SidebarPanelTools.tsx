@@ -10,6 +10,7 @@ import {
   useSidebarDrop,
   useSidebarFileDropLanding,
 } from "@/hooks/useSidebarDrop"
+import { sheetNumber, type PaddingSheet } from "@/lib/padding"
 import { cn } from "@/lib/utils"
 
 export type FoldAll = {
@@ -105,12 +106,14 @@ export function AddFilesButton({
   dropLabel,
   followLanding = false,
   onClick,
+  padding,
 }: {
   dropLabel: string
   /** Follow the live drop target over the sidebar's thumbnails to distinguish
       adding as separate file(s) from inserting pages into one file. */
   followLanding?: boolean
   onClick: () => void
+  padding: readonly PaddingSheet[]
 }) {
   const { t } = useTranslation()
   const drop = useSidebarDrop()
@@ -120,7 +123,7 @@ export function AddFilesButton({
     followLanding && drop === "over" && landing
       ? landing.asFiles
         ? t("sidebar.dropAsFile", { count: draggedCount || 1 })
-        : t("sidebar.dropInsertPages", { page: landing.at + 1 })
+        : t("sidebar.dropInsertPages", { page: sheetNumber(landing.at + 1, padding) })
       : dropLabel
 
   return (

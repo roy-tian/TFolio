@@ -15,6 +15,7 @@ import {
 } from "@/lib/pdf"
 
 type PagePeekProps = {
+  caption: number
   documentId: number
   onDismiss: () => void
   page: PdfPageInfo
@@ -28,6 +29,7 @@ function fitWidth(page: PdfPageInfo) {
 }
 
 export function PagePeek({
+  caption,
   documentId,
   onDismiss,
   page,
@@ -90,7 +92,9 @@ export function PagePeek({
       const x = from.left + from.width / 2 - to.left - to.width / 2
       const y = from.top + from.height / 2 - to.top - to.height / 2
       const transform = `translate(${x}px, ${y}px) scale(${from.width / to.width})`
-      const timing = { duration: 180, easing: "ease-out" }
+      // Hold the first frame after reversing until React unmounts the dialog.
+      // Otherwise the full-size preview can flash back into view.
+      const timing = { duration: 180, easing: "ease-out", fill: "backwards" } as const
 
       animations.current = [
         paper.animate([{ transform }, { transform: "none" }], timing),
@@ -128,7 +132,7 @@ export function PagePeek({
 
   return createPortal(
     <dialog
-      aria-label={t("viewer.pagePeek", { pageNumber })}
+      aria-label={t("viewer.pagePeek", { pageNumber: caption })}
       className="fixed inset-0 m-0 size-full max-h-none max-w-none cursor-zoom-out overflow-hidden border-0 bg-black/35 p-0 outline-none backdrop:bg-transparent open:grid open:place-items-center"
       data-slot="page-peek"
       onCancel={(event) => {
@@ -159,7 +163,7 @@ export function PagePeek({
         />
         {renderFailed ? (
           <span className="absolute inset-0 grid place-items-center text-destructive" role="alert">
-            <TriangleAlert aria-label={t("viewer.pageError", { pageNumber })} />
+            <TriangleAlert aria-label={t("viewer.pageError", { pageNumber: caption })} />
           </span>
         ) : !hasRendered && !source.querySelector("canvas[data-rendered='true']") ? (
           <LoaderCircle className="absolute inset-0 m-auto animate-spin text-zinc-400" />

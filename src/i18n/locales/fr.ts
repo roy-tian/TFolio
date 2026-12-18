@@ -507,6 +507,7 @@ const fr = {
     stopping: "Arrêt…",
     remove: "Supprimer les numéros de page",
     cancel: "Annuler",
+    errorPadding: "La plage ne peut ni commencer ni se terminer sur une page blanche ajoutée automatiquement.",
     errorRange: "Saisissez une plage de pages comprise entre 1 et {{max}}.",
     errorStart: "Saisissez un numéro de départ compris entre 1 et {{max}}.",
   },

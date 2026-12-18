@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button"
 import type { CurrentPage } from "@/hooks/useCurrentPage"
 import type { GridSize } from "@/hooks/useGridSize"
 import type { useZoom } from "@/hooks/useZoom"
+import type { PaddingSheet } from "@/lib/padding"
 import type { ViewMode } from "@/lib/viewMode"
 
 type ViewerControlsProps = {
@@ -26,6 +27,7 @@ type ViewerControlsProps = {
     count: number
     current: CurrentPage
     onSubmit: (value: string) => void
+    padding: readonly PaddingSheet[]
   }
   viewMode: ViewMode
   zoom: ReturnType<typeof useZoom>
@@ -55,6 +57,7 @@ export function ViewerControls({
         <PageStatus
           currentPage={page.current}
           onSubmit={page.onSubmit}
+          padding={page.padding}
           pageCount={page.count}
         />
       }

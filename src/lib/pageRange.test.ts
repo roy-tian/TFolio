@@ -3,6 +3,17 @@ import { describe, expect, test } from "bun:test"
 import { parsePageRange } from "@/lib/pageRange"
 
 describe("parsePageRange", () => {
+  test("selects images by sheet number without exporting a neighbour for a blank", () => {
+    const padding = [1, 4].map((after) => ({ after, height: 842, width: 595 }))
+    const parse = (range: string) => parsePageRange(range, 5, padding)
+
+    expect(parse("3,7")).toEqual({ kind: "pages", pages: [2, 5] })
+    expect(parse("1-7")).toEqual({ kind: "pages", pages: [1, 2, 3, 4, 5] })
+    expect(parse("2-6")).toEqual({ kind: "pages", pages: [2, 3, 4] })
+    expect(parse("6")).toEqual({ kind: "invalid" })
+    expect(parse("8")).toEqual({ kind: "beyond", page: 8 })
+  })
+
   test("blank input selects every page", () => {
     expect(parsePageRange("", 5)).toEqual({ kind: "all" })
     expect(parsePageRange("  ", 5)).toEqual({ kind: "all" })

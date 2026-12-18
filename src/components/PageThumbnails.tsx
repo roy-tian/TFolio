@@ -82,7 +82,7 @@ import {
 } from "@/lib/pageDrag"
 import { flowItems } from "@/lib/pageFlow"
 import type { ParkedPreviews } from "@/lib/parkedPreviews"
-import { paddingAroundDropped, paddingPositions, type PaddingSheet } from "@/lib/padding"
+import { paddingAroundDropped, paddingPositions, sheetNumber, type PaddingSheet } from "@/lib/padding"
 import { fileRuns, isFileBoundary, landingInFile, pagesOfSection } from "@/lib/pageSections"
 import { dimensionsForRotation, type FileOptions, type PdfPageInfo, type PdfSection } from "@/lib/pdf"
 import { isMacOS } from "@/lib/platform"
@@ -1519,7 +1519,11 @@ export const PageThumbnails = forwardRef<PageThumbnailsHandle, PageThumbnailsPro
           }
         }}
         severalFiles={sections.length > 1}
-        targets={{ count: selectedPages.size, first: lowestPage(selectedPages), of: numPages }}
+        targets={{
+          count: selectedPages.size,
+          first: sheetNumber(lowestPage(selectedPages), padding),
+          of: numPages,
+        }}
       />
       <div className="relative min-h-0 flex-1" data-sidebar-drop-list>
         <ContextMenu
@@ -1827,6 +1831,7 @@ export const PageThumbnails = forwardRef<PageThumbnailsHandle, PageThumbnailsPro
               >
                 {/* Flat, so each preview keeps its key among the column's rows. */}
                 {(() => {
+                  let extraSheets = 0
                   let col = 0
                   let prevHeight = 0
                   let prevReach = 0
@@ -1850,6 +1855,11 @@ export const PageThumbnails = forwardRef<PageThumbnailsHandle, PageThumbnailsPro
 
                   return [...items, null].flatMap((item) => {
                     const index = item?.index ?? order.length
+
+                    if (index === incomingAt) {
+                      extraSheets += incoming!.carried.pages.length + (blankAfterCarried ? 1 : 0)
+                    }
+
                     const holesHere =
                       index === incomingAt ? (
                         <CarriedHoles
@@ -1862,6 +1872,7 @@ export const PageThumbnails = forwardRef<PageThumbnailsHandle, PageThumbnailsPro
                     const blankAfterHoles =
                       index === incomingAt && blankAfterCarried ? (
                         <PaddingCell
+                          caption={index + extraSheets}
                           key={`padding-${CARRY_KEY}`}
                           label={t("sidebar.paddingPage")}
                           onDismiss={dismissPadding}
@@ -1877,6 +1888,11 @@ export const PageThumbnails = forwardRef<PageThumbnailsHandle, PageThumbnailsPro
                     // A folded file's pages, and the blanks among them, stand
                     // under its name alone.
                     if (item.kind === "bar") {
+                      // A fold hides the file's sheets without renumbering the next file.
+                      if (blanks.has(item.pages[item.pages.length - 1]!)) {
+                        extraSheets += 1
+                      }
+
                       resetRow()
                       return [
                         holesHere,
@@ -1888,10 +1904,7 @@ export const PageThumbnails = forwardRef<PageThumbnailsHandle, PageThumbnailsPro
                     const { pageNumber } = item
                     const page = pages[pageNumber - 1]!
                     const key = keyOf(pageNumber)
-                    const carriedAhead =
-                      incomingAt !== null && index >= incomingAt
-                        ? incoming!.carried.pages.length
-                        : 0
+                    const caption = index + 1 + extraSheets
                     const heading =
                       item.heads === undefined ? null : fileHeading(item.heads, pageNumber)
                     // Pages carried in that would join this file stand under its
@@ -1925,6 +1938,7 @@ export const PageThumbnails = forwardRef<PageThumbnailsHandle, PageThumbnailsPro
                     const blank = blanks.get(pageNumber)
 
                     if (blank) {
+                      extraSheets += 1
                       advance(blank.width, blank.height)
                     }
 
@@ -1935,9 +1949,7 @@ export const PageThumbnails = forwardRef<PageThumbnailsHandle, PageThumbnailsPro
                       under ? null : heading,
                       <PageCell
                         afterHeading={heading !== null && !under}
-                        // Where the page stands in a drag's preview, as it will once
-                        // the pages land.
-                        caption={index + 1 + carriedAhead}
+                        caption={caption}
                         // A document keeps one page; the backend refuses a delete of them all.
                         deleteDisabled={numPages <= 1}
                         documentId={documentId}
@@ -1950,7 +1962,7 @@ export const PageThumbnails = forwardRef<PageThumbnailsHandle, PageThumbnailsPro
                         isLast={pageNumber === numPages}
                         isSelected={selectedPages.has(pageNumber)}
                         key={key}
-                        label={pageLabel(pageNumber)}
+                        label={pageLabel(caption)}
                         leadHeight={leadHeight}
                         leadReach={leadReach}
                         onAction={act}
@@ -1967,6 +1979,7 @@ export const PageThumbnails = forwardRef<PageThumbnailsHandle, PageThumbnailsPro
                       />,
                       blank ? (
                         <PaddingCell
+                          caption={caption + 1}
                           key={`padding-${key}`}
                           label={t("sidebar.paddingPage")}
                           onDismiss={dismissPadding}
@@ -2058,7 +2071,7 @@ export const PageThumbnails = forwardRef<PageThumbnailsHandle, PageThumbnailsPro
               : fileDrop === "over" && fileLanding
                 ? fileLanding.asFiles
                   ? t("sidebar.dropAsFile", { count: draggedFileCount || 1 })
-                  : t("sidebar.dropInsertPages", { page: fileLanding.at + 1 })
+                  : t("sidebar.dropInsertPages", { page: sheetNumber(fileLanding.at + 1, padding) })
                 : t("sidebar.dropFiles")
           }
           slot={fileLanding?.slot ?? null}
@@ -2066,6 +2079,7 @@ export const PageThumbnails = forwardRef<PageThumbnailsHandle, PageThumbnailsPro
       </div>
       {peek && peek.pages === pages && active ? (
         <PagePeek
+          caption={sheetNumber(peek.pageNumber, padding)}
           documentId={documentId}
           onDismiss={() => setPeek(null)}
           page={pages[peek.pageNumber - 1]!}

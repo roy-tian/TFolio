@@ -507,6 +507,7 @@ const es = {
     stopping: "Deteniendo…",
     remove: "Quitar números de página",
     cancel: "Cancelar",
+    errorPadding: "El intervalo no puede empezar ni terminar en una página en blanco añadida automáticamente.",
     errorRange: "Escribe un intervalo de páginas entre 1 y {{max}}.",
     errorStart: "Escribe un número inicial entre 1 y {{max}}.",
   },

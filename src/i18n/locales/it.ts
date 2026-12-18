@@ -506,6 +506,7 @@ const it = {
     stopping: "Interruzione…",
     remove: "Rimuovi numeri di pagina",
     cancel: "Annulla",
+    errorPadding: "L’intervallo non può iniziare o finire con una pagina vuota aggiunta automaticamente.",
     errorRange: "Inserisci un intervallo di pagine compreso tra 1 e {{max}}.",
     errorStart: "Inserisci un numero iniziale compreso tra 1 e {{max}}.",
   },

@@ -24,7 +24,6 @@ import {
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import {
   clampPageNumbersStart,
-  draftFirstPrinted,
   draftPlacement,
   draftWithPlacement,
   isPlacement,
@@ -113,6 +112,7 @@ function SettingLabel({
 type PageNumbersSettingsProps = {
   className?: string
   draft: PageNumbersDraft
+  firstPrinted: number
   /** Prefix for the field ids, so two of these can share a page. */
   idPrefix?: string
   onDraftChange: (draft: PageNumbersDraft) => void
@@ -125,6 +125,7 @@ type PageNumbersSettingsProps = {
 export function PageNumbersSettings({
   className,
   draft,
+  firstPrinted,
   idPrefix = "page-numbers",
   onDraftChange,
   pageCount,
@@ -133,6 +134,7 @@ export function PageNumbersSettings({
 }: PageNumbersSettingsProps) {
   const { t } = useTranslation()
   const about = t("pageNumbers.about")
+  const rangeInvalid = validationError === "range" || validationError === "padding"
   const maxStart = maxPageNumbersStart()
   const positionId = `${idPrefix}-position-label`
   const rangeId = `${idPrefix}-range`
@@ -164,7 +166,7 @@ export function PageNumbersSettings({
             odd: t("pageNumbers.previewOdd"),
           }}
           placement={draftPlacement(draft)}
-          printed={draftFirstPrinted(draft)}
+          printed={firstPrinted}
         />
       </Field>
 
@@ -221,7 +223,7 @@ export function PageNumbersSettings({
           </Field>
 
           <div className="grid grid-cols-2 gap-4">
-            <Field className="min-w-0" data-invalid={validationError === "range"}>
+            <Field className="min-w-0" data-invalid={rangeInvalid}>
               <SettingLabel
                 about={about}
                 hint={t("pageNumbers.rangeHint")}
@@ -231,7 +233,7 @@ export function PageNumbersSettings({
                 {t("pageNumbers.range")}
               </SettingLabel>
               <Input
-                aria-invalid={validationError === "range"}
+                aria-invalid={rangeInvalid}
                 className="min-w-0"
                 data-testid="page-numbers-range"
                 id={rangeId}
@@ -241,9 +243,11 @@ export function PageNumbersSettings({
                 placeholder={`1-${pageCount}`}
                 value={draft.range}
               />
-              {validationError === "range" ? (
+              {rangeInvalid ? (
                 <FieldError>
-                  {t("pageNumbers.errorRange", { max: pageCount })}
+                  {validationError === "padding"
+                    ? t("pageNumbers.errorPadding")
+                    : t("pageNumbers.errorRange", { max: pageCount })}
                 </FieldError>
               ) : null}
             </Field>

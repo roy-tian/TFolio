@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next"
 import { OperationProgress } from "@/components/OperationProgress"
 import { OverlayScrollbars } from "@/components/OverlayScrollbars"
 import { PageNumbersSettings } from "@/components/PageNumbersSettings"
+import { ToolbarTooltip } from "@/components/ToolbarTooltip"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -23,6 +24,8 @@ import type { PdfProgress } from "@/lib/progress"
 
 type PageNumbersDialogProps = {
   draft: PageNumbersDraft
+  editPending: boolean
+  firstPrinted: number
   hasPageNumbers: boolean
   isApplying: boolean
   isStopping: boolean
@@ -39,6 +42,8 @@ type PageNumbersDialogProps = {
 
 export function PageNumbersDialog({
   draft,
+  editPending,
+  firstPrinted,
   hasPageNumbers,
   isApplying,
   isStopping,
@@ -100,6 +105,7 @@ export function PageNumbersDialog({
             <PageNumbersSettings
               className="overlay-scroll-viewport min-h-0 flex-1 overflow-y-auto p-5"
               draft={draft}
+              firstPrinted={firstPrinted}
               onDraftChange={onDraftChange}
               pageCount={pageCount}
               ref={bodyRef}
@@ -125,14 +131,16 @@ export function PageNumbersDialog({
             <DialogClose render={<Button disabled={isApplying} variant="outline" />}>
               {t("pageNumbers.cancel")}
             </DialogClose>
-            <Button
-              data-testid="page-numbers-apply"
-              disabled={isApplying || validationError !== null}
-              onClick={onApply}
-              type="button"
-            >
-              {hasPageNumbers ? t("pageNumbers.replace") : t("pageNumbers.apply")}
-            </Button>
+            <ToolbarTooltip disabled={!editPending || isApplying} label={t("annotate.historyBusy")}>
+              <Button
+                data-testid="page-numbers-apply"
+                disabled={editPending || isApplying || validationError !== null}
+                onClick={onApply}
+                type="button"
+              >
+                {hasPageNumbers ? t("pageNumbers.replace") : t("pageNumbers.apply")}
+              </Button>
+            </ToolbarTooltip>
           </div>
         </DialogFooter>
       </DialogContent>

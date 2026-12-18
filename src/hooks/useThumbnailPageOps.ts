@@ -3,6 +3,7 @@ import type { useAnnotations } from "@/hooks/useAnnotations"
 import type { usePageClipboard } from "@/hooks/usePageClipboard"
 import type { useThumbnailSelection } from "@/hooks/useThumbnailSelection"
 import type { CarriedPages } from "@/lib/pageCarry"
+import { NO_PADDING, sheetNumber } from "@/lib/padding"
 import type { PdfDocumentInfo, PdfPageInfo } from "@/lib/pdf"
 import { pagesToRotate } from "@/lib/pageRotation"
 import { workspaceOwner } from "@/lib/notices"
@@ -150,6 +151,9 @@ export function useThumbnailPageOps({
 
     const joins = section ?? sectionAt(pdfDocument.pages, index)
     const { foreign } = pageClipboard
+    const at = index <= pdfDocument.numPages
+      ? sheetNumber(index, pdfDocument.padding ?? NO_PADDING)
+      : undefined
 
     if (foreign) {
       if (!canTakeCarriedPages() || index < 1 || index > pdfDocument.numPages + 1) {
@@ -168,7 +172,6 @@ export function useThumbnailPageOps({
       }
 
       const count = foreign.pages.length
-      const at = index <= pdfDocument.numPages ? index : undefined
       let kept = false
 
       void annotations
@@ -229,7 +232,6 @@ export function useThumbnailPageOps({
     }
 
     const count = plan.pages.length
-    const at = index <= pdfDocument.numPages ? index : undefined
 
     // Said once the edit has landed rather than when it was asked for: a
     // refusal has its own notice, and two would be one too many.

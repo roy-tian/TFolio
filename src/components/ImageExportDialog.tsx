@@ -2,6 +2,7 @@ import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { OperationProgress } from "@/components/OperationProgress"
+import { ToolbarTooltip } from "@/components/ToolbarTooltip"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -24,6 +25,7 @@ import {
 } from "@/lib/archiveExport"
 import type { PdfDocumentInfo } from "@/lib/pdf"
 import { parsePageRange } from "@/lib/pageRange"
+import { NO_PADDING } from "@/lib/padding"
 
 const FORMAT_OPTIONS: Array<{
   format: ImageFormat
@@ -71,6 +73,7 @@ const DEFAULT_IMAGE_DPI =
 
 type ImageExportDialogProps = {
   document: PdfDocumentInfo
+  editPending: boolean
   /** Its tab is not the one showing: out of sight, with its state kept. */
   hidden?: boolean
   suggestedName: string
@@ -80,6 +83,7 @@ type ImageExportDialogProps = {
 
 export function ImageExportDialog({
   document,
+  editPending,
   hidden = false,
   suggestedName,
   onExport,
@@ -94,14 +98,15 @@ export function ImageExportDialog({
     document.id,
     "cancel_pdf_archive",
   )
-  const selection = parsePageRange(pagesInput, document.numPages)
+  const padding = document.padding ?? NO_PADDING
+  const selection = parsePageRange(pagesInput, document.numPages, padding)
   const selectionError =
     selection.kind === "invalid"
       ? t("imageExport.pagesInvalid")
       : selection.kind === "beyond"
         ? t("imageExport.pagesBeyond", {
             page: selection.page,
-            total: document.numPages,
+            total: document.numPages + padding.length,
           })
         : undefined
 
@@ -255,13 +260,15 @@ export function ImageExportDialog({
                   : "imageExport.cancel",
             )}
           </Button>
-          <Button
-            disabled={busy || selectionError !== undefined}
-            onClick={() => void start()}
-            data-testid="image-export-start"
-          >
-            {t("imageExport.save")}
-          </Button>
+          <ToolbarTooltip disabled={!editPending || busy} label={t("annotate.historyBusy")}>
+            <Button
+              disabled={editPending || busy || selectionError !== undefined}
+              onClick={() => void start()}
+              data-testid="image-export-start"
+            >
+              {t("imageExport.save")}
+            </Button>
+          </ToolbarTooltip>
         </DialogFooter>
       </DialogContent>
     </Dialog>

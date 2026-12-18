@@ -306,7 +306,23 @@ describe("TFolio page grid", () => {
     )
     await browser.saveScreenshot("artifacts/e2e/page-peek.png")
     await browser.keys("Delete")
-    await $(`${peek} canvas[data-rendered]`).click()
+    // Sample the end of the fade before React removes the dialog. A return
+    // to its normal opacity here flashes the full preview over the grid.
+    const opacity = await browser.execute(async (selector: string) => {
+      const dialog = document.querySelector<HTMLDialogElement>(selector)!
+      dialog.querySelector<HTMLCanvasElement>("canvas[data-rendered]")!.click()
+      // WebKit can take more than one frame to expose the reversed fade.
+      while (dialog.open) {
+        await new Promise(requestAnimationFrame)
+        const fade = dialog.getAnimations().find((animation) => animation.playbackRate < 0)
+        if (fade && !fade.pending) {
+          await fade.finished
+          return dialog.open ? Number(getComputedStyle(dialog).opacity) : 0
+        }
+      }
+      return 0
+    }, peek)
+    expect(opacity).toBe(0)
     await $(peek).waitForExist({ reverse: true })
     expect(await pageCount(grid)).toBe(24)
     expect(await selectedThumbs()).toEqual(chosen)

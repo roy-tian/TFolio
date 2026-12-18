@@ -215,7 +215,7 @@ export function PdfThumbnail({
           Otherwise the caption speaks: hundreds of tooltips would slow every
           long document. */}
       <HintTooltip
-        label={renderFailed ? t("viewer.pageError", { pageNumber }) : undefined}
+        label={renderFailed ? t("viewer.pageError", { pageNumber: caption ?? pageNumber }) : undefined}
       >
         <button
           aria-current={isCurrent ? "page" : undefined}
@@ -315,6 +315,7 @@ export function PdfThumbnail({
           "flex items-end gap-1 font-mono text-xs tabular-nums",
           isCurrent ? "font-semibold text-foreground" : "text-muted-foreground",
         )}
+        data-thumbnail-caption={pageNumber}
         style={{ height: THUMBNAIL_CAPTION_HEIGHT }}
       >
         {mark}

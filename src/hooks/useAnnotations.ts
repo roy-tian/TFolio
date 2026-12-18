@@ -111,6 +111,9 @@ type UseAnnotationsOptions = {
   /** Current page count read inside the mutation queue, so a queued layer
       command never plans against a stale count after an earlier structure edit. */
   getPageCount?: () => number
+  /** Captures the sheet positions used to parse a range. Check them again
+      inside the queue, even if an edit finished before React rendered it. */
+  isSheetLayoutCurrent: () => boolean
   /** A moved tab's history and marks, replayed as this session's own: undo,
       the dirty flag, and the export-only refusals keep answering as they did
       in the window the tab came from. Read once, at the first mount. */
@@ -617,6 +620,7 @@ export function useAnnotations({
   beforeSignedChange,
   documentId,
   getPageCount,
+  isSheetLayoutCurrent,
   initial,
   onAnnotateError,
   onEditRefused,
@@ -1576,6 +1580,11 @@ export function useAnnotations({
       let outcome: PdfLayerOutcome = "applied"
 
       await enqueue((current) => {
+        if (config && !isSheetLayoutCurrent()) {
+          outcome = "failed"
+          onAnnotateError()
+          return null
+        }
         const livePageCount = getPageCountRef.current?.() ?? pageCount
         const planned = planPageNumbersChange(current, config, livePageCount)
 
@@ -1618,6 +1627,7 @@ export function useAnnotations({
     [
       documentId,
       enqueue,
+      isSheetLayoutCurrent,
       onAnnotateError,
       onPaddingChange,
       onStructureChange,
@@ -1890,6 +1900,10 @@ export function useAnnotations({
             textPages: [],
             work: async () => {
               try {
+                if (request.options.format === "images" && !isSheetLayoutCurrent()) {
+                  outcome = "failed"
+                  return false
+                }
                 // Progress starts only after the OS dialog closes.
                 const reportProgress: ProgressHandler = (progress) => {
                   releaseDialog()
@@ -1927,7 +1941,7 @@ export function useAnnotations({
 
       return outcome as "saved" | "cancelled" | "failed" | "busy"
     },
-    [documentId, enqueue, exportGate, signedChangeReady],
+    [documentId, enqueue, exportGate, isSheetLayoutCurrent, signedChangeReady],
   )
 
   /** A compressed copy never touches this tab's history: like the archive

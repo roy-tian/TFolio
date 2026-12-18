@@ -15,7 +15,7 @@ import {
   PAGE_NUMBERS_FONT_STACK,
   PAGE_NUMBERS_SIDE_MARGIN,
 } from "@/lib/pageNumbers"
-import { sheetSpreads, sheetsOf, type PaddingSheet } from "@/lib/padding"
+import { sheetNumber, sheetSpreads, sheetsOf, type PaddingSheet } from "@/lib/padding"
 import { dimensionsForRotation, type PdfPageInfo, type PdfSearchMatch } from "@/lib/pdf"
 import type { ViewMode } from "@/lib/viewMode"
 import { BOOK_GAP, CONTENT_PADDING_X, pageDisplayWidth, POINT_TO_PX } from "@/lib/zoom"
@@ -215,7 +215,8 @@ function SingleLayout({
       <PdfPage
         documentId={documentId}
         drafts={draftsByPage.get(index + 1) ?? NO_DRAFTS}
-        label={pageLabel(index + 1)}
+        caption={sheetNumber(index + 1, padding)}
+        pageLabel={pageLabel}
         notes={notesByPage.get(index + 1) ?? NO_NOTES}
         onPagePaint={onPagePaint}
         page={page}
@@ -322,7 +323,8 @@ function BookLayout({
               <PdfPage
                 documentId={documentId}
                 drafts={draftsByPage.get(sheet.pageNumber) ?? NO_DRAFTS}
-                label={pageLabel(sheet.pageNumber)}
+                caption={row * 2 + side + 1}
+                pageLabel={pageLabel}
                 notes={notesByPage.get(sheet.pageNumber) ?? NO_NOTES}
                 onPagePaint={onPagePaint}
                 page={pages[sheet.pageNumber - 1]}
