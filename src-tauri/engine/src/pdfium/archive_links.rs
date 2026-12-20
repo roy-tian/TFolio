@@ -48,7 +48,7 @@ fn view_operands(view: PdfDestinationViewSettings) -> Vec<Object> {
     let number = |value: Option<f32>| {
         value
             .filter(|value| value.is_finite())
-            .map_or(Object::Null, Object::Real)
+            .map_or(Object::Null, Object::from)
     };
     let coordinate = |value: Option<PdfPoints>| number(value.map(|value| value.value));
     let (name, parameters) = match view {

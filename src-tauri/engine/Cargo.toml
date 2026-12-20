@@ -25,8 +25,9 @@ image = { version = "0.25", default-features = false, features = ["bmp", "gif", 
 # only ever parses this app's own fresh output — a reader's file still
 # reaches PDFium alone. Default features are off: they are only date and
 # parallelism helpers this use has no need of.
-lopdf = { version = "0.47", default-features = false }
-pdfium-render = { version = "=0.9.5", default-features = false, features = ["image_025", "pdfium_8125", "thread_safe"] }
+lopdf = { version = "0.48", default-features = false }
+# Without dates, new annotations silently lose /CreationDate and /M.
+pdfium-render = { version = "=0.9.8", default-features = false, features = ["dates", "image_025", "pdfium_8179", "thread_safe"] }
 # The fallback face is fetched at runtime rather than bundled, so the engine
 # needs an HTTPS client of its own. In the app this is the reqwest `tauri`
 # already depends on, with no TLS backend compiled in; naming one here turns
@@ -52,7 +53,7 @@ libc = "0.2"
 # here adds a direct use, not a new dependency, and this section costs the
 # Linux and macOS builds nothing.
 [target.'cfg(windows)'.dependencies]
-windows-registry = "0.6"
+windows-registry = "0.101"
 # Word and WPS driven over COM from this process, late-bound through
 # `IDispatch`. Already in the app's tree under wry, at this version.
 windows = { version = "0.62", features = ["Win32_Foundation", "Win32_System_Com", "Win32_System_Ole", "Win32_System_Threading", "Win32_System_Variant"] }
@@ -62,4 +63,4 @@ windows = { version = "0.62", features = ["Win32_Foundation", "Win32_System_Com"
 same-file = "1"
 # A staged save's hidden attribute, cleared through its handle before the
 # rename that would carry it onto the reader's file. Already in the app's tree.
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Storage_FileSystem"] }
+windows-sys = { version = "0.101", features = ["Win32_Foundation", "Win32_Storage_FileSystem"] }

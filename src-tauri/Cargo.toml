@@ -58,8 +58,8 @@ tauri-plugin-opener = "2"
 # the endpoint and the key its bytes must match stay compiled-in rather than
 # nameable from the page. `rustls` again, so this adds no second TLS backend.
 tauri-plugin-updater = "2"
-tauri-plugin-wdio = { version = "1", optional = true }
-tauri-plugin-wdio-webdriver = { version = "1", optional = true }
+tauri-plugin-wdio = { version = "2", optional = true }
+tauri-plugin-wdio-webdriver = { version = "2", optional = true }
 tfolio-engine = { path = "engine" }
 # The settings file's format. Already in the tree — `tauri-build` reads
 # `tauri.conf.json`'s Cargo side with it — so naming it here adds a name,
@@ -87,9 +87,9 @@ windows-version = "0.1.7"
 webview2-com = "0.39"
 windows-core = "0.62"
 # The administrator's policies, under HKLM. Already in the tree.
-windows-registry = "0.6"
+windows-registry = "0.101"
 # Win32 clipboard writes from this process. Already in the tree.
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_DataExchange", "Win32_System_Memory", "Win32_System_Ole"] }
+windows-sys = { version = "0.101", features = ["Win32_Foundation", "Win32_System_DataExchange", "Win32_System_Memory", "Win32_System_Ole"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2-app-kit = { version = "0.3.2", default-features = false, features = ["NSAppearance", "NSPasteboard", "NSWindow"] }

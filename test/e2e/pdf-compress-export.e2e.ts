@@ -72,9 +72,8 @@ describe("TFolio compress and save", () => {
     await settleEstimate()
     await expect($("[data-testid='compress-quality-value']")).toHaveText("60%")
 
-    // Base UI's slider binds pointerdown rather than click, so a synthetic
-    // WebDriver click never focuses or moves the thumb; clicking the track
-    // midpoint lands on 50% regardless of inset thumb alignment.
+    // A native press at the track midpoint lands on 50% regardless of inset
+    // thumb alignment.
     const offset = await calibratePointer()
     const trackMid = await browser.execute(() => {
       const rect = document

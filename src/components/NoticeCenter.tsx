@@ -92,10 +92,10 @@ export function NoticeCenter({
   }, [onExpire, overflow])
 
   return (
-    // Base UI spares only live regions from a modal's screen-reader hiding,
-    // found by attribute, not by the role each row carries — rows announce.
+    // Base UI keeps active live regions accessible while a modal is open,
+    // even when the first notice arrives after the dialog opens.
     <div
-      aria-live="off"
+      aria-live="polite"
       // Anchored above the status bar; `flex-col-reverse` pins standing rows at
       // the bottom so new transient rows stacking upward never shift buttons.
       className="pointer-events-none fixed right-4 bottom-[calc(var(--status-bar-height)+1rem)] z-70 flex w-96 max-w-[calc(100%-2rem)] flex-col-reverse gap-2"

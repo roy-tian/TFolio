@@ -37,15 +37,7 @@ describe("TFolio text notes handed to the page", () => {
       await editor.waitForDisplayed({ timeout: 15_000 })
       await editor.setValue(note.text)
 
-      const result = await browser.executeAsync((done: (result: {
-        blankFrames: number
-        canvasWidth: number
-        doubled: boolean
-        landed: boolean
-        previewInkTop: number
-        renderedInkTop: number
-        waitingFrames: number
-      }) => void) => {
+      const result = await browser.execute(async () => {
         const page = document.querySelector("[data-page-number='1']")!
         const source = page.querySelector<HTMLCanvasElement>("canvas")!
         const clean = source.toDataURL()
@@ -77,7 +69,7 @@ describe("TFolio text notes handed to the page", () => {
           return Number.NaN
         }
 
-        void (async () => {
+        const addNote = async () => {
           // Only decoding is delayed, by holding back the decode worker's
           // requests — IPC, PDFium and history stay real; a fix that merely
           // kept the editor open would double the text once landed.
@@ -133,7 +125,7 @@ describe("TFolio text notes handed to the page", () => {
 
           // Let the render settle before the ink is measured.
           await new Promise((resolve) => setTimeout(resolve, 1000))
-          done({
+          return {
             blankFrames,
             canvasWidth: source.width,
             doubled,
@@ -141,8 +133,10 @@ describe("TFolio text notes handed to the page", () => {
             previewInkTop,
             renderedInkTop: inkTop(),
             waitingFrames,
-          })
-        })()
+          }
+        }
+
+        return addNote()
       })
 
       expect(result.waitingFrames).toBeGreaterThan(2)

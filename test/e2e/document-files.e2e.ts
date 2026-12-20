@@ -767,8 +767,9 @@ describe("TFolio files added to an open document", () => {
     expect((await rowEnd()).count).toBe("0")
 
     await press(`${activeSidebar} [data-section-id='1'] [data-slot='file-section-rename']`)
-    const input = $(`${activeSidebar} [data-slot='file-section-title-input']`)
-    await input.setValue("Appendix")
+    // Type over the selection: setValue clears by blurring, which ends the rename.
+    await expect($(`${activeSidebar} [data-slot='file-section-title-input']`)).toBeFocused()
+    await browser.keys("Appendix")
     await browser.keys("Enter")
     await expect($(`${activeSidebar} [data-section-id='1']`)).toHaveText(
       expect.stringContaining("Appendix"),
@@ -811,7 +812,8 @@ describe("TFolio files added to an open document", () => {
     expect(await opacity("pages-file-count")).toBe("0")
 
     await press(part("pages-file-rename"))
-    await $(`${activeSidebar} [data-slot='file-section-title-input']`).setValue("Appendix")
+    await expect($(`${activeSidebar} [data-slot='file-section-title-input']`)).toBeFocused()
+    await browser.keys("Appendix")
     await browser.keys("Enter")
     await browser.waitUntil(async () => (await headings()).join() === "own.pdf,Appendix", {
       timeoutMsg: "the heading's rename never took",
@@ -837,7 +839,7 @@ describe("TFolio files added to an open document", () => {
     await input.waitForDisplayed()
     await expect(input).toBeFocused()
     await browser.keys("Backspace")
-    await input.setValue("Appendix")
+    await browser.keys("Appendix")
     await browser.keys("Enter")
     await browser.waitUntil(async () => (await headings()).join() === "own.pdf,Appendix", {
       timeoutMsg: "the heading never took the typed name",
@@ -1507,7 +1509,8 @@ describe("TFolio blank pages between files", () => {
     }, `${activeSidebar} [data-slot='file-sections'] [data-slot='bookmark-rename']`)
     const input = $(`${activeSidebar} [data-slot='bookmark-title-input']`)
     await input.waitForDisplayed()
-    await input.setValue("Appendix section")
+    await expect(input).toBeFocused()
+    await browser.keys("Appendix section")
     await browser.keys("Enter")
     await files.$("button=Appendix section").waitForDisplayed()
 
@@ -1523,7 +1526,8 @@ describe("TFolio blank pages between files", () => {
     await $(`${activeSidebar} [data-slot='sidebar-add-bookmark']`).click()
     const addInput = $(`${activeSidebar} [data-slot='bookmark-title-input']`)
     await addInput.waitForDisplayed()
-    await addInput.setValue("Own cover")
+    await expect(addInput).toBeFocused()
+    await browser.keys("Own cover")
     await browser.keys("Enter")
     await files.$("button=Own cover").waitForDisplayed()
 

@@ -228,7 +228,7 @@ fn sorted_dict_entries(dict: &Dictionary, skip_length: bool) -> Vec<(&[u8], &Obj
     entries
 }
 
-fn canonical_real_bits(value: f32) -> u32 {
+fn canonical_real_bits(value: f64) -> u64 {
     let normalized = if value == 0.0 { 0.0 } else { value };
     normalized.to_bits()
 }

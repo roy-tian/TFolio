@@ -124,10 +124,7 @@ describe("TFolio rectangle annotations", () => {
     const clean = await pagePixelFingerprint()
     await $("button[aria-label='Draw a rectangle']").click()
 
-    const result = await browser.executeAsync((done: (result: {
-      count: number
-      retained: boolean
-    }) => void) => {
+    const result = await browser.execute(async () => {
       const source = document.querySelector<HTMLCanvasElement>(
         "[data-page-number='1'] canvas",
       )!
@@ -165,23 +162,21 @@ describe("TFolio rectangle annotations", () => {
         await frame()
       }
 
-      void (async () => {
-        try {
-          await drag(0.2, 0.4)
-          const first = page.querySelector(selector)
-          await drag(0.6, 0.8)
-          document.querySelector<HTMLButtonElement>("button[aria-label='Erase a mark']")!.click()
-          await frame()
-          await frame()
-          done({
-            count: page.querySelectorAll(selector).length,
-            retained: Boolean(first?.isConnected),
-          })
-        } finally {
-          Worker.prototype.postMessage = post
-          release()
+      try {
+        await drag(0.2, 0.4)
+        const first = page.querySelector(selector)
+        await drag(0.6, 0.8)
+        document.querySelector<HTMLButtonElement>("button[aria-label='Erase a mark']")!.click()
+        await frame()
+        await frame()
+        return {
+          count: page.querySelectorAll(selector).length,
+          retained: Boolean(first?.isConnected),
         }
-      })()
+      } finally {
+        Worker.prototype.postMessage = post
+        release()
+      }
     })
 
     expect(result.count).toBe(2)
@@ -419,7 +414,7 @@ describe("TFolio rectangle annotations", () => {
       { timeoutMsg: "the mosaic preview never sized itself" },
     )
 
-    await browser.executeAsync((done: () => void) => {
+    await browser.execute(async () => {
       const page = document.querySelector("[data-page-number='1']")!
       const source = page.querySelector<HTMLCanvasElement>("canvas")!
       const box = page.getBoundingClientRect()
@@ -431,17 +426,15 @@ describe("TFolio rectangle annotations", () => {
       fillContext.fillStyle = "#ff00ff"
       fillContext.fillRect(0, 0, fill.width, fill.height)
 
-      void createImageBitmap(fill).then((magenta) => {
-        source.getContext("bitmaprenderer")!.transferFromImageBitmap(magenta)
-        document.dispatchEvent(
-          new PointerEvent("pointermove", {
-            bubbles: true,
-            clientX: box.left + box.width * 0.74,
-            clientY: box.top + box.height * 0.74,
-          }),
-        )
-        done()
-      })
+      const magenta = await createImageBitmap(fill)
+      source.getContext("bitmaprenderer")!.transferFromImageBitmap(magenta)
+      document.dispatchEvent(
+        new PointerEvent("pointermove", {
+          bubbles: true,
+          clientX: box.left + box.width * 0.74,
+          clientY: box.top + box.height * 0.74,
+        }),
+      )
     })
 
     const previewCenter = () =>

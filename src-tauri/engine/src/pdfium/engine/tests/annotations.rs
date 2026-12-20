@@ -239,6 +239,21 @@ fn places_a_rectangle_in_unrotated_space_for_a_rotated_page() {
     );
 }
 
+fn assert_saved_annotation_dates(engine: &PdfiumEngine, document_id: u64) {
+    let (created, modified) = with_page(engine, document_id, 1, |page| {
+        let annotation = page.annotations().get(0).expect("the saved annotation");
+        (annotation.creation_date(), annotation.modification_date())
+    });
+    assert!(
+        created.is_some_and(|date| date.starts_with("D:")),
+        "missing /CreationDate"
+    );
+    assert!(
+        modified.is_some_and(|date| date.starts_with("D:")),
+        "missing /M"
+    );
+}
+
 #[test]
 #[ignore = "requires `bun run pdfium:download`"]
 fn writes_a_highlight_that_survives_a_save() {
@@ -275,6 +290,7 @@ fn writes_a_highlight_that_survives_a_save() {
         1,
         "the highlight should have been written to the file"
     );
+    assert_saved_annotation_dates(engine, reopened.id);
     // The fixture page is blank, so any ink is the highlight — which also
     // proves its appearance survived the round trip through the file.
     assert!(
@@ -322,6 +338,7 @@ fn writes_a_rectangle_that_survives_a_save() {
         1,
         "the rectangle should have been written to the file"
     );
+    assert_saved_annotation_dates(engine, reopened.id);
     let (inside, outside) = ink_inside_and_outside(engine, reopened.id, 1, band);
     assert!(
         inside > 0,

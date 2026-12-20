@@ -107,7 +107,7 @@ describe("PDF scrolling", () => {
     // Read once a frame has been drawn, as the reader sees it: the correction
     // lands in that frame's resize observer, and a script can run between the
     // click's commit and that frame.
-    const centring = () => browser.executeAsync((scope: string, done: (at: Centring) => void) => {
+    const centring = () => browser.execute(async (scope: string) => new Promise<Centring>((done) => {
       requestAnimationFrame(() => setTimeout(() => {
         const viewer = document.querySelector<HTMLElement>(`${scope} [data-pdf-scroll-root]`)!
         const box = viewer.getBoundingClientRect()
@@ -119,7 +119,7 @@ describe("PDF scrolling", () => {
           overflow: viewer.scrollWidth - viewer.clientWidth,
         })
       }))
-    }, session)
+    }), session)
 
     await browser.execute((scope: string) => {
       const viewer = document.querySelector<HTMLElement>(`${scope} [data-pdf-scroll-root]`)!
@@ -164,8 +164,8 @@ describe("PDF scrolling", () => {
       viewerWidth: number
     }
     const measure = (pageNumber = 1, spread = false) =>
-      browser.executeAsync(
-        (scope: string, num: number, asSpread: boolean, done: (at: Geometry) => void) => {
+      browser.execute(
+        async (scope: string, num: number, asSpread: boolean) => new Promise<Geometry>((done) => {
           requestAnimationFrame(() =>
             setTimeout(() => {
               const viewer = document.querySelector<HTMLElement>(
@@ -194,7 +194,7 @@ describe("PDF scrolling", () => {
               })
             }),
           )
-        },
+        }),
         session,
         pageNumber,
         spread,

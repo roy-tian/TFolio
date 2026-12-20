@@ -48,17 +48,13 @@ describe("TFolio sidebar resizing", () => {
     // A drag out to the widest, a move each frame. A frame slower than the
     // wait, as on a loaded machine, is a rest of its own: when each resize
     // came, and each count the column took while the drag was held.
-    const result = await browser.executeAsync(
-      (
-        selector: string,
-        scope: string,
-        done: (result: {
-          afterRelease: string
-          changes: { at: number; columns: string }[]
-          resizes: number[]
-          started: number
-        }) => void,
-      ) => {
+    const result = await browser.execute(
+      async (selector: string, scope: string) => new Promise<{
+        afterRelease: string
+        changes: { at: number; columns: string }[]
+        resizes: number[]
+        started: number
+      }>((done) => {
         const probe = window as Window & { __resized?: number[]; __resizes?: ResizeObserver }
         const edge = document.querySelector<HTMLElement>(selector)!
         const column = document.querySelector<HTMLElement>(`${scope} [data-thumbnail-columns]`)!
@@ -126,7 +122,7 @@ describe("TFolio sidebar resizing", () => {
         }
 
         requestAnimationFrame(tick)
-      },
+      }),
       handle,
       activeSidebar,
     )
@@ -171,8 +167,8 @@ describe("TFolio sidebar resizing", () => {
     expect(await columns()).toBe(1)
 
     // Two frames after the step, well inside a drag's wait.
-    const counts = await browser.executeAsync(
-      (selector: string, scope: string, done: (counts: string[]) => void) => {
+    const counts = await browser.execute(
+      async (selector: string, scope: string) => new Promise<string[]>((done) => {
         const read = () =>
           document
             .querySelector(`${scope} [data-thumbnail-columns]`)!
@@ -180,7 +176,7 @@ describe("TFolio sidebar resizing", () => {
 
         document.querySelector(selector)!.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }))
         requestAnimationFrame(() => requestAnimationFrame(() => done([read()])))
-      },
+      }),
       handle,
       activeSidebar,
     )
