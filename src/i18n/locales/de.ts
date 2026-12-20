@@ -497,7 +497,7 @@ const de = {
     colorHandling: "Farbanpassung",
     smartColor: "Intelligente Zahlenfarbe",
     smartColorHint:
-      "Die Zahlen sind schwarz und werden weiß, wo sie auf einer dunklen Fläche liegen.",
+      "Die Zahlen sind schwarz, werden auf einer einfarbig dunklen Fläche weiß und erhalten über komplexen oder mehrfarbigen Inhalten eine weiße Kontur und einen kleinen dunklen Schatten.",
     blankPages: "Leere Seiten",
     blankCountAndShow: "Zählen und Zahl anzeigen",
     blankCountAndHide: "Zählen, Zahl ausblenden",

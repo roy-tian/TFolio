@@ -497,7 +497,7 @@ const pt = {
     colorHandling: "Mistura de cores",
     smartColor: "Cor inteligente",
     smartColorHint:
-      "Os números são pretos e ficam brancos onde caem sobre uma área escura.",
+      "Os números são pretos, ficam brancos sobre uma área escura uniforme e permanecem pretos com borda branca e pequena sombra escura sobre conteúdo complexo ou multicolorido.",
     blankPages: "Páginas em branco",
     blankCountAndShow: "Contar e numerar",
     blankCountAndHide: "Contar sem numerar",

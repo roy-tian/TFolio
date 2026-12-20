@@ -11,24 +11,33 @@ pub struct PageNumbersOutcome {
     pub padding: Vec<PdfPaddingSheet>,
 }
 
-// Smart colour needs only an average luminance under one small label; a few
-// pixels across it are enough to pick black or white.
-pub(super) const PAGE_NUMBER_SAMPLE_DPI: f32 = 24.0;
+// Smart colour checks both average darkness and colour spread under one small
+// label; 48 dpi resolves fine rules and text crossing the box while staying
+// fast on long documents.
+pub(super) const PAGE_NUMBER_SAMPLE_DPI: f32 = 48.0;
 
-// A little slack around the label's box, in display points, so the sample reads
-// the drop the number sits on rather than a hairline of it.
-pub(super) const PAGE_NUMBER_SAMPLE_PADDING: f32 = 4.0;
+// Tight slack around the label's box, in display points, matching the halo and
+// shadow footprint without pulling in distant edges past a dark footer band.
+pub(super) const PAGE_NUMBER_SAMPLE_PADDING: f32 = 2.0;
 
 // Runs on every page of a document when blank detection is needed; 36 dpi gives
 // ~298x421 pixels on A4, fine enough that short 12 pt text is never missed.
 pub(super) const PAGE_BLANK_SCAN_DPI: f32 = 36.0;
+
+/// One object in an owned tail: text objects record the string PDFium extracts
+/// back from them, while outline/shadow strokes record their path kind.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) enum OwnedObjectIdentity {
+    Text(String),
+    Path,
+}
 
 /// One page-content layer's run of objects at a page's tail; identities are
 /// read back from PDFium, not the source text, which an embedded font remaps.
 #[derive(Clone, Debug)]
 pub(super) struct OwnedSegment {
     pub(super) object_count: usize,
-    pub(super) identities: Vec<String>,
+    pub(super) identities: Vec<OwnedObjectIdentity>,
 }
 
 /// Everything this session appended to one page, past the content found there.
@@ -55,7 +64,7 @@ impl OwnedTailState {
 pub(super) struct PageNumberStamp {
     pub(super) text: String,
     pub(super) anchor: PageNumberAnchor,
-    pub(super) color: PdfColor,
+    pub(super) style: PageNumberStyle,
     /// `/Rotate` of the page when the stamp was placed, so an undo puts back
     /// the orientation the page carried before a later replacement.
     pub(super) page_rotation: f32,
@@ -308,6 +317,145 @@ pub(super) fn place_text_object<'a>(
     Ok(object)
 }
 
+fn transform_point(matrix: PdfMatrix, x: f32, y: f32, offset: (f32, f32)) -> (f32, f32) {
+    let lx = x + offset.0;
+    let ly = y + offset.1;
+    (
+        matrix.a() * lx + matrix.c() * ly + matrix.e(),
+        matrix.b() * lx + matrix.d() * ly + matrix.f(),
+    )
+}
+
+/// Converts pre-laid-out glyph outline commands into one PDFium vector path
+/// positioned through the text object's matrix, so outline and shadow strokes
+/// align with the filled glyphs at any page rotation without duplicating text.
+fn build_outline_path<'a>(
+    document: &PdfDocument<'a>,
+    commands: &[OutlineCommand],
+    matrix: PdfMatrix,
+    offset: (f32, f32),
+    stroke_color: PdfColor,
+    stroke_width: f32,
+    fill_color: Option<PdfColor>,
+) -> Result<Option<PdfPagePathObject<'a>>, String> {
+    let Some((first_index, first_x, first_y)) =
+        commands.iter().enumerate().find_map(|(index, command)| {
+            if let OutlineCommand::MoveTo(x, y) = *command {
+                Some((index, x, y))
+            } else {
+                None
+            }
+        })
+    else {
+        return Ok(None);
+    };
+
+    let (start_x, start_y) = transform_point(matrix, first_x, first_y, offset);
+    let mut path = PdfPagePathObject::new(
+        document,
+        PdfPoints::new(start_x),
+        PdfPoints::new(start_y),
+        Some(stroke_color),
+        Some(PdfPoints::new(stroke_width)),
+        fill_color,
+    )
+    .map_err(|error| format!("PDFium could not create a page-number outline: {error}"))?;
+
+    path.set_line_join(PdfPageObjectLineJoin::Round)
+        .map_err(|error| format!("PDFium rejected the page-number outline join: {error}"))?;
+    path.set_line_cap(PdfPageObjectLineCap::Round)
+        .map_err(|error| format!("PDFium rejected the page-number outline cap: {error}"))?;
+
+    for &command in &commands[first_index + 1..] {
+        match command {
+            OutlineCommand::MoveTo(x, y) => {
+                let (px, py) = transform_point(matrix, x, y, offset);
+                path.move_to(PdfPoints::new(px), PdfPoints::new(py))
+                    .map_err(|error| {
+                        format!("PDFium rejected a page-number outline move: {error}")
+                    })?;
+            }
+            OutlineCommand::LineTo(x, y) => {
+                let (px, py) = transform_point(matrix, x, y, offset);
+                path.line_to(PdfPoints::new(px), PdfPoints::new(py))
+                    .map_err(|error| {
+                        format!("PDFium rejected a page-number outline line: {error}")
+                    })?;
+            }
+            OutlineCommand::CubicTo {
+                c1x,
+                c1y,
+                c2x,
+                c2y,
+                x,
+                y,
+            } => {
+                let (pc1x, pc1y) = transform_point(matrix, c1x, c1y, offset);
+                let (pc2x, pc2y) = transform_point(matrix, c2x, c2y, offset);
+                let (px, py) = transform_point(matrix, x, y, offset);
+                path.bezier_to(
+                    PdfPoints::new(px),
+                    PdfPoints::new(py),
+                    PdfPoints::new(pc1x),
+                    PdfPoints::new(pc1y),
+                    PdfPoints::new(pc2x),
+                    PdfPoints::new(pc2y),
+                )
+                .map_err(|error| format!("PDFium rejected a page-number outline curve: {error}"))?;
+            }
+            OutlineCommand::Close => {
+                path.close_path().map_err(|error| {
+                    format!("PDFium could not close a page-number outline contour: {error}")
+                })?;
+            }
+        }
+    }
+
+    Ok(Some(path))
+}
+
+fn outlined_page_number_paths<'a>(
+    document: &PdfDocument<'a>,
+    outlines: &TextOutlines,
+    text: &str,
+    matrix: PdfMatrix,
+) -> Result<Vec<PdfPagePathObject<'a>>, String> {
+    let commands = outlines.layout(text);
+    if commands.is_empty() {
+        return Ok(Vec::new());
+    }
+
+    let mut paths = Vec::with_capacity(PAGE_NUMBER_SHADOW_LAYERS.len() + 1);
+
+    for (width, alpha) in PAGE_NUMBER_SHADOW_LAYERS {
+        if let Some(shadow) = build_outline_path(
+            document,
+            &commands,
+            matrix,
+            PAGE_NUMBER_SHADOW_OFFSET,
+            PdfColor::new(0, 0, 0, alpha),
+            width,
+            None,
+        )? {
+            paths.push(shadow);
+        }
+    }
+
+    if let Some(halo) = build_outline_path(
+        document,
+        &commands,
+        matrix,
+        (0.0, 0.0),
+        PdfColor::WHITE,
+        PAGE_NUMBER_WHITE_OUTLINE_WIDTH,
+        Some(PdfColor::WHITE),
+    )? {
+        paths.push(halo);
+    }
+
+    Ok(paths)
+}
+
 /// Stamps one page-number label onto a freshly created blank padding sheet.
 pub(super) fn stamp_page_number_on_blank(
     document: &mut PdfDocument<'_>,
@@ -323,14 +471,17 @@ pub(super) fn stamp_page_number_on_blank(
         page_rotation_degrees(&page)
     };
 
+    let mut no_outlines = None;
     PdfiumEngine::append_page_number(
         document,
         page_index,
         font,
+        None,
+        &mut no_outlines,
         number.text.clone(),
         number.anchor,
         page_rotation,
-        Some(PdfColor::BLACK),
+        Some(PageNumberStyle::Black),
     )?;
 
     Ok(())
@@ -416,17 +567,31 @@ impl PdfiumEngine {
                             next + offset
                         )
                     })?;
-                    let text_object = object.as_text_object().ok_or_else(|| {
-                        format!("page {page_number}'s owned tail contains a non-text object")
-                    })?;
-                    // PDFium's extraction appends a separator to a run another
-                    // follows on one line; apply trimmed its identities the same.
-                    let actual = text_page.for_object(text_object).trim().to_owned();
 
-                    if actual != *identity {
-                        return Err(format!(
-                            "page {page_number}'s owned tail contains different text"
-                        ));
+                    match identity {
+                        OwnedObjectIdentity::Text(expected) => {
+                            let text_object = object.as_text_object().ok_or_else(|| {
+                                format!(
+                                    "page {page_number}'s owned tail contains a non-text object"
+                                )
+                            })?;
+                            // PDFium's extraction appends a separator to a run another
+                            // follows on one line; apply trimmed its identities the same.
+                            let actual = text_page.for_object(text_object).trim().to_owned();
+
+                            if actual != *expected {
+                                return Err(format!(
+                                    "page {page_number}'s owned tail contains different text"
+                                ));
+                            }
+                        }
+                        OwnedObjectIdentity::Path => {
+                            if object.as_path_object().is_none() {
+                                return Err(format!(
+                                    "page {page_number}'s owned tail contains a non-path object"
+                                ));
+                            }
+                        }
                     }
                 }
 
@@ -648,11 +813,18 @@ impl PdfiumEngine {
                         next + offset
                     )
                 })?;
-                let text_object = object.as_text_object().ok_or_else(|| {
-                    format!("page {page_number}'s owned tail contains a non-text object")
-                })?;
 
-                identities.push(text_page.for_object(text_object).trim().to_owned());
+                let identity = if let Some(text_object) = object.as_text_object() {
+                    OwnedObjectIdentity::Text(text_page.for_object(text_object).trim().to_owned())
+                } else if object.as_path_object().is_some() {
+                    OwnedObjectIdentity::Path
+                } else {
+                    return Err(format!(
+                        "page {page_number}'s owned tail contains an unexpected object"
+                    ));
+                };
+
+                identities.push(identity);
             }
 
             segments.push(OwnedSegment {
@@ -827,12 +999,13 @@ impl PdfiumEngine {
         Ok(is_blank_sample(&sample))
     }
 
-    /// The ink that stays legible on the drop a page number will cover; a page
-    /// with no usable dimensions, or a region off the render, defaults to black.
-    pub(super) fn sample_ink_color(
+    /// The style that stays legible on the drop a page number will cover; a
+    /// page with no usable dimensions, or a region off the render, defaults to
+    /// plain black.
+    pub(super) fn sample_page_number_style(
         page: &PdfPage<'_>,
         region: DisplayBox,
-    ) -> Result<PdfColor, String> {
+    ) -> Result<PageNumberStyle, String> {
         let display_width = page.width().value;
         let display_height = page.height().value;
 
@@ -841,11 +1014,9 @@ impl PdfiumEngine {
             || display_width <= 0.0
             || display_height <= 0.0
         {
-            return Ok(PdfColor::BLACK);
+            return Ok(PageNumberStyle::Black);
         }
 
-        // The decision is a single average, so a handful of pixels across the
-        // label suffices — far cheaper than a print-resolution capture.
         let rendered = Self::render_page_sample(page, PAGE_NUMBER_SAMPLE_DPI)
             .map_err(|error| format!("PDFium could not sample a page for smart colour: {error}"))?;
 
@@ -865,7 +1036,7 @@ impl PdfiumEngine {
             .min(rendered.height() as f32) as u32;
 
         if right <= left || bottom <= top {
-            return Ok(PdfColor::BLACK);
+            return Ok(PageNumberStyle::Black);
         }
 
         let crop = rendered
@@ -873,8 +1044,7 @@ impl PdfiumEngine {
             .into_rgba8()
             .into_raw();
 
-        PdfColor::from_hex(ink_color(average_luminance(&crop)))
-            .map_err(|error| format!("PDFium rejected the page-number colour: {error}"))
+        Ok(page_number_style(&crop))
     }
 
     /// pdfium-render 0.9.3 double-destroys a dropped removed object, so retired
@@ -981,17 +1151,21 @@ impl PdfiumEngine {
         }
     }
 
-    /// Measures, samples smart colour when `color` is `None`, places, and
-    /// appends one page-number object on `page_index`.
+    /// Measures, samples smart style when `style` is `None`, places, and
+    /// appends a page number (plus outline/shadow paths when `Outlined`) on
+    /// `page_index`, returning the stamp and total objects appended.
+    #[allow(clippy::too_many_arguments)]
     fn append_page_number<'a>(
         document: &mut PdfDocument<'a>,
         page_index: PdfPageIndex,
         font: PdfFontToken,
+        face_bytes: Option<&[u8]>,
+        outlines: &mut Option<TextOutlines>,
         text: String,
         anchor: PageNumberAnchor,
         placement_rotation: f32,
-        color: Option<PdfColor>,
-    ) -> Result<PageNumberStamp, String> {
+        style: Option<PageNumberStyle>,
+    ) -> Result<(PageNumberStamp, usize), String> {
         let page_number = page_index + 1;
         let (origin_x, origin_y, visible_width, visible_height, current_rotation) = {
             let page = document
@@ -1009,13 +1183,17 @@ impl PdfiumEngine {
             )
         };
         let object_rotation = -placement_rotation;
+        let fill_for = |resolved: PageNumberStyle| match resolved {
+            PageNumberStyle::White => PdfColor::WHITE,
+            PageNumberStyle::Black | PageNumberStyle::Outlined => PdfColor::BLACK,
+        };
         // Measured exactly as it will be built, so placement and the
         // smart-colour drop both use real bounds.
         let measured = rotated_page_number_object(
             document,
             font,
             &text,
-            color.unwrap_or(PdfColor::BLACK),
+            fill_for(style.unwrap_or(PageNumberStyle::Black)),
             object_rotation,
         )?;
         let bounds = measured
@@ -1034,7 +1212,7 @@ impl PdfiumEngine {
             bounds_height,
             anchor,
         );
-        let (ink, object) = match color {
+        let (resolved_style, object) = match style {
             Some(fixed) => (fixed, measured),
             None => {
                 drop(measured);
@@ -1051,16 +1229,43 @@ impl PdfiumEngine {
                         format!("PDFium could not load page {page_number}: {error}")
                     })?;
 
-                    Self::sample_ink_color(&page, region)?
+                    Self::sample_page_number_style(&page, region)?
                 };
 
                 (
                     sampled,
-                    rotated_page_number_object(document, font, &text, sampled, object_rotation)?,
+                    rotated_page_number_object(
+                        document,
+                        font,
+                        &text,
+                        fill_for(sampled),
+                        object_rotation,
+                    )?,
                 )
             }
         };
         let object = place_text_object(object, center.center_x, center.center_y)?;
+        let backdrop_paths = if resolved_style == PageNumberStyle::Outlined {
+            let text_matrix = object.matrix().map_err(|error| {
+                format!("PDFium could not read the page-number transform: {error}")
+            })?;
+            let outlines = match outlines.as_ref() {
+                Some(loaded) => loaded,
+                None => {
+                    let bytes = face_bytes
+                        .ok_or_else(|| "missing font bytes for outlined page number".to_string())?;
+                    outlines.insert(TextOutlines::from_truetype(
+                        bytes,
+                        PAGE_NUMBER_GLYPHS,
+                        PAGE_NUMBER_FONT_SIZE,
+                    )?)
+                }
+            };
+            outlined_page_number_paths(document, outlines, &text, text_matrix)?
+        } else {
+            Vec::new()
+        };
+        let appended_count = backdrop_paths.len() + 1;
 
         let mut page = document
             .pages_mut()
@@ -1068,25 +1273,32 @@ impl PdfiumEngine {
             .map_err(|error| format!("PDFium could not load page {page_number}: {error}"))?;
         page.set_content_regeneration_strategy(PdfPageContentRegenerationStrategy::Manual);
 
-        let append_result = page
-            .objects_mut()
-            .add_text_object(object)
-            .map_err(|error| format!("PDFium could not append the page number: {error}"))
-            .and_then(|_| {
-                page.regenerate_content()
-                    .map_err(|error| format!("PDFium could not regenerate the page: {error}"))
-            });
+        let append_result = (|| -> Result<(), String> {
+            for path in backdrop_paths {
+                page.objects_mut().add_path_object(path).map_err(|error| {
+                    format!("PDFium could not append the page-number outline: {error}")
+                })?;
+            }
+            page.objects_mut()
+                .add_text_object(object)
+                .map_err(|error| format!("PDFium could not append the page number: {error}"))?;
+            page.regenerate_content()
+                .map_err(|error| format!("PDFium could not regenerate the page: {error}"))
+        })();
         page.set_content_regeneration_strategy(
             PdfPageContentRegenerationStrategy::AutomaticOnEveryChange,
         );
         append_result?;
 
-        Ok(PageNumberStamp {
-            text,
-            anchor,
-            color: ink,
-            page_rotation: placement_rotation,
-        })
+        Ok((
+            PageNumberStamp {
+                text,
+                anchor,
+                style: resolved_style,
+                page_rotation: placement_rotation,
+            },
+            appended_count,
+        ))
     }
 
     /// Rebuilds every owned tail in the fixed layer order (`add_object` only
@@ -1225,6 +1437,7 @@ impl PdfiumEngine {
                 _ => None,
             };
             let mut sheet_number = 0i32;
+            let mut cached_outlines: Option<TextOutlines> = None;
 
             for (index, plan) in plans.into_iter().enumerate() {
                 // Between pages, never inside one: a page keeps a whole tail or
@@ -1277,7 +1490,7 @@ impl PdfiumEngine {
                 };
 
                 let mut retired = Vec::new();
-                let page_result = (|| -> Result<Option<PageNumberStamp>, String> {
+                let page_result = (|| -> Result<Option<(PageNumberStamp, usize)>, String> {
                     let blank = if need_blank_scan {
                         let empty_base = {
                             let page = entry.document.pages().get(page_index).map_err(|error| {
@@ -1382,17 +1595,19 @@ impl PdfiumEngine {
                             let font =
                                 page_number_font.expect("a page-number plan implies a loaded font");
                             let anchor = resources.config.anchor(page_sheet);
-                            let fixed_color =
-                                (!resources.config.smart_color()).then_some(PdfColor::BLACK);
+                            let fixed_style =
+                                (!resources.config.smart_color()).then_some(PageNumberStyle::Black);
 
                             Self::append_page_number(
                                 &mut entry.document,
                                 page_index,
                                 font,
+                                Some(&resources.face),
+                                &mut cached_outlines,
                                 text,
                                 anchor,
                                 page_rotation,
-                                fixed_color,
+                                fixed_style,
                             )
                             .map(Some)
                         }
@@ -1417,27 +1632,31 @@ impl PdfiumEngine {
                             };
                             let font =
                                 page_number_font.expect("a page-number plan implies a loaded font");
-                            let fixed_color = if *resample_color
+                            let fixed_style = if *resample_color
                                 && resources.config.smart_color()
                                 && stamp.page_rotation == current_rotation
                             {
                                 None
                             } else {
-                                Some(stamp.color)
+                                Some(stamp.style)
                             };
 
                             Self::append_page_number(
                                 &mut entry.document,
                                 page_index,
                                 font,
+                                Some(&resources.face),
+                                &mut cached_outlines,
                                 stamp.text.clone(),
                                 stamp.anchor,
                                 stamp.page_rotation,
-                                fixed_color,
+                                fixed_style,
                             )
                             .map(Some)
                         }
-                        PageNumbersPlan::Restore { stamps, .. } => {
+                        PageNumbersPlan::Restore {
+                            resources, stamps, ..
+                        } => {
                             let Some(stamp) = stamps.get(&page_id) else {
                                 return Ok(None);
                             };
@@ -1448,10 +1667,12 @@ impl PdfiumEngine {
                                 &mut entry.document,
                                 page_index,
                                 font,
+                                Some(&resources.face),
+                                &mut cached_outlines,
                                 stamp.text.clone(),
                                 stamp.anchor,
                                 stamp.page_rotation,
-                                Some(stamp.color),
+                                Some(stamp.style),
                             )
                             .map(Some)
                         }
@@ -1477,8 +1698,8 @@ impl PdfiumEngine {
                 if let Some(layer) = &plan.watermark {
                     segment_counts.push(layer.placements.len());
                 }
-                if let Some(stamp) = stamp {
-                    segment_counts.push(1);
+                if let Some((stamp, count)) = stamp {
+                    segment_counts.push(count);
                     page_number_stamps.insert(page_id, stamp);
                 }
 

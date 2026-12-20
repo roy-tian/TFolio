@@ -164,6 +164,10 @@ describe("TFolio page numbers", () => {
       async () => (await preview.getText()).includes("Even pages"),
       { timeout: 15_000, timeoutMsg: "the default never showed a mirrored pair" },
     )
+    const sample = $("[data-testid='page-numbers-sample']")
+    const evenSample = $("[data-testid='page-numbers-sample-even']")
+    await expect(sample).toHaveAttribute("data-smart-style", "white")
+    await expect(evenSample).toHaveAttribute("data-smart-style", "outlined")
     const autoHeights = await measureHeights()
     expect(autoHeights.dialog).toBeGreaterThan(0)
     expect(autoHeights.preview).toBeGreaterThan(0)
@@ -175,6 +179,7 @@ describe("TFolio page numbers", () => {
       { timeout: 15_000, timeoutMsg: "the fixed place never went back to one sheet" },
     )
     expect(await preview.getText()).not.toContain("Even pages")
+    await expect(sample).toHaveAttribute("data-smart-style", "white")
     const leftHeights = await measureHeights()
     expect(leftHeights).toEqual(autoHeights)
     const leftX = await sampleCenterX()
@@ -184,6 +189,7 @@ describe("TFolio page numbers", () => {
     const centerText = await preview.getText()
     expect(centerText).toContain("Every page")
     expect(centerText).not.toContain("Even pages")
+    await expect(sample).toHaveAttribute("data-smart-style", "white")
     const centerHeights = await measureHeights()
     expect(centerHeights).toEqual(autoHeights)
     const centerX = await sampleCenterX()
@@ -193,6 +199,7 @@ describe("TFolio page numbers", () => {
     const rightText = await preview.getText()
     expect(rightText).toContain("Every page")
     expect(rightText).not.toContain("Even pages")
+    await expect(sample).toHaveAttribute("data-smart-style", "white")
     const rightHeights = await measureHeights()
     expect(rightHeights).toEqual(autoHeights)
     const rightX = await sampleCenterX()
@@ -207,6 +214,16 @@ describe("TFolio page numbers", () => {
     )
     const restoredHeights = await measureHeights()
     expect(restoredHeights).toEqual(autoHeights)
+
+    // Toggling smart colour switches both preview samples between smart styles
+    // and plain black without resizing the dialog.
+    const smartColor = $("[data-testid='page-numbers-smart-color']")
+    await smartColor.click()
+    await expect(sample).toHaveAttribute("data-smart-style", "black")
+    await expect(evenSample).toHaveAttribute("data-smart-style", "black")
+    await smartColor.click()
+    await expect(sample).toHaveAttribute("data-smart-style", "white")
+    await expect(evenSample).toHaveAttribute("data-smart-style", "outlined")
 
     // A backwards range holds the apply button until it is valid. The fixture
     // is one page, so a valid range is 1–1.
@@ -288,7 +305,7 @@ describe("TFolio page numbers", () => {
       "Enter a range such as 1-10, or a single page.",
       "Leave blank to print each page’s own position.",
       "Count blank pages with visible or hidden numbers",
-      "Numbers are black, turning white where they land on a dark area.",
+      "Numbers are black, turning white on a solid dark area",
     ]
 
     for (const [index, expected] of expectedHints.entries()) {

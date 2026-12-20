@@ -149,7 +149,7 @@ fn watermark_preview_refuses_a_mismatched_owned_tail_without_changing_pixels() {
             .get_mut(&id)
             .unwrap()
             .segments[0]
-            .identities[0] = "FOREIGN".into();
+            .identities[0] = owned_content::OwnedObjectIdentity::Text("FOREIGN".into());
     }
     let before = engine.render_thumbnail(document.id, 1, 224).unwrap();
     let error = engine

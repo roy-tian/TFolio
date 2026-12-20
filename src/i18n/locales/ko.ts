@@ -494,7 +494,7 @@ const ko = {
     colorHandling: "색 조정",
     smartColor: "스마트 번호 색",
     smartColorHint:
-      "번호는 검은색이며, 어두운 영역에 놓이면 흰색으로 바뀝니다.",
+      "번호는 기본 검은색이며, 어두운 단색 영역에서는 흰색으로 바뀝니다. 복잡하거나 여러 색이 섞인 영역에서는 검은색을 유지하고 흰색 테두리와 좁은 검은 그림자를 더합니다.",
     blankPages: "빈 페이지",
     blankCountAndShow: "포함하고 번호 표시",
     blankCountAndHide: "포함하되 번호 숨기기",

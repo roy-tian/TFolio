@@ -496,7 +496,7 @@ const es = {
     colorHandling: "Mezcla de colores",
     smartColor: "Color inteligente",
     smartColorHint:
-      "Los números son negros y se vuelven blancos donde caen sobre una zona oscura.",
+      "Los números son negros, pasan a blanco sobre un fondo oscuro uniforme y se mantienen en negro con borde blanco y una pequeña sombra oscura sobre contenido complejo o multicolor.",
     blankPages: "Páginas en blanco",
     blankCountAndShow: "Contar y mostrar número",
     blankCountAndHide: "Contar sin mostrar número",

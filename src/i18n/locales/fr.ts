@@ -496,7 +496,7 @@ const fr = {
     colorHandling: "Fusion des couleurs",
     smartColor: "Couleur adaptative",
     smartColorHint:
-      "Les numéros sont noirs et passent en blanc lorsqu’ils tombent sur une zone sombre.",
+      "Les numéros sont noirs, passent en blanc sur un fond uni sombre et conservent le noir avec un contour blanc et une légère ombre sombre sur un contenu complexe ou multicolore.",
     blankPages: "Pages vierges",
     blankCountAndShow: "Compter et numéroter",
     blankCountAndHide: "Compter sans numéroter",

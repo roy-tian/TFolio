@@ -17,7 +17,7 @@ use crate::convert::WordSuites;
 use super::{
     font::{
         needs_embedded_font, page_number_face, regular_face, subset_for, system_embedded_face,
-        EMBEDDED_FACE_PROBE, FONT_MISSING_ERROR, PAGE_NUMBER_GLYPHS,
+        OutlineCommand, TextOutlines, EMBEDDED_FACE_PROBE, FONT_MISSING_ERROR, PAGE_NUMBER_GLYPHS,
     },
     geometry::{
         a4_placement, annotation_color, annotation_covers, page_point_to_pdfium,
@@ -31,9 +31,11 @@ use super::{
     library::bind_pdfium,
     outline::{self, OutlineNode},
     page_numbers::{
-        average_luminance, ink_color, is_blank_sample, page_number_center_in_box,
-        page_number_display_box, DisplayBox, PaddingPageNumber, PageNumberAnchor, PageNumbering,
+        is_blank_sample, page_number_center_in_box, page_number_display_box, page_number_style,
+        DisplayBox, PaddingPageNumber, PageNumberAnchor, PageNumberStyle, PageNumbering,
         PageNumbersConfig, FONT_SIZE as PAGE_NUMBER_FONT_SIZE,
+        SHADOW_LAYERS as PAGE_NUMBER_SHADOW_LAYERS, SHADOW_OFFSET as PAGE_NUMBER_SHADOW_OFFSET,
+        WHITE_OUTLINE_WIDTH as PAGE_NUMBER_WHITE_OUTLINE_WIDTH,
     },
     size_limit_error,
     watermark::{

@@ -492,7 +492,7 @@ const zhTW = {
     colorHandling: "色彩處理",
     smartColor: "智慧頁碼色彩",
     smartColorHint:
-      "頁碼預設為黑色，落在深色區域時會自動改為白色。",
+      "頁碼預設為黑色；落在深色單色色塊上時自動改為白色，落在複雜或雜色內容上時保持黑色，並加上白色邊框與小範圍黑色陰影。",
     blankPages: "空白頁",
     blankCountAndShow: "計入並顯示頁碼",
     blankCountAndHide: "計入但隱藏頁碼",

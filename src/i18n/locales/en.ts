@@ -494,7 +494,7 @@ const en = {
     colorHandling: "Color blending",
     smartColor: "Smart number color",
     smartColorHint:
-      "Numbers are black, turning white where they land on a dark area.",
+      "Numbers are black, turning white on a solid dark area, and keeping black with a white outline and subtle dark shadow over complex or multicolored content.",
     blankPages: "Blank pages",
     blankCountAndShow: "Count and show numbers",
     blankCountAndHide: "Count but hide numbers",

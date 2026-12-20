@@ -495,7 +495,7 @@ const it = {
     colorHandling: "Adattamento colore",
     smartColor: "Colore numeri intelligente",
     smartColorHint:
-      "I numeri sono neri e diventano bianchi dove cadono su un’area scura.",
+      "I numeri sono neri, diventano bianchi su un’area scura uniforme e restano neri con bordo bianco e una piccola ombra scura su contenuti complessi o multicolore.",
     blankPages: "Pagine vuote",
     blankCountAndShow: "Conta e mostra numeri",
     blankCountAndHide: "Conta ma nascondi numeri",

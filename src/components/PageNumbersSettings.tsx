@@ -167,6 +167,7 @@ export function PageNumbersSettings({
           }}
           placement={draftPlacement(draft)}
           printed={firstPrinted}
+          smartColor={draft.smartColor}
         />
       </Field>
 

@@ -477,7 +477,8 @@ const zhCN = {
     startHint: "留空则按每页在文档中的序号编号。",
     colorHandling: "混色处理",
     smartColor: "智能匹配页码颜色",
-    smartColorHint: "页码默认为黑色，落在深色区域时自动改用白色。",
+    smartColorHint:
+      "页码默认为黑色；落在深色单色色块上时自动改用白色，落在复杂或杂色内容上时保持黑色，并加上白色边框和小范围黑色阴影。",
     blankPages: "空白页面",
     blankCountAndShow: "参与计数且显示页码",
     blankCountAndHide: "参与计数但隐藏页码",

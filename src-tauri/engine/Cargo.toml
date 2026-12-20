@@ -10,7 +10,7 @@ edition = "2021"
 publish = false
 
 [dependencies]
-allsorts = { version = "0.17", default-features = false, features = ["flate2_rust"] }
+allsorts = { version = "0.17", default-features = false, features = ["flate2_rust", "outline"] }
 # Already in the app's tree via lopdf and image; used directly to measure flate
 # size on image import and to compress resampled soft masks losslessly.
 flate2 = "1"
