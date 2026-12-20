@@ -1,9 +1,9 @@
+import { Popover as PopoverPrimitive } from "@base-ui/react/popover"
 import { Info, Sparkles } from "lucide-react"
-import { useId, type ReactNode, type Ref } from "react"
+import { useId, useState, type ReactNode, type Ref } from "react"
 import { useTranslation } from "react-i18next"
 
 import { PageNumbersPreview } from "@/components/PageNumbersPreview"
-import { ToolbarTooltip } from "@/components/ToolbarTooltip"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
@@ -59,9 +59,10 @@ function SmartIcon() {
 }
 
 type SettingLabelProps = {
-  about: string
+  about?: string
   children: ReactNode
   hint?: string
+  hintPopover?: PopoverPrimitive.Handle<string>
   htmlFor?: string
   id?: string
   note?: string
@@ -70,12 +71,13 @@ type SettingLabelProps = {
   smart?: boolean
 }
 
-/** A control's name with its explanation folded into a disclosure beside it,
-    so a panel of eight settings stays a handful of rows tall. */
+/** A control's name with its explanation on hover beside it, keeping the panel
+    compact while leaving the button clickable for keyboard and touch. */
 function SettingLabel({
   about,
   children,
   hint,
+  hintPopover,
   htmlFor,
   id,
   note,
@@ -86,19 +88,16 @@ function SettingLabel({
       <FieldLabel className="min-w-0" htmlFor={htmlFor} id={id}>
         {children}
       </FieldLabel>
-      {hint ? (
-        <Popover>
-          <ToolbarTooltip label={about} side="top">
-            <PopoverTrigger
-              render={<Button aria-label={about} size="icon-xs" variant="ghost" />}
-            >
-              {smart ? <SmartIcon /> : <Info />}
-            </PopoverTrigger>
-          </ToolbarTooltip>
-          <PopoverContent align="start" className="w-64">
-            <p className="text-xs leading-relaxed text-muted-foreground">{hint}</p>
-          </PopoverContent>
-        </Popover>
+      {hint && hintPopover ? (
+        <PopoverTrigger
+          delay={0}
+          handle={hintPopover}
+          openOnHover
+          payload={hint}
+          render={<Button aria-label={about} size="icon-xs" variant="ghost" />}
+        >
+          {smart ? <SmartIcon /> : <Info />}
+        </PopoverTrigger>
       ) : null}
       {note ? (
         <span className="ml-1.5 shrink-0 text-xs text-muted-foreground">
@@ -133,6 +132,7 @@ export function PageNumbersSettings({
   validationError,
 }: PageNumbersSettingsProps) {
   const { t } = useTranslation()
+  const [hintPopover] = useState(() => PopoverPrimitive.createHandle<string>())
   const about = t("pageNumbers.about")
   const rangeInvalid = validationError === "range" || validationError === "padding"
   const maxStart = maxPageNumbersStart()
@@ -178,6 +178,7 @@ export function PageNumbersSettings({
             <SettingLabel
               about={about}
               hint={t("pageNumbers.positionHint")}
+              hintPopover={hintPopover}
               id={positionId}
             >
               {t("pageNumbers.position")}
@@ -227,6 +228,7 @@ export function PageNumbersSettings({
               <SettingLabel
                 about={about}
                 hint={t("pageNumbers.rangeHint")}
+                hintPopover={hintPopover}
                 htmlFor={rangeId}
                 note={t("pageNumbers.rangeTotal", { count: pageCount })}
               >
@@ -256,6 +258,7 @@ export function PageNumbersSettings({
               <SettingLabel
                 about={about}
                 hint={t("pageNumbers.startHint")}
+                hintPopover={hintPopover}
                 htmlFor={startId}
               >
                 {t("pageNumbers.start")}
@@ -298,6 +301,7 @@ export function PageNumbersSettings({
               <SettingLabel
                 about={about}
                 hint={t("pageNumbers.blankPagesHint")}
+                hintPopover={hintPopover}
                 htmlFor={blankPagesId}
               >
                 {t("pageNumbers.blankPages")}
@@ -355,6 +359,7 @@ export function PageNumbersSettings({
               <SettingLabel
                 about={about}
                 hint={t("pageNumbers.smartColorHint")}
+                hintPopover={hintPopover}
                 id={colorHandlingId}
                 smart
               >
@@ -369,13 +374,35 @@ export function PageNumbersSettings({
                     onDraftChange({ ...draft, smartColor })
                   }
                 />
-                <SettingLabel about={about} htmlFor={smartColorId}>
+                <SettingLabel htmlFor={smartColorId}>
                   {t("pageNumbers.smartColor")}
                 </SettingLabel>
               </div>
             </Field>
           </div>
         </FieldGroup>
+
+        {/* One shared hover popover keeps neighbouring hints from stacking; its
+            inert positioner leaves the controls beneath it clickable. */}
+        <Popover handle={hintPopover}>
+          {({ payload }) =>
+            payload ? (
+              <PopoverContent
+                align="start"
+                className="w-64"
+                positionerClassName="pointer-events-none"
+                side="top"
+              >
+                <p
+                  className="text-xs leading-relaxed text-muted-foreground"
+                  data-slot="page-numbers-setting-hint"
+                >
+                  {payload}
+                </p>
+              </PopoverContent>
+            ) : null
+          }
+        </Popover>
       </div>
     </div>
   )

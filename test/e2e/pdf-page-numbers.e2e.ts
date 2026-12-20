@@ -21,6 +21,7 @@ import {
   pressRedo,
   writeScratchPdf,
 } from "./helpers"
+import { calibratePointer, pointer } from "./nativePointer"
 
 async function openPageNumbersDialog() {
   await $("button[aria-label='Page numbers']").click()
@@ -250,6 +251,96 @@ describe("TFolio page numbers", () => {
     )).toBeLessThan(1)
     mkdirSync("artifacts/e2e", { recursive: true })
     await browser.saveScreenshot("artifacts/e2e/page-numbers-dialog.png")
+  })
+
+  it("shows each setting's explanation on hover without blocking neighbouring controls", async () => {
+    const offset = await calibratePointer()
+    const moveTo = (x: number, y: number) =>
+      pointer({ x: Math.round(x + offset.x), y: Math.round(y + offset.y) })
+
+    await openPageNumbersDialog()
+
+    const centers = await browser.execute(() => {
+      const center = (element: Element) => {
+        const box = element.getBoundingClientRect()
+        return { x: box.left + box.width / 2, y: box.top + box.height / 2 }
+      }
+      const triggers = Array.from(
+        document.querySelectorAll(
+          "[data-testid='page-numbers-dialog'] button[aria-label='About this setting']",
+        ),
+      )
+      return {
+        header: center(
+          document.querySelector(
+            "[data-testid='page-numbers-dialog'] [data-slot='dialog-title']",
+          )!,
+        ),
+        range: center(document.querySelector("[data-testid='page-numbers-range']")!),
+        triggers: triggers.map(center),
+      }
+    })
+    expect(centers.triggers).toHaveLength(5)
+
+    const hint = $("[data-slot='page-numbers-setting-hint']")
+    const expectedHints = [
+      "A fixed place keeps every number where you put it.",
+      "Enter a range such as 1-10, or a single page.",
+      "Leave blank to print each page’s own position.",
+      "Count blank pages with visible or hidden numbers",
+      "Numbers are black, turning white where they land on a dark area.",
+    ]
+
+    for (const [index, expected] of expectedHints.entries()) {
+      moveTo(centers.triggers[index].x, centers.triggers[index].y)
+      await browser.waitUntil(
+        async () =>
+          (await hint.isExisting()) && (await hint.getText()).includes(expected),
+        {
+          timeout: 5_000,
+          timeoutMsg: `setting hint ${index} never opened on hover`,
+        },
+      )
+      expect(
+        await browser.execute(
+          () => document.querySelectorAll("[data-slot='page-numbers-setting-hint']").length,
+        ),
+      ).toBe(1)
+      expect(
+        await browser.execute(
+          () => document.querySelectorAll("[data-slot='tooltip-content'][data-open]").length,
+        ),
+      ).toBe(0)
+    }
+
+    // Blank pages's explanation opens above its icon over the range input;
+    // leaving upward onto that input closes the card and lets the click land.
+    moveTo(centers.triggers[3].x, centers.triggers[3].y)
+    await browser.waitUntil(
+      async () =>
+        (await hint.isExisting()) &&
+        (await hint.getText()).includes("Count blank pages"),
+      { timeout: 5_000, timeoutMsg: "blank-pages hint did not reopen on hover" },
+    )
+    pointer([
+      { x: Math.round(centers.range.x + offset.x), y: Math.round(centers.range.y + offset.y) },
+      { down: true },
+      { down: false },
+    ])
+    await hint.waitForExist({ reverse: true, timeout: 5_000 })
+    expect(
+      await browser.execute(
+        () =>
+          document.activeElement ===
+          document.querySelector("[data-testid='page-numbers-range']"),
+      ),
+    ).toBe(true)
+
+    // Leaving to neutral space dismisses a hovered card as well.
+    moveTo(centers.triggers[0].x, centers.triggers[0].y)
+    await hint.waitForExist({ timeout: 5_000 })
+    moveTo(centers.header.x, centers.header.y)
+    await hint.waitForExist({ reverse: true, timeout: 5_000 })
   })
 
   for (const mode of ["hide", "skip"] as const) {
