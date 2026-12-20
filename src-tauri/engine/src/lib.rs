@@ -10,7 +10,8 @@ pub use pdfium::{
     CompressionEstimate, CompressionOptions, EnginePaths, ExportOutcome, FileKey, FileOptions,
     FileSourceInfo, ImageFormat, OperationTarget, PageNumbersConfig, PageNumbersOutcome,
     PageNumbersPreferences, PagePoint, PagePointsRect, PdfDocumentInfo, PdfPaddingSheet,
-    PdfSearchOutcome, PdfSignatures, PdfStructureUpdate, PdfTextSpan, PdfiumEngine, RectEffect,
-    RectStyle, SignatureDecision, TextNoteStyle, WatermarkConfig, CJK_FONT_NAME, MAX_PDF_BYTES,
+    PdfSearchOutcome, PdfSignatures, PdfStructureUpdate, PdfTextSpan, PdfiumEngine, PrintBitmap,
+    PrintJob, PrintPageSize, PrintPixelOrder, RectEffect, RectStyle, SignatureDecision,
+    TextNoteStyle, WatermarkConfig, CJK_FONT_NAME, MAX_PDF_BYTES, MAX_PRINT_RENDER_DIMENSION,
     MERGE_IMAGE_EXTENSIONS, PDFIUM_LIBRARY_NAME, SOURCE_CHANGED,
 };

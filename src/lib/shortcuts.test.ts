@@ -57,10 +57,14 @@ describe("matchesShortcut", () => {
   })
 
   test("keeps plain Ctrl+P apart from page numbers", () => {
+    const plain = keyDown({ ctrlKey: true, code: "KeyP", key: "p" })
     const alted = keyDown({ altKey: true, ctrlKey: true, code: "KeyP", key: "p" })
 
+    expect(matchesShortcut(plain, shortcuts.print, false)).toBe(true)
+    expect(matchesShortcut(plain, shortcuts.pageNumbers, false)).toBe(false)
     expect(isWebViewPrintChord(alted, false)).toBe(false)
     expect(matchesShortcut(alted, shortcuts.pageNumbers, false)).toBe(true)
+    expect(matchesShortcut(alted, shortcuts.print, false)).toBe(false)
   })
 
   test("blocks plain, shifted, and non-Latin WebView print chords", () => {
@@ -135,10 +139,12 @@ describe("formatShortcut", () => {
     expect(formatShortcut(shortcuts.save, false)).toBe("Ctrl+S")
     expect(formatShortcut(shortcuts.saveAs, false)).toBe("Ctrl+Shift+S")
     expect(formatShortcut(shortcuts.saveAll, false)).toBe("Ctrl+Alt+S")
+    expect(formatShortcut(shortcuts.print, false)).toBe("Ctrl+P")
 
     expect(formatShortcut(shortcuts.save, true)).toBe("⌘S")
     expect(formatShortcut(shortcuts.saveAs, true)).toBe("⇧⌘S")
     expect(formatShortcut(shortcuts.saveAll, true)).toBe("⌥⌘S")
+    expect(formatShortcut(shortcuts.print, true)).toBe("⌘P")
   })
 })
 

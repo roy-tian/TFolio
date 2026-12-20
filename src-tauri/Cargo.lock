@@ -2666,6 +2666,7 @@ dependencies = [
  "block2",
  "objc2",
  "objc2-core-foundation",
+ "objc2-core-graphics",
  "objc2-foundation",
  "objc2-quartz-core",
  "objc2-uniform-type-identifiers",
@@ -3038,6 +3039,7 @@ dependencies = [
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",
+ "windows",
 ]
 
 [[package]]
@@ -4644,9 +4646,14 @@ name = "tfolio"
 version = "0.1.36"
 dependencies = [
  "base64 0.23.1",
+ "cairo-rs",
+ "gtk",
  "image",
  "minisign-verify",
+ "objc2",
  "objc2-app-kit",
+ "objc2-core-foundation",
+ "objc2-core-graphics",
  "objc2-foundation",
  "serde",
  "serde_json",

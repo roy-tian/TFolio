@@ -210,6 +210,11 @@ const zhTW = {
     save: "儲存複本",
     failed: "壓縮失敗。請檢查儲存位置及可用磁碟空間，然後再試一次。",
   },
+  print: {
+    open: "列印…",
+    printingHint: "正在列印…",
+    failed: "無法列印此 PDF。",
+  },
   menu: {
     title: "選單",
     new: "新增…",

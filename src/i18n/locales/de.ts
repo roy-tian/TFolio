@@ -213,6 +213,11 @@ const de = {
     save: "Kopie speichern",
     failed: "Komprimierung fehlgeschlagen. Überprüfen Sie den Zielort und den verfügbaren Speicherplatz, und versuchen Sie es erneut.",
   },
+  print: {
+    open: "Drucken…",
+    printingHint: "Wird gedruckt…",
+    failed: "Dieses PDF konnte nicht gedruckt werden.",
+  },
   menu: {
     title: "Menü",
     new: "Neu…",

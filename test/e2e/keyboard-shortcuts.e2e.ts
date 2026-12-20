@@ -138,7 +138,7 @@ describe("TFolio keyboard shortcuts", () => {
 
     const saveAs = await appMenuItem("save-as")
     await expect(saveAs).toHaveText(expect.stringContaining("Ctrl+Shift+S"))
-    await expect($("[data-action='print']")).not.toExist()
+    await expect($("[data-action='print']")).toHaveText(expect.stringContaining("Ctrl+P"))
     await closeAppMenu(saveAs)
 
     expect(await tooltipOn("[data-slot='pdf-search-trigger']")).toContain(

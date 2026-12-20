@@ -383,6 +383,10 @@ pub struct PdfiumEngine {
     sources: Mutex<file_sources::FileSources>,
     /// Apart from the store, so a release can mark its cutoff without a lock.
     next_source_id: AtomicU64,
+    /// Snapshot PDFs alive for active print jobs; always accessed while
+    /// `documents` is held so PDFium calls remain serialized.
+    print_jobs: Mutex<HashMap<u64, PdfDocument<'static>>>,
+    next_print_job_id: AtomicU64,
 }
 
 /// Where the host keeps what the engine loads and writes. The host alone knows
@@ -427,6 +431,8 @@ impl PdfiumEngine {
             ),
             sources: Mutex::default(),
             next_source_id: AtomicU64::new(1),
+            print_jobs: Mutex::default(),
+            next_print_job_id: AtomicU64::new(1),
         })
     }
 
@@ -1282,6 +1288,7 @@ mod page_import;
 mod page_ops;
 mod page_reorder;
 mod page_undo;
+mod print;
 mod raster;
 mod sections;
 mod signature_flatten;
@@ -1299,6 +1306,9 @@ use io::{fingerprint, read_pdf_bytes, read_pdf_file, Fingerprint};
 use owned_content::OwnedContentState;
 pub use owned_content::PageNumbersOutcome;
 use page_ops::{page_index, PageStash};
+pub use print::{
+    PrintBitmap, PrintJob, PrintPageSize, PrintPixelOrder, MAX_PRINT_RENDER_DIMENSION,
+};
 use raster::RawBitmap;
 pub use sections::{FileOptions, PdfPaddingSheet, PdfSection};
 use signatures::OpenedFile;

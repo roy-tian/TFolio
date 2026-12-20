@@ -213,6 +213,11 @@ const fr = {
     save: "Enregistrer une copie",
     failed: "La compression a échoué. Vérifiez la destination et l’espace disque disponible, puis réessayez.",
   },
+  print: {
+    open: "Imprimer…",
+    printingHint: "Impression en cours…",
+    failed: "Ce PDF n’a pas pu être imprimé.",
+  },
   menu: {
     title: "Menu",
     new: "Nouveau…",

@@ -135,6 +135,9 @@ export function isPdfSignatures(value: unknown): value is PdfSignatures {
   )
 }
 
+/** What `print_pdf` answers once the native print dialog and spool finish. */
+export type PrintOutcome = "printed" | "cancelled" | "busy"
+
 /** Whether the document is now bound to the file the export wrote: that, not
     the operation's name, is what decides the history counts as saved. */
 export type PdfExportOutcome = {

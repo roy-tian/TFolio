@@ -8,6 +8,7 @@ import {
   Info,
   LogOut,
   Menu,
+  Printer,
   RectangleVertical,
   Save,
   SaveAll,
@@ -72,10 +73,12 @@ type AppMenuProps = AppMenuActions & {
   onAddFiles?: () => void
   onSave?: () => void
   onSaveAs?: () => void
+  onPrint?: () => void
   onFitA4?: () => void
   onExportImages?: () => void
   onSplit?: () => void
   onCompress?: () => void
+  printing?: boolean
   saveHint?: string
   saving?: boolean
 }
@@ -95,11 +98,13 @@ export function AppMenu({
   onSave,
   onSaveAll,
   onSaveAs,
+  onPrint,
   onFitA4,
   onShowSettings,
   onExportImages,
   onSplit,
   onCompress,
+  printing = false,
   recentFiles,
   saveHint,
   saving = false,
@@ -232,6 +237,23 @@ export function AppMenu({
               {t("menu.saveAs")}
               <DropdownMenuShortcut>
                 {formatShortcut(shortcuts.saveAs)}
+              </DropdownMenuShortcut>
+            </DropdownMenuItem>
+          </HintTooltip>
+          <HintTooltip
+            label={printing ? t("print.printingHint") : undefined}
+            side="right"
+          >
+            <DropdownMenuItem
+              className="data-disabled:pointer-events-auto"
+              data-action="print"
+              disabled={!onPrint || printing}
+              onClick={onPrint}
+            >
+              <Printer />
+              {t("print.open")}
+              <DropdownMenuShortcut>
+                {formatShortcut(shortcuts.print)}
               </DropdownMenuShortcut>
             </DropdownMenuItem>
           </HintTooltip>

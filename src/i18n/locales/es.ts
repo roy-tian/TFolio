@@ -213,6 +213,11 @@ const es = {
     save: "Guardar copia",
     failed: "Error al comprimir. Comprueba el destino y el espacio libre en disco, y vuelve a intentarlo.",
   },
+  print: {
+    open: "Imprimir…",
+    printingHint: "Imprimiendo…",
+    failed: "No se pudo imprimir este PDF.",
+  },
   menu: {
     title: "Menú",
     new: "Nuevo…",

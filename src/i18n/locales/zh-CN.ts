@@ -203,6 +203,11 @@ const zhCN = {
     save: "保存副本",
     failed: "压缩失败，请检查保存位置及磁盘剩余空间后重试。",
   },
+  print: {
+    open: "打印…",
+    printingHint: "正在打印…",
+    failed: "无法打印此 PDF。",
+  },
   menu: {
     title: "菜单",
     new: "新建…",

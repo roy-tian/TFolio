@@ -91,6 +91,8 @@ pub(super) fn test_engine() -> &'static PdfiumEngine {
         next_operation_id: AtomicU64::new(1),
         sources: Mutex::default(),
         next_source_id: AtomicU64::new(1),
+        print_jobs: Mutex::default(),
+        next_print_job_id: AtomicU64::new(1),
     })
 }
 
@@ -419,6 +421,8 @@ pub(super) fn font_engine(
         next_operation_id: AtomicU64::new(1),
         sources: Mutex::default(),
         next_source_id: AtomicU64::new(1),
+        print_jobs: Mutex::default(),
+        next_print_job_id: AtomicU64::new(1),
     }
 }
 

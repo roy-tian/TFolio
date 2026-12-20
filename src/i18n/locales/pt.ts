@@ -213,6 +213,11 @@ const pt = {
     save: "Salvar cópia",
     failed: "Falha na compactação. Verifique o destino e o espaço disponível em disco e tente novamente.",
   },
+  print: {
+    open: "Imprimir…",
+    printingHint: "Imprimindo…",
+    failed: "Não foi possível imprimir este PDF.",
+  },
   menu: {
     title: "Menu",
     new: "Novo…",

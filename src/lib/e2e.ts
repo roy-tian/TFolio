@@ -2,7 +2,7 @@
  * Tauri seals `__TAURI_INTERNALS__.invoke`, so the e2e seam must be the app's
  * own; the mode check is a compile-time constant, dead in every other build.
  */
-import type { PdfExportOutcome } from "@/lib/pdf"
+import type { PdfExportOutcome, PrintOutcome } from "@/lib/pdf"
 import type { PdfProgress } from "@/lib/progress"
 import type { ArchiveExportRequest } from "@/lib/archiveExport"
 import type { CompressedExportRequest } from "@/lib/compressExport"
@@ -33,6 +33,13 @@ export type E2eOverrides = {
     },
     onStart?: (targetName: string) => void,
   ) => Promise<PdfExportOutcome | null>
+  /** Stands in for `print_pdf`, so a spec can assert print wiring without
+      opening a blocking OS print dialog on a headless lane. */
+  printPdf?: (args: {
+    currentPage: number
+    documentId: number
+    jobTitle: string
+  }) => Promise<PrintOutcome>
   /** Stands in for `save_pdf`, so a spec can simulate slow writes to test slow-save UI and exit guards. */
   savePdf?: (args: { documentId: number }) => Promise<void>
   pickPdfPath?: () => Promise<string | null>

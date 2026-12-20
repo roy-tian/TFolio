@@ -52,7 +52,9 @@ export type TextNoteTool = {
   /** Attach to the editor, so a click inside it is not treated as one outside. */
   editorRef: RefObject<HTMLElement | null>
   cancel: () => void
-  commit: () => Promise<void>
+  /** Resolves true when no draft was open, an empty draft was dropped, or the
+      note landed in the document; false when embedding failed or was cancelled. */
+  commit: () => Promise<boolean>
   draft: TextNoteDraft | null
   preparing: boolean
   onPagePaint: (pageNumber: number, renderEpoch: number) => void
@@ -78,8 +80,11 @@ export function useTextNoteTool({
   const pendingCommit = useRef<{
     draft: TextNoteDraft
     cancelled: boolean
-    promise: Promise<void>
+    promise: Promise<boolean>
   } | null>(null)
+  // Tracks backend embeddings still running after font preparation clears
+  // `pendingCommit`, so Print still sees their outcome instead of returning early.
+  const inFlightEmbeddings = useRef(new Set<Promise<boolean>>())
   const live = useRef(true)
   const fonts = useRef(new Map<number, TextNoteFont>())
   const { onPagePaint, previews, release, takeId } =
@@ -127,11 +132,18 @@ export function useTextNoteTool({
   }, [])
 
   const commit = useCallback(() => {
+    const awaitInFlight = () =>
+      inFlightEmbeddings.current.size === 0
+        ? Promise.resolve(true)
+        : Promise.all(inFlightEmbeddings.current).then((results) =>
+            results.every(Boolean),
+          )
+
     if (pendingCommit.current) return pendingCommit.current.promise
     const current = draftRef.current
 
     if (!current) {
-      return Promise.resolve()
+      return awaitInFlight()
     }
 
     const command = noteDraftToCommand(current, styleRef.current)
@@ -140,10 +152,11 @@ export function useTextNoteTool({
     // the reader has not lost anything, and the backend would refuse it anyway.
     if (!command) {
       cancel()
-      return Promise.resolve()
+      return awaitInFlight()
     }
 
-    const pending = { draft: current, cancelled: false, promise: Promise.resolve() }
+    const earlier = [...inFlightEmbeddings.current]
+    const pending = { draft: current, cancelled: false, promise: Promise.resolve(true) }
     pendingCommit.current = pending
     setPreparing(true)
     let finish: (applied: boolean) => void = () => undefined
@@ -183,16 +196,26 @@ export function useTextNoteTool({
       }
       return true
     }).then(finish, () => finish(false))
-    pending.promise = applied.then(() => undefined).finally(() => {
-      if (live.current && pendingCommit.current === pending) {
-        // A refusal before preparation must retire the submitted anchor too:
-        // a pending page edit can put different content at its old page number.
-        if (draftRef.current === current) draftRef.current = null
-        setDraft((draft) => draft === current ? null : draft)
-        pendingCommit.current = null
-        setPreparing(false)
-      }
-    })
+    const tracked = applied
+      .then((ok) => ok || pending.cancelled)
+      .finally(() => {
+        inFlightEmbeddings.current.delete(tracked)
+        if (live.current && pendingCommit.current === pending) {
+          // A refusal before preparation must retire the submitted anchor too:
+          // a pending page edit can put different content at its old page number.
+          if (draftRef.current === current) draftRef.current = null
+          setDraft((draft) => draft === current ? null : draft)
+          pendingCommit.current = null
+          setPreparing(false)
+        }
+      })
+    inFlightEmbeddings.current.add(tracked)
+    pending.promise =
+      earlier.length === 0
+        ? tracked
+        : Promise.all([...earlier, tracked]).then((results) =>
+            results.every(Boolean),
+          )
     return pending.promise
   }, [cancel, onCommit, release, takeId])
 

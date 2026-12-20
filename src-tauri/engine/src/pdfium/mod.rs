@@ -16,7 +16,8 @@ pub use archive::{ArchiveOptions, ImageFormat};
 pub use compress::{CompressionEstimate, CompressionOptions};
 pub use engine::{
     is_merge_image, A4Copy, EnginePaths, FileKey, FileOptions, FileSourceInfo, OperationTarget,
-    PageNumbersOutcome, PdfPaddingSheet, PdfSection, PdfiumEngine, MERGE_IMAGE_EXTENSIONS,
+    PageNumbersOutcome, PdfPaddingSheet, PdfSection, PdfiumEngine, PrintBitmap, PrintJob,
+    PrintPageSize, PrintPixelOrder, MAX_PRINT_RENDER_DIMENSION, MERGE_IMAGE_EXTENSIONS,
     SOURCE_CHANGED,
 };
 pub use font::{download_fallback_font, CJK_FONT_NAME};

@@ -489,8 +489,8 @@ body {
   }
 }
 
-/* Printing is not offered; hide app chrome if an OS or WebView path still
-   triggers native printing. */
+/* Printing runs natively in Rust; hide app chrome if a WebView path still
+   triggers HTML printing. */
 @media print {
   body > * {
     display: none !important;

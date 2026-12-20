@@ -74,6 +74,12 @@ toml = "1"
 [target.'cfg(any(target_os = "linux", target_os = "windows"))'.dependencies]
 tauri-plugin-single-instance = "2"
 
+[target.'cfg(target_os = "linux")'.dependencies]
+# Native GTK3 print dialog (`GtkPrintOperation`) and Cairo surface drawing.
+# Both are already in the tree under Tauri/wry, at these exact versions.
+cairo-rs = "0.22.11"
+gtk = "0.19.0"
+
 [target.'cfg(any(target_os = "macos", target_os = "windows"))'.dependencies]
 window-vibrancy = "0.8.1"
 
@@ -88,14 +94,17 @@ webview2-com = "0.39"
 windows-core = "0.62"
 # The administrator's policies, under HKLM. Already in the tree.
 windows-registry = "0.101"
-# Win32 clipboard writes from this process. Already in the tree.
-windows-sys = { version = "0.101", features = ["Win32_Foundation", "Win32_System_DataExchange", "Win32_System_Memory", "Win32_System_Ole"] }
+# Win32 clipboard writes and native printing from this process. Already in the tree.
+windows-sys = { version = "0.101", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Storage_Xps", "Win32_System_Com", "Win32_System_DataExchange", "Win32_System_Memory", "Win32_System_Ole", "Win32_UI_Controls_Dialogs"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
-objc2-app-kit = { version = "0.3.2", default-features = false, features = ["NSAppearance", "NSPasteboard", "NSWindow"] }
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["NSAppearance", "NSGraphicsContext", "NSPasteboard", "NSPrintInfo", "NSPrintOperation", "NSPrintPanel", "NSResponder", "NSView", "NSWindow", "bitflags", "objc2-core-foundation", "objc2-core-graphics"] }
+objc2-core-foundation = { version = "0.3.2", default-features = false, features = ["CFBase", "CFCGTypes", "CFData", "std"] }
+objc2-core-graphics = { version = "0.3.2", default-features = false, features = ["CGColorSpace", "CGContext", "CGDataProvider", "CGGeometry", "CGImage"] }
 # Already in the tree under objc2-app-kit; named here so native clipboard writes
-# can pass NSString directly to NSPasteboard without WebKit gesture refusal.
-objc2-foundation = { version = "0.3.2", default-features = false, features = ["NSString"] }
+# and the native print sheet can pass Foundation types directly.
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["NSGeometry", "NSObjCRuntime", "NSObject", "NSRange", "NSString", "objc2-core-foundation"] }
 
 [profile.dev.package.allsorts]
 opt-level = 3

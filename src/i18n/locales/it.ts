@@ -213,6 +213,11 @@ const it = {
     save: "Salva copia",
     failed: "Compressione non riuscita. Controlla la destinazione e lo spazio libero su disco, poi riprova.",
   },
+  print: {
+    open: "Stampa…",
+    printingHint: "Stampa in corso…",
+    failed: "Impossibile stampare questo PDF.",
+  },
   menu: {
     title: "Menu",
     new: "Nuovo…",

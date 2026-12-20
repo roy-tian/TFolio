@@ -29,6 +29,7 @@ mod image_dpi;
 mod page_import;
 mod page_numbers;
 mod page_structure;
+mod print;
 mod rect_effect;
 mod save_export;
 mod sections;

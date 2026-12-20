@@ -211,6 +211,11 @@ const en = {
     save: "Save copy",
     failed: "Compression failed. Check the destination and available disk space, then try again.",
   },
+  print: {
+    open: "Print…",
+    printingHint: "Printing in progress…",
+    failed: "This PDF could not be printed.",
+  },
   menu: {
     title: "Menu",
     new: "New…",

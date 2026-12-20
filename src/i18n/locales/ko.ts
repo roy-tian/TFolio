@@ -211,6 +211,11 @@ const ko = {
     save: "사본 저장",
     failed: "압축하지 못했습니다. 저장 위치와 디스크 여유 공간을 확인한 뒤 다시 시도하세요.",
   },
+  print: {
+    open: "인쇄…",
+    printingHint: "인쇄 중…",
+    failed: "이 PDF를 인쇄하지 못했습니다.",
+  },
   menu: {
     title: "메뉴",
     new: "새로 만들기…",
