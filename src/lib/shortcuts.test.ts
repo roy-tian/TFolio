@@ -82,6 +82,12 @@ describe("matchesShortcut", () => {
     expect(
       isWebViewPrintChord(keyDown({ altKey: true, code: "KeyP", metaKey: true, key: "π" }), true),
     ).toBe(false)
+
+    // Physical KeyP carrying another Latin letter (e.g. Ctrl+L on Dvorak)
+    // still suppresses WebView printing without matching the Print action.
+    const dvorakL = keyDown({ code: "KeyP", ctrlKey: true, key: "l" })
+    expect(isWebViewPrintChord(dvorakL, false)).toBe(true)
+    expect(matchesShortcut(dvorakL, shortcuts.print, false)).toBe(false)
   })
 
   test("reads an Alt chord off the physical key", () => {

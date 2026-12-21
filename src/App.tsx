@@ -2025,7 +2025,11 @@ export default function App() {
 
       event.preventDefault()
 
-      if (event.repeat || event.shiftKey || hasLayerOverWorkspace()) {
+      if (
+        event.repeat ||
+        !matchesShortcut(event, shortcuts.print, macOS) ||
+        hasLayerOverWorkspace()
+      ) {
         return
       }
 
