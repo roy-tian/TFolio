@@ -332,6 +332,9 @@ export function useMacMenu({
           case "file-compress":
             handlers.activeSession()?.openCompress()
             return
+          case "file-print":
+            handlers.activeSession()?.print()
+            return
           case "file-close-tab":
             if (handlers.activeId !== HOME_TAB_ID) {
               handlers.onCloseTab(handlers.activeId)

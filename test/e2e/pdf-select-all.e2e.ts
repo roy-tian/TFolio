@@ -407,7 +407,7 @@ describe("TFolio select all", () => {
       { timeout: 15_000, timeoutMsg: "page 2 never stood mounted without spans" },
     )
 
-    const copied = await browser.executeAsync((text: string, done: (copied: string) => void) => {
+    const copied = await browser.execute(async (text: string) => new Promise<string>((done) => {
       const viewer = document.querySelector<HTMLElement>("[data-pdf-scroll-root]")!
       const layer = document.querySelector("[data-page-number='2'] .pdf-text-layer")!
       const deadline = performance.now() + 10_000
@@ -439,7 +439,7 @@ describe("TFolio select all", () => {
       // Page 2's foot back in view: its spans start to build.
       viewer.scrollTop -= 500
       requestAnimationFrame(poll)
-    }, whole)
+    }), whole)
     expect(copied).toBe(GLYPH_PAGE_ROWS.join("\n"))
   })
 

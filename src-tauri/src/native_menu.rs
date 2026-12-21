@@ -68,6 +68,7 @@ pub struct MacMenuStaticLabels {
     pub export_images: String,
     pub split: String,
     pub compress: String,
+    pub print: String,
     pub close_tab: String,
     pub close_all: String,
     pub close_window: String,
@@ -357,6 +358,7 @@ struct InstalledMacMenu {
     export_images: MenuItem<Wry>,
     split: MenuItem<Wry>,
     compress: MenuItem<Wry>,
+    print: MenuItem<Wry>,
     close_tab: MenuItem<Wry>,
     close_all: MenuItem<Wry>,
     close_window: MenuItem<Wry>,
@@ -654,6 +656,13 @@ fn build_installed_menu(
         f.has_document,
         None::<&str>,
     )?;
+    let print = MenuItem::with_id(
+        app,
+        "file-print",
+        &s.print,
+        f.has_document,
+        Some("CmdOrCtrl+P"),
+    )?;
     let close_tab = MenuItem::with_id(
         app,
         "file-close-tab",
@@ -696,6 +705,8 @@ fn build_installed_menu(
             &export_images,
             &split,
             &compress,
+            &PredefinedMenuItem::separator(app)?,
+            &print,
             &PredefinedMenuItem::separator(app)?,
             &close_tab,
             &close_all,
@@ -953,6 +964,7 @@ fn build_installed_menu(
         export_images,
         split,
         compress,
+        print,
         close_tab,
         close_all,
         close_window,
@@ -1046,6 +1058,7 @@ fn update_installed_menu(
         installed.export_images.set_enabled(f.has_document)?;
         installed.split.set_enabled(f.has_document)?;
         installed.compress.set_enabled(f.has_document)?;
+        installed.print.set_enabled(f.has_document)?;
         installed.close_tab.set_enabled(f.has_document)?;
         installed.find.set_enabled(f.has_document)?;
         installed.watermark.set_enabled(f.has_document)?;
@@ -1526,6 +1539,7 @@ mod tests {
             export_images: "Export as Images".into(),
             split: "Split".into(),
             compress: "Compress".into(),
+            print: "Print...".into(),
             close_tab: "Close Tab".into(),
             close_all: "Close All Tabs".into(),
             close_window: "Close Window".into(),

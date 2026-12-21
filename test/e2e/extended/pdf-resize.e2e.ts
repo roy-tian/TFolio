@@ -167,7 +167,7 @@ describe("PDF viewport resizing", () => {
     )
 
     try {
-      const misfitFrames = (await browser.executeAsync((done) => {
+      const misfitFrames = await browser.execute(async () => new Promise<number[]>((done) => {
         const viewer = document.querySelector<HTMLElement>(
           "[data-document-session][data-active='true'] main",
         )!
@@ -207,7 +207,7 @@ describe("PDF viewport resizing", () => {
 
         watcher.observe(viewer, { box: "border-box" })
         requestAnimationFrame(step)
-      })) as number[]
+      }))
 
       expect(misfitFrames).toEqual([])
     } finally {

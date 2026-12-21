@@ -1,11 +1,24 @@
-use std::{collections::HashSet, fmt::Write, fs, path::Path, time::Duration};
+use std::{
+    collections::{HashMap, HashSet},
+    fmt::Write,
+    fs,
+    path::Path,
+    time::Duration,
+};
 
 use allsorts::{
     binary::read::ReadScope,
     font::{Font, MatchingPresentation},
     font_data::FontData,
+    outline::{OutlineBuilder, OutlineSink},
+    pathfinder_geometry::{line_segment::LineSegment2F, vector::Vector2F},
     subset::{subset, CmapTarget, SubsetProfile},
-    tables::{os2::Os2, variable_fonts::fvar::FvarTable, Fixed, FontTableProvider},
+    tables::{
+        glyf::{GlyfVisitorContext, LocaGlyf},
+        os2::Os2,
+        variable_fonts::fvar::FvarTable,
+        Fixed, FontTableProvider,
+    },
     tag,
     variations::{instance, VariationError},
 };
@@ -414,6 +427,192 @@ fn subset_face(
         .map_err(|error| format!("the font could not be subset: {error}"))
 }
 
+#[derive(Clone, Copy, Debug)]
+pub(super) enum OutlineCommand {
+    MoveTo(f32, f32),
+    LineTo(f32, f32),
+    CubicTo {
+        c1x: f32,
+        c1y: f32,
+        c2x: f32,
+        c2y: f32,
+        x: f32,
+        y: f32,
+    },
+    Close,
+}
+
+struct GlyphOutline {
+    advance: f32,
+    commands: Vec<OutlineCommand>,
+}
+
+/// Pre-extracted TrueType glyph outlines for a fixed font size in PDF points,
+/// laid out with simple horizontal advances matching PDFium's `Tj` placement so
+/// vector strokes align with a `PdfPageTextObject` without duplicating text.
+pub(super) struct TextOutlines {
+    glyphs: HashMap<char, GlyphOutline>,
+}
+
+struct GlyphPathSink {
+    scale: f32,
+    current: (f32, f32),
+    commands: Vec<OutlineCommand>,
+}
+
+impl OutlineSink for GlyphPathSink {
+    fn move_to(&mut self, to: Vector2F) {
+        let point = (to.x() * self.scale, to.y() * self.scale);
+        self.commands.push(OutlineCommand::MoveTo(point.0, point.1));
+        self.current = point;
+    }
+
+    fn line_to(&mut self, to: Vector2F) {
+        let point = (to.x() * self.scale, to.y() * self.scale);
+        self.commands.push(OutlineCommand::LineTo(point.0, point.1));
+        self.current = point;
+    }
+
+    fn quadratic_curve_to(&mut self, ctrl: Vector2F, to: Vector2F) {
+        let p0 = self.current;
+        let q = (ctrl.x() * self.scale, ctrl.y() * self.scale);
+        let p2 = (to.x() * self.scale, to.y() * self.scale);
+        // Exact degree elevation from TrueType quadratic Bézier to PDF cubic.
+        let c1 = (
+            p0.0 + (2.0 / 3.0) * (q.0 - p0.0),
+            p0.1 + (2.0 / 3.0) * (q.1 - p0.1),
+        );
+        let c2 = (
+            p2.0 + (2.0 / 3.0) * (q.0 - p2.0),
+            p2.1 + (2.0 / 3.0) * (q.1 - p2.1),
+        );
+        self.commands.push(OutlineCommand::CubicTo {
+            c1x: c1.0,
+            c1y: c1.1,
+            c2x: c2.0,
+            c2y: c2.1,
+            x: p2.0,
+            y: p2.1,
+        });
+        self.current = p2;
+    }
+
+    fn cubic_curve_to(&mut self, ctrl: LineSegment2F, to: Vector2F) {
+        let point = (to.x() * self.scale, to.y() * self.scale);
+        self.commands.push(OutlineCommand::CubicTo {
+            c1x: ctrl.from_x() * self.scale,
+            c1y: ctrl.from_y() * self.scale,
+            c2x: ctrl.to_x() * self.scale,
+            c2y: ctrl.to_y() * self.scale,
+            x: point.0,
+            y: point.1,
+        });
+        self.current = point;
+    }
+
+    fn close(&mut self) {
+        self.commands.push(OutlineCommand::Close);
+    }
+}
+
+impl TextOutlines {
+    pub(super) fn from_truetype(
+        font_bytes: &[u8],
+        charset: &str,
+        font_size: f32,
+    ) -> Result<Self, String> {
+        let font_data = ReadScope::new(font_bytes)
+            .read::<FontData<'_>>()
+            .map_err(|error| format!("the font could not be read: {error}"))?;
+        let provider = font_data
+            .table_provider(0)
+            .map_err(|error| format!("the font has no usable tables: {error}"))?;
+        let lookup_provider = font_data
+            .table_provider(0)
+            .map_err(|error| format!("the font has no usable tables: {error}"))?;
+        let mut font = Font::new(lookup_provider)
+            .map_err(|error| format!("the font could not be parsed: {error}"))?;
+        let units_per_em = font.head_table.units_per_em;
+
+        if units_per_em == 0 {
+            return Err("the font declares zero units per em".into());
+        }
+
+        let scale = font_size / units_per_em as f32;
+        let mut loca_glyf = LocaGlyf::load(&provider)
+            .map_err(|error| format!("the font's outlines could not be loaded: {error}"))?;
+        let mut context = GlyfVisitorContext::new(&mut loca_glyf, None);
+        let mut glyphs = HashMap::new();
+
+        for character in charset.chars() {
+            if glyphs.contains_key(&character) {
+                continue;
+            }
+
+            let (gid, _) =
+                font.lookup_glyph_index(character, MatchingPresentation::NotRequired, None);
+            let advance = font.horizontal_advance(gid).unwrap_or(0) as f32 * scale;
+            let mut sink = GlyphPathSink {
+                scale,
+                current: (0.0, 0.0),
+                commands: Vec::new(),
+            };
+
+            context
+                .visit(gid, None, &mut sink)
+                .map_err(|error| format!("the font's outline could not be read: {error}"))?;
+
+            glyphs.insert(
+                character,
+                GlyphOutline {
+                    advance,
+                    commands: sink.commands,
+                },
+            );
+        }
+
+        Ok(Self { glyphs })
+    }
+
+    pub(super) fn layout(&self, text: &str) -> Vec<OutlineCommand> {
+        let mut pen_x = 0.0f32;
+        let mut commands = Vec::new();
+
+        for character in text.chars() {
+            let Some(glyph) = self.glyphs.get(&character) else {
+                continue;
+            };
+
+            for &command in &glyph.commands {
+                commands.push(match command {
+                    OutlineCommand::MoveTo(x, y) => OutlineCommand::MoveTo(pen_x + x, y),
+                    OutlineCommand::LineTo(x, y) => OutlineCommand::LineTo(pen_x + x, y),
+                    OutlineCommand::CubicTo {
+                        c1x,
+                        c1y,
+                        c2x,
+                        c2y,
+                        x,
+                        y,
+                    } => OutlineCommand::CubicTo {
+                        c1x: pen_x + c1x,
+                        c1y,
+                        c2x: pen_x + c2x,
+                        c2y,
+                        x: pen_x + x,
+                        y,
+                    },
+                    OutlineCommand::Close => OutlineCommand::Close,
+                });
+            }
+
+            pen_x += glyph.advance;
+        }
+
+        commands
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -504,6 +703,13 @@ mod tests {
 
             assert_ne!(glyph, 0, "the subset should still draw {character:?}");
         }
+
+        let outlines = TextOutlines::from_truetype(&face, PAGE_NUMBER_GLYPHS, 11.0)
+            .expect("extract vector outlines from the page-number subset");
+        assert!(
+            !outlines.layout("— 12 —").is_empty(),
+            "a page-number label should produce vector outline commands"
+        );
     }
 
     #[test]

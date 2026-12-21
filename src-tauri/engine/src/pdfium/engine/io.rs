@@ -1001,7 +1001,7 @@ impl PdfiumEngine {
     /// `bytes` with a blank page after each page `padding` names, sized as
     /// that page shows and stamped with its planned page number when active:
     /// a copy's, so the reader's document keeps none.
-    fn padded(
+    pub(super) fn padded(
         &self,
         bytes: Vec<u8>,
         entry: &OpenDocument,

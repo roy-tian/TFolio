@@ -213,6 +213,11 @@ const de = {
     save: "Kopie speichern",
     failed: "Komprimierung fehlgeschlagen. Überprüfen Sie den Zielort und den verfügbaren Speicherplatz, und versuchen Sie es erneut.",
   },
+  print: {
+    open: "Drucken…",
+    printingHint: "Wird gedruckt…",
+    failed: "Dieses PDF konnte nicht gedruckt werden.",
+  },
   menu: {
     title: "Menü",
     new: "Neu…",
@@ -492,7 +497,7 @@ const de = {
     colorHandling: "Farbanpassung",
     smartColor: "Intelligente Zahlenfarbe",
     smartColorHint:
-      "Die Zahlen sind schwarz und werden weiß, wo sie auf einer dunklen Fläche liegen.",
+      "Die Zahlen sind schwarz, werden auf einer einfarbig dunklen Fläche weiß und erhalten über komplexen oder mehrfarbigen Inhalten eine weiße Kontur und einen kleinen dunklen Schatten.",
     blankPages: "Leere Seiten",
     blankCountAndShow: "Zählen und Zahl anzeigen",
     blankCountAndHide: "Zählen, Zahl ausblenden",

@@ -1050,7 +1050,7 @@ describe("independent document tabs", () => {
 
     // Pressed and sampled in the page: the frames a WebDriver click takes to
     // return would hide the one that matters.
-    const widths = (await browser.executeAsync((done) => {
+    const widths = await browser.execute(async () => new Promise<number[]>((done) => {
       const tab = Array.from(
         document.querySelectorAll<HTMLButtonElement>("button[role='tab']"),
       ).find((button) => button.textContent?.trim() === "behind.pdf")!
@@ -1071,7 +1071,7 @@ describe("independent document tabs", () => {
 
       tab.click()
       requestAnimationFrame(sample)
-    })) as number[]
+    }))
 
     await expect(tabButton("behind.pdf")).toHaveAttribute("aria-selected", "true")
     expect(widths[0]).toBeGreaterThan(100)

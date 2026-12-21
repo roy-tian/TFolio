@@ -145,6 +145,7 @@ import {
   type PdfExportOutcome,
   type PdfSignatures,
   type PdfStructureUpdate,
+  type PrintOutcome,
   type SignatureDecision,
 } from "@/lib/pdf"
 import { turnView } from "@/lib/pageRotation"
@@ -219,6 +220,7 @@ export type DocumentSessionHandle = {
   openSearch: () => void
   openSplit: () => void
   openWatermark: () => void
+  print: () => void
   /** Whether the page grid lies over the reading view, which a tab put in
       this one's place keeps showing. */
   gridShownNow: () => boolean
@@ -412,6 +414,15 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
     const [unfontedEdit, setUnfontedEdit] = useState<AnnotationCommand | null>(
       null,
     )
+    const unfontedEditRef = useRef<AnnotationCommand | null>(null)
+    // In-flight missing-font policy reads for the active offer, so Print waits
+    // until we know whether the failed note is held for recovery.
+    const pendingNoteFontChecksRef = useRef(new Set<number>())
+    const noteFontCheckSeqRef = useRef(0)
+    const updateUnfontedEdit = useCallback((edit: AnnotationCommand | null) => {
+      unfontedEditRef.current = edit
+      setUnfontedEdit(edit)
+    }, [])
     const [fetchingNoteFont, setFetchingNoteFont] = useState(false)
     const [preferredViewMode, setPreferredViewMode] = useState<ViewMode>(
       () =>
@@ -449,6 +460,8 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
           }
         : null,
     )
+    const [printing, setPrinting] = useState(false)
+    const printingRef = useRef(false)
     const mountedRef = useRef(false)
     // Which offer a fetch in flight belongs to. A download cannot be called
     // back, so what it returns to is checked against this instead.
@@ -458,9 +471,10 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
     // there is no way back, and a kept edit would only be re-run by the next.
     const clearNoteFontOffer = useCallback(() => {
       noteFontOfferRef.current += 1
+      pendingNoteFontChecksRef.current.clear()
       setNoteFontOffer(null)
-      setUnfontedEdit(null)
-    }, [])
+      updateUnfontedEdit(null)
+    }, [updateUnfontedEdit])
     // A refusal that outlived what it described would sit over every mark the
     // reader went on to make successfully. The font offer is not one: it holds
     // a note that exists nowhere else, and only the reader's answer ends it.
@@ -1062,24 +1076,31 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
             // No offer to fetch what the administrator has turned off. A
             // structure edit while the policy is read has let the note go.
             const offer = noteFontOfferRef.current
-            void readAdminPolicy().then((policy) => {
-              if (offer !== noteFontOfferRef.current) {
-                return
-              }
+            const check = ++noteFontCheckSeqRef.current
+            pendingNoteFontChecksRef.current.add(check)
+            void readAdminPolicy()
+              .then((policy) => {
+                pendingNoteFontChecksRef.current.delete(check)
+                if (offer !== noteFontOfferRef.current) {
+                  return
+                }
 
-              if (policy.disableDownloads) {
-                notice.raise("noteFontBlocked")
-              } else {
-                setUnfontedEdit(command ?? null)
-                setNoteFontOffer("noteFontMissing")
-              }
-            })
+                if (policy.disableDownloads) {
+                  notice.raise("noteFontBlocked")
+                } else {
+                  updateUnfontedEdit(command ?? null)
+                  setNoteFontOffer("noteFontMissing")
+                }
+              })
+              .catch(() => {
+                pendingNoteFontChecksRef.current.delete(check)
+              })
             return
           }
 
           notice.raise("annotateFailed")
         },
-        [notice],
+        [notice, updateUnfontedEdit],
       ),
       onExportError: useCallback(
         (error: unknown) => {
@@ -2513,10 +2534,10 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
       // Let go before the retry rather than after: an edit that wants a face
       // again comes back through `onAnnotateError`, which is what puts it back.
       if (unfontedEdit) {
-        setUnfontedEdit(null)
+        updateUnfontedEdit(null)
         await annotations.commit(unfontedEdit)
       }
-    }, [annotations, clearNoteFontOffer, notice, unfontedEdit])
+    }, [annotations, clearNoteFontOffer, notice, unfontedEdit, updateUnfontedEdit])
 
     // Owned page content (watermark, numbers) and copies of it leave a document
     // export-only; one opened from bytes has no file to write back to at all.
@@ -2594,6 +2615,62 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
     // written there, otherwise Save As — a copy, for an export-only one. True
     // when the close may go ahead; a cancelled or failed save keeps the tab.
     const commitTextNote = textNote.commit
+    const printDocument = useCallback(async () => {
+      // A note held for its missing font (or awaiting policy before being held)
+      // is not in the document yet; wait until the recovery offer is settled.
+      if (
+        printingRef.current ||
+        unfontedEditRef.current ||
+        pendingNoteFontChecksRef.current.size > 0
+      ) {
+        return
+      }
+
+      printingRef.current = true
+      setPrinting(true)
+
+      try {
+        // Commit an active text note and wait for queued edits so the snapshot
+        // prints the document as the reader sees it.
+        const committed = await commitTextNote()
+        await annotations.settled()
+
+        const live = documentRef.current
+        if (
+          !committed ||
+          unfontedEditRef.current ||
+          pendingNoteFontChecksRef.current.size > 0 ||
+          !live ||
+          !mountedRef.current
+        ) {
+          return
+        }
+
+        const currentSheet = sheetNumber(
+          currentPage.get(),
+          live.padding ?? NO_PADDING,
+        )
+        const args = {
+          currentPage: currentSheet,
+          documentId: live.id,
+          jobTitle: fileName,
+        }
+        const override = e2eOverride("printPdf")
+
+        await (override
+          ? override(args)
+          : invoke<PrintOutcome>("print_pdf", args))
+      } catch {
+        if (mountedRef.current) {
+          notice.raise("printFailed")
+        }
+      } finally {
+        printingRef.current = false
+        if (mountedRef.current) {
+          setPrinting(false)
+        }
+      }
+    }, [annotations, commitTextNote, currentPage, fileName, notice])
     const saveForClose = useCallback(async () => {
       // A note held for its missing font cannot be saved; the offer stands.
       if (unfontedEdit) {
@@ -2748,6 +2825,7 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
         openSearch,
         openSplit: () => setSplitOpen(true),
         openWatermark: openWatermarkDialog,
+        print: () => void printDocument(),
         redo: () => {
           if (annotations.canRedo) {
             redoStep()
@@ -2816,6 +2894,7 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
         isSavingNow,
         openPageNumbersDialog,
         openWatermarkDialog,
+        printDocument,
         redoStep,
         rememberViewNow,
         saveDocument,
@@ -2964,9 +3043,11 @@ export const DocumentSession = forwardRef<DocumentSessionHandle, DocumentSession
         onExportImages={() => setImageExportOpen(true)}
         onAddFiles={() => void chooseFiles()}
         onFitA4={() => setA4Open(true)}
+        onPrint={() => void printDocument()}
         onSave={saveDocument}
         onSaveAs={() => void exportPdf()}
         onSplit={() => setSplitOpen(true)}
+        printing={printing}
         saveHint={saveHint}
         saving={savingShown}
       />

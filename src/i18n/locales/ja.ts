@@ -212,6 +212,11 @@ const ja = {
     save: "コピーを保存",
     failed: "圧縮に失敗しました。保存先とディスクの空き容量を確認して、もう一度お試しください。",
   },
+  print: {
+    open: "印刷…",
+    printingHint: "印刷中…",
+    failed: "この PDF を印刷できませんでした。",
+  },
   menu: {
     title: "メニュー",
     new: "新規作成…",
@@ -490,7 +495,7 @@ const ja = {
     colorHandling: "色の処理",
     smartColor: "番号の色を自動調整",
     smartColorHint:
-      "番号は黒で、暗い部分に重なる場合は白になります。",
+      "番号は黒で、暗い単色の上では白に切り替わります。複雑または多色の背景では黒のまま、白い縁取りと小さな黒い影を付けます。",
     blankPages: "空白ページ",
     blankCountAndShow: "数えて番号を表示",
     blankCountAndHide: "数えるが番号は非表示",

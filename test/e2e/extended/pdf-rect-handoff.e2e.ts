@@ -26,15 +26,7 @@ describe("TFolio rectangle previews handed to the page", () => {
       await $(`button[aria-label='${effect}']`).click()
       await $("button[aria-label='Draw a rectangle']").click()
 
-      const result = await browser.executeAsync((done: (result: {
-        decodes: number
-        doubled: boolean
-        landed: boolean
-        missing: boolean
-        paintedPreview: boolean
-        replaced: boolean
-        waitingFrames: number
-      }) => void) => {
+      const result = await browser.execute(async () => {
         const page = document.querySelector("[data-page-number='1']")!
         const source = page.querySelector<HTMLCanvasElement>("canvas")!
         const clean = source.toDataURL()
@@ -48,7 +40,7 @@ describe("TFolio rectangle previews handed to the page", () => {
           requestAnimationFrame(() => resolve()),
         )
 
-        void (async () => {
+        const drag = async () => {
           source.dispatchEvent(new PointerEvent("pointerdown", {
             bubbles: true, button: 0, isPrimary: true, ...point(0.3),
           }))
@@ -102,8 +94,10 @@ describe("TFolio rectangle previews handed to the page", () => {
           } finally {
             Worker.prototype.postMessage = post
           }
-          done({ decodes, doubled, landed, missing, paintedPreview, replaced, waitingFrames })
-        })()
+          return { decodes, doubled, landed, missing, paintedPreview, replaced, waitingFrames }
+        }
+
+        return drag()
       })
 
       expect(result.paintedPreview).toBe(true)

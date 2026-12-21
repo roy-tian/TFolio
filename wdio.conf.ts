@@ -12,8 +12,7 @@ const specDirectory = path.resolve("test/e2e")
 const requestedShards = Number(process.env.TFOLIO_E2E_SHARDS) || 4
 const shardCount = Math.min(Math.max(requestedShards, 1), 8)
 
-// 4445 is the embedded WebDriver's own default; the lanes take the ports after
-// it, so a lone lane binds exactly where it always did.
+// Give each lane its own preferred port. The service skips busy ports.
 const baseEmbeddedPort = 4445
 
 // Each lane's own display, named by the headless wrapper, keeps every app the
@@ -108,6 +107,10 @@ let workerDataDirectory = ""
 
 export const config: WebdriverIO.Config = {
   runner: "local",
+  // The headless wrapper supplies a separate Xvfb for each lane.
+  displayServerEnabled: false,
+  // Keep v9's first-match semantics: a text layer can have many ready spans.
+  strictSelectors: false,
   maxInstances: laneCount,
   services: [
     [

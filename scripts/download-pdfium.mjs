@@ -17,7 +17,7 @@ import { pipeline } from "node:stream/promises"
 
 // src-tauri/engine/src/pdfium/engine/text_runs.rs replays this build's text
 // extraction; read its header before bumping.
-const PDFIUM_BUILD = "8125"
+const PDFIUM_BUILD = "8179"
 const repositoryRoot = resolve(import.meta.dirname, "..")
 const outputDirectory = join(
   repositoryRoot,
@@ -82,41 +82,41 @@ const packages = {
     arm64: {
       asset: "pdfium-mac-arm64.tgz",
       library: "libpdfium.dylib",
-      sha256: "4939bd935ac83ddc09a3a4f038bc43a19cea1660316a3667f26cb07a070e139d",
+      sha256: "44b7c6f55dd33454d0909728bd0adf6c86a8e141b36f07a6b6f50e228e1dfb46",
     },
     x64: {
       asset: "pdfium-mac-x64.tgz",
       library: "libpdfium.dylib",
-      sha256: "8a5193535b80c7215d8932f6647ae5097465b6dba2811602c21e120c2af112b0",
+      sha256: "b29bbfe37efcad5b443fa3556c0485ec96fc1992d5b19d84df49d48fbed1d0d2",
     },
   },
   linux: {
     arm64: {
       asset: "pdfium-linux-arm64.tgz",
       library: "libpdfium.so",
-      sha256: "8b8818f2ec57d1b213d952ca6d7f0ffeca9d0110487d0e20ad83ba918bc92efa",
+      sha256: "18bb6d568257b28d14f6c3b8bfb48caf73d4615b319ca4d43b424c2a03431d9f",
     },
     x64: {
       asset: "pdfium-linux-x64.tgz",
       library: "libpdfium.so",
-      sha256: "e1c3ce6e270cb5e0c20816b379ad9f2c1309972697c505f508de92bf5e7d6659",
+      sha256: "b4766a6bf2856efbcc6c3cc7d6ae9022bdc6bb36ddc1acdd92d1f1873f773f4b",
     },
   },
   win32: {
     arm64: {
       asset: "pdfium-win-arm64.tgz",
       library: "pdfium.dll",
-      sha256: "d394ba61991fb53f4d87f70988035f337d9e73f2bd2c3c1b966df8c43fcabb05",
+      sha256: "9c659bf0cd9bdefcbf7ec0e4b1675c2961e0fdfd4ce097b411efd9742832fe06",
     },
     ia32: {
       asset: "pdfium-win-x86.tgz",
       library: "pdfium.dll",
-      sha256: "5aa1eb3e7de0589534245a181cb51def90d1dc76e987aea4be524a8cb3db1069",
+      sha256: "bffb1e3a9410dd4a718085d5353e4063b77ccb15f005129f3d0fdfeb1cb2e312",
     },
     x64: {
       asset: "pdfium-win-x64.tgz",
       library: "pdfium.dll",
-      sha256: "9a964261760cff52570aabf038ab346d3a5034dd8b30d0d5fe8861235d356b8b",
+      sha256: "836a77c9053f624839c66010cddea7b675628a36b8831d2330178bb169d241b6",
     },
   },
 }

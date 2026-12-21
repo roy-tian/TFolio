@@ -2013,21 +2013,35 @@ export default function App() {
     return () => document.removeEventListener("keydown", openDocumentSearch)
   }, [macOS])
 
-  // Printing is not offered; consume the WebView's own print chords (plain,
-  // shifted, and non-Latin layouts) so pressing them never sends the interface
-  // HTML to a printer, while leaving Alt+P (page numbers) untouched.
+  // Always consume WebView print chords (plain, shifted, and non-Latin
+  // layouts) so the browser engine never prints the interface HTML or opens
+  // WebView2's print preview; plain Ctrl+P / Cmd+P runs native PDF printing
+  // for the active document tab while leaving Alt+P (page numbers) untouched.
   useEffect(() => {
-    const blockWebViewPrint = (event: KeyboardEvent) => {
+    const handlePrintChord = (event: KeyboardEvent) => {
       if (event.defaultPrevented || !isWebViewPrintChord(event, macOS)) {
         return
       }
 
       event.preventDefault()
+
+      if (
+        event.repeat ||
+        !matchesShortcut(event, shortcuts.print, macOS) ||
+        hasLayerOverWorkspace()
+      ) {
+        return
+      }
+
+      const tabId = activeIdRef.current
+      if (tabId !== HOME_TAB_ID) {
+        sessionRefs.current.get(tabId)?.print()
+      }
     }
 
-    document.addEventListener("keydown", blockWebViewPrint)
+    document.addEventListener("keydown", handlePrintChord)
 
-    return () => document.removeEventListener("keydown", blockWebViewPrint)
+    return () => document.removeEventListener("keydown", handlePrintChord)
   }, [macOS])
 
   // Only a document tab's pages zoom; a dialog in front takes the keys from them.

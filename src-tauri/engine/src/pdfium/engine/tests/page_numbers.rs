@@ -1067,3 +1067,207 @@ fn restore_page_numbers_undoes_across_shrink_and_watermark_preserves_stamps() {
         .expect("restoring the deleted page after page-numbers undo should pass tail checks");
     assert!(extracted_text(engine, document.id, 3).contains('3'));
 }
+
+// A 600x800 page whose bottom band splits across deep navy, bright colour
+// blocks, and white right behind the bottom-centre label (~x=282..318).
+fn complex_bottom_pdf() -> Vec<u8> {
+    let content = "\
+0.09 0.14 0.22 rg\n0 0 295 130 re f\n\
+0.95 0.45 0.25 rg\n295 30 14 70 re f\n\
+0.15 0.65 0.60 rg\n309 30 10 70 re f\n\
+1 1 1 rg\n319 0 281 130 re f\n";
+    let contents = format!(
+        "4 0 obj\n<< /Length {} >>\nstream\n{content}endstream\nendobj\n",
+        content.len()
+    );
+    let objects = [
+        "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n".to_string(),
+        "2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n".to_string(),
+        "3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Contents 4 0 R >>\nendobj\n"
+            .to_string(),
+        contents,
+    ];
+
+    build_pdf(&objects)
+}
+
+#[test]
+#[ignore = "requires `bun run fonts:download`"]
+fn smart_colour_outlines_complex_backdrops_and_extracts_text_once() {
+    let engine = test_engine();
+    let document = engine
+        .open(complex_bottom_pdf())
+        .expect("PDFium should open the complex-bottom fixture");
+    let before = engine
+        .render_page(document.id, 1, 600)
+        .expect("PDFium should render the clean page");
+    let base_objects = with_page(engine, document.id, 1, |page| page.objects().len());
+
+    let mut config = page_numbers_config();
+    config.smart_color = true;
+    engine
+        .apply_page_numbers(document.id, config)
+        .expect("PDFium should apply smart-coloured page numbers");
+
+    // Outlined page numbers still add exactly one text object so text
+    // extraction and copy-paste never duplicate the label.
+    let text = extracted_text(engine, document.id, 1);
+    assert_eq!(
+        text.matches('1').count(),
+        1,
+        "outlined page number must extract exactly once, got {text:?}"
+    );
+    assert_eq!(
+        text.matches('—').count(),
+        2,
+        "outlined page number must extract exactly two em-dashes, got {text:?}"
+    );
+
+    // Over the dark left half of the label band (x < 590 in 1200px render), the
+    // white outline produces bright pixels, and across the label band the black
+    // text fill sits on top (none of the backdrop fills is near pure black).
+    let check_render = |doc_id: u64, phase: &str| {
+        let image = engine
+            .render_bitmap(doc_id, 1, 1200, MAX_RENDER_WIDTH)
+            .expect("PDFium should render the outlined page")
+            .into_rgb8();
+        let mut white_on_dark = 0u32;
+        let mut black_fill = 0u32;
+        for x in 550..650 {
+            for y in 1450..1520 {
+                let [r, g, b] = image.get_pixel(x, y).0;
+                if x < 588 && r > 235 && g > 235 && b > 235 {
+                    white_on_dark += 1;
+                }
+                if r < 20 && g < 20 && b < 20 {
+                    black_fill += 1;
+                }
+            }
+        }
+        assert!(
+            white_on_dark > 0,
+            "{phase}: white outline must appear over the dark half"
+        );
+        assert!(
+            black_fill > 0,
+            "{phase}: black text fill must sit on top of the white outline"
+        );
+    };
+
+    check_render(document.id, "live");
+
+    // Save and reload to prove stroke alpha, line join/cap, and layering survive
+    // PDF serialization intact.
+    let saved = {
+        let documents = engine.lock_documents().unwrap();
+        documents
+            .get(&document.id)
+            .unwrap()
+            .document
+            .save_to_bytes()
+            .expect("PDFium should serialize the outlined page number")
+    };
+    let reloaded = engine
+        .open(saved)
+        .expect("PDFium should reopen the saved PDF");
+    check_render(reloaded.id, "reloaded");
+    engine.close(reloaded.id).unwrap();
+
+    // Watermark coexistence and full removal must handle the multi-object tail.
+    engine
+        .apply_watermark(document.id, watermark_config("DRAFT"))
+        .expect("watermark rebuild must preserve outlined page numbers");
+    engine
+        .remove_watermark(document.id)
+        .expect("watermark removal must leave outlined page numbers intact");
+    engine
+        .remove_page_numbers(document.id)
+        .expect("removing outlined page numbers must pop every outline and shadow path");
+
+    assert_eq!(
+        with_page(engine, document.id, 1, |page| page.objects().len()),
+        base_objects,
+        "every outline and shadow path object must be removed"
+    );
+    assert_eq!(
+        engine
+            .render_page(document.id, 1, 600)
+            .expect("PDFium should render the restored page"),
+        before,
+        "removing outlined page numbers should restore exact pixels"
+    );
+}
+
+#[test]
+#[ignore = "requires `bun run fonts:download`"]
+fn smart_colour_outlines_align_on_rotated_complex_pages() {
+    let engine = test_engine();
+
+    for rotation in [0, 90, 180, 270] {
+        // Fill half the page dark and half white so whichever edge ends up at
+        // the displayed bottom, the centre straddles a high-contrast split.
+        let content = match rotation {
+            0 | 180 => "0.08 0.10 0.16 rg\n0 0 300 800 re f\n",
+            _ => "0.08 0.10 0.16 rg\n0 0 800 300 re f\n",
+        };
+        let (media_w, media_h) = match rotation {
+            0 | 180 => (600, 800),
+            _ => (800, 600),
+        };
+        let contents = format!(
+            "4 0 obj\n<< /Length {} >>\nstream\n{content}endstream\nendobj\n",
+            content.len()
+        );
+        let pdf = build_pdf(&[
+            "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n".to_string(),
+            "2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n".to_string(),
+            format!(
+                "3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {media_w} {media_h}] /Rotate {rotation} /Contents 4 0 R >>\nendobj\n"
+            ),
+            contents,
+        ]);
+
+        let document = engine
+            .open(pdf)
+            .expect("PDFium should open the rotated complex fixture");
+        let mut config = page_numbers_config();
+        config.smart_color = true;
+        engine
+            .apply_page_numbers(document.id, config)
+            .expect("PDFium should stamp an outlined page number");
+
+        // Display dimensions are always 600x800 after rotation.
+        let image = engine
+            .render_bitmap(document.id, 1, 600, MAX_RENDER_WIDTH)
+            .expect("PDFium should render the rotated page")
+            .into_rgb8();
+
+        // Check the white half near bottom-centre has soft grey shadow pixels
+        // (distinct from both pure white and pure black) and the dark half has
+        // bright white outline pixels.
+        let (dark_xs, white_xs) = match rotation {
+            0 | 90 => (240..298, 302..360),
+            _ => (302..360, 240..298),
+        };
+        let white_outline_pixels = dark_xs
+            .flat_map(|x| (725..760).map(move |y| (x, y)))
+            .filter(|&(x, y)| image.get_pixel(x, y).0.iter().all(|&c| c > 235))
+            .count();
+        let shadow_grey_pixels = white_xs
+            .flat_map(|x| (725..760).map(move |y| (x, y)))
+            .filter(|&(x, y)| {
+                let [r, g, b] = image.get_pixel(x, y).0;
+                r > 120 && r < 245 && g > 120 && g < 245 && b > 120 && b < 245
+            })
+            .count();
+
+        assert!(
+            white_outline_pixels > 0,
+            "rotation {rotation}: white outline should appear on the dark half"
+        );
+        assert!(
+            shadow_grey_pixels > 0,
+            "rotation {rotation}: soft black shadow should appear on the white half"
+        );
+    }
+}

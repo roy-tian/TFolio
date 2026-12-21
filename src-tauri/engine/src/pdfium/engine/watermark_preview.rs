@@ -71,13 +71,19 @@ impl PdfiumEngine {
                 .map_err(|error| format!("PDFium could not load the preview page: {error}"))?;
 
             if let Some(range) = watermark {
+                let bindings = page.bindings();
                 for index in range {
-                    page.objects()
-                        .get(index)
-                        .and_then(|mut object| object.set_inactive())
-                        .map_err(|error| {
-                            format!("PDFium could not hide the preview watermark: {error}")
-                        })?;
+                    let object = page.objects().get(index).map_err(|error| {
+                        format!("PDFium could not find the preview watermark: {error}")
+                    })?;
+                    let handle = bindings.get_handle_from_object(&object);
+                    // pdfium-render 0.9.8 omits 8179 from set_inactive's feature gate.
+                    // SAFETY: the preview page owns this object and stays loaded under the lock.
+                    let hidden =
+                        unsafe { bindings.FPDFPageObj_SetIsActive(handle, bindings.FALSE()) };
+                    if !bindings.is_true(hidden) {
+                        return Err("PDFium could not hide the preview watermark".into());
+                    }
                 }
             }
 

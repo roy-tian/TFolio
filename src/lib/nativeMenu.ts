@@ -67,6 +67,7 @@ export type MacMenuStaticLabels = {
   openRecent: string
   pageNumbers: string
   paste: string
+  print: string
   quitApp: string
   recentEmpty: string
   rect: string
@@ -179,6 +180,7 @@ export function buildMacMenuStaticLabels(t: TFunction): MacMenuStaticLabels {
     openRecent: t("menu.openRecent"),
     pageNumbers: t("menu.pageNumbersMenu"),
     paste: t("menu.paste"),
+    print: t("print.open"),
     quitApp: t("menu.quitApp", { app: appName }),
     recentEmpty: t("menu.recentEmpty"),
     rect: t("annotate.rect"),

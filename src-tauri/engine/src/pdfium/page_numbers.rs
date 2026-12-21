@@ -10,6 +10,11 @@ pub(super) const SIDE_MARGIN: f32 = 72.0;
 /// A double-sided contract with the frontend.
 pub(super) const MAX_START: i32 = 99_999;
 const LUMINANCE_THRESHOLD: f32 = 0.5;
+/// Normalized RMS RGB spread above which a backdrop reads as complex or
+/// variegated rather than a solid colour block: low enough to catch lines,
+/// text, split edges, photos, and multi-colour art, yet comfortably above JPEG
+/// noise, mild shading, and TFolio's own 25%-opacity watermark.
+const COMPLEX_COLOR_STDDEV: f32 = 0.10;
 /// Well above the smart-colour threshold: the question is "did anything print",
 /// not "is this dark".
 const BLANK_INK_LUMINANCE: f32 = 0.9;
@@ -17,8 +22,31 @@ const BLANK_INK_LUMINANCE: f32 = 0.9;
 /// a stray speck does not count as content while short text on A4 still does.
 const BLANK_INK_TOLERANCE: f32 = 0.0001;
 
-const WHITE_INK: &str = "#FFFFFF";
-const BLACK_INK: &str = "#000000";
+/// Full stroke width of the white halo drawn behind an `Outlined` page number.
+/// Half sits inside the glyph underneath the black fill, leaving half visible
+/// as the border.
+pub(super) const WHITE_OUTLINE_WIDTH: f32 = 2.4;
+/// Display-space `(dx, dy)` offset for the small black shadow (y-up, so
+/// negative `dy` nudges slightly downward).
+pub(super) const SHADOW_OFFSET: (f32, f32) = (0.0, -0.2);
+/// Concentric black shadow strokes from outermost (faintest) to innermost
+/// (strongest), each wider than `WHITE_OUTLINE_WIDTH` so only the tight outer
+/// feather shows past the white border.
+pub(super) const SHADOW_LAYERS: [(f32, u8); 4] = [
+    (WHITE_OUTLINE_WIDTH + 2.4, 15),
+    (WHITE_OUTLINE_WIDTH + 1.8, 26),
+    (WHITE_OUTLINE_WIDTH + 1.2, 41),
+    (WHITE_OUTLINE_WIDTH + 0.6, 61),
+];
+
+/// How smart colour paints one page number.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum PageNumberStyle {
+    Black,
+    White,
+    /// Black fill over a white vector outline and small-range black shadow.
+    Outlined,
+}
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -366,30 +394,61 @@ pub(super) fn relative_luminance(red: u8, green: u8, blue: u8) -> f32 {
     (0.2126 * red as f32 + 0.7152 * green as f32 + 0.0722 * blue as f32) / 255.0
 }
 
-/// The mean relative luminance of a run of RGBA pixels, composited over white.
-/// An empty run reads as light, so an unsampled number stays black.
-pub(super) fn average_luminance(rgba: &[u8]) -> f32 {
-    let mut sum = 0.0f32;
-    let mut count = 0u32;
-
-    for pixel in rgba.as_chunks::<4>().0 {
-        let alpha = pixel[3] as f32 / 255.0;
-        sum += (1.0 - alpha) + alpha * relative_luminance(pixel[0], pixel[1], pixel[2]);
-        count += 1;
+/// Classifies the RGBA sample under a page number (composited over white):
+/// a complex or variegated backdrop gets `Outlined`, a solid dark block gets
+/// `White`, and everything else (including an empty sample) stays `Black`.
+pub(super) fn page_number_style(rgba: &[u8]) -> PageNumberStyle {
+    let pixels = rgba.as_chunks::<4>().0;
+    if pixels.is_empty() {
+        return PageNumberStyle::Black;
     }
 
-    if count == 0 {
-        1.0
-    } else {
-        sum / count as f32
-    }
-}
+    let mut sum_r = 0.0f64;
+    let mut sum_g = 0.0f64;
+    let mut sum_b = 0.0f64;
+    let mut sum_lum = 0.0f64;
 
-pub(super) fn ink_color(average_luminance: f32) -> &'static str {
-    if average_luminance < LUMINANCE_THRESHOLD {
-        WHITE_INK
+    for pixel in pixels {
+        let alpha = pixel[3] as f64 / 255.0;
+        let inv = 1.0 - alpha;
+        let r = inv + alpha * (pixel[0] as f64 / 255.0);
+        let g = inv + alpha * (pixel[1] as f64 / 255.0);
+        let b = inv + alpha * (pixel[2] as f64 / 255.0);
+
+        sum_r += r;
+        sum_g += g;
+        sum_b += b;
+        sum_lum += 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    }
+
+    let count = pixels.len() as f64;
+    let mean_r = sum_r / count;
+    let mean_g = sum_g / count;
+    let mean_b = sum_b / count;
+    let mean_lum = (sum_lum / count) as f32;
+
+    let mut sq_dist_sum = 0.0f64;
+    for pixel in pixels {
+        let alpha = pixel[3] as f64 / 255.0;
+        let inv = 1.0 - alpha;
+        let r = inv + alpha * (pixel[0] as f64 / 255.0);
+        let g = inv + alpha * (pixel[1] as f64 / 255.0);
+        let b = inv + alpha * (pixel[2] as f64 / 255.0);
+
+        let dr = r - mean_r;
+        let dg = g - mean_g;
+        let db = b - mean_b;
+        sq_dist_sum += (dr * dr + dg * dg + db * db) / 3.0;
+    }
+
+    let rms_color_spread = (sq_dist_sum / count).sqrt() as f32;
+
+    if rms_color_spread >= COMPLEX_COLOR_STDDEV {
+        PageNumberStyle::Outlined
+    } else if mean_lum < LUMINANCE_THRESHOLD {
+        PageNumberStyle::White
     } else {
-        BLACK_INK
+        PageNumberStyle::Black
     }
 }
 
@@ -739,19 +798,59 @@ mod tests {
     }
 
     #[test]
-    fn dark_drops_get_white_ink_and_light_drops_get_black() {
-        let black = average_luminance(&[0, 0, 0, 255, 0, 0, 0, 255]);
-        let white = average_luminance(&[255, 255, 255, 255, 255, 255, 255, 255]);
-        let transparent = average_luminance(&[0, 0, 0, 0, 0, 0, 0, 0]);
+    fn dark_solid_drops_get_white_and_light_solid_drops_get_black() {
+        let black = [0, 0, 0, 255].repeat(16);
+        let dark_navy = [26, 43, 76, 255].repeat(16);
+        let white = [255, 255, 255, 255].repeat(16);
+        let light_grey = [135, 135, 135, 255].repeat(16);
+        let transparent = [0, 0, 0, 0].repeat(16);
 
-        assert!(black < LUMINANCE_THRESHOLD);
-        assert!(white >= LUMINANCE_THRESHOLD);
-        assert!(transparent >= LUMINANCE_THRESHOLD);
-        assert_eq!(ink_color(black), WHITE_INK);
-        assert_eq!(ink_color(white), BLACK_INK);
-        assert_eq!(ink_color(transparent), BLACK_INK);
+        assert_eq!(page_number_style(&black), PageNumberStyle::White);
+        assert_eq!(page_number_style(&dark_navy), PageNumberStyle::White);
+        assert_eq!(page_number_style(&white), PageNumberStyle::Black);
+        assert_eq!(page_number_style(&light_grey), PageNumberStyle::Black);
+        assert_eq!(page_number_style(&transparent), PageNumberStyle::Black);
         // An empty sample reads as light, so a number stays black.
-        assert_eq!(ink_color(average_luminance(&[])), BLACK_INK);
+        assert_eq!(page_number_style(&[]), PageNumberStyle::Black);
+    }
+
+    #[test]
+    fn mild_noise_or_faint_watermark_keeps_solid_style() {
+        // Dark block with ±10 JPEG-like noise stays White.
+        let mut noisy_dark = Vec::new();
+        for i in 0..32u8 {
+            let v = if i % 2 == 0 { 25 } else { 45 };
+            noisy_dark.extend_from_slice(&[v, v + 5, v + 15, 255]);
+        }
+        assert_eq!(page_number_style(&noisy_dark), PageNumberStyle::White);
+
+        // White page half covered by TFolio's 25% `#64748b` watermark stays Black.
+        let mut watermarked = [255, 255, 255, 255].repeat(16);
+        watermarked.extend_from_slice(&[216, 220, 226, 255].repeat(16));
+        assert_eq!(page_number_style(&watermarked), PageNumberStyle::Black);
+    }
+
+    #[test]
+    fn complex_or_variegated_backdrops_get_outlined_style() {
+        // Half black, half white (e.g. straddling a dark footer edge).
+        let mut split = [0, 0, 0, 255].repeat(16);
+        split.extend_from_slice(&[255, 255, 255, 255].repeat(16));
+        assert_eq!(page_number_style(&split), PageNumberStyle::Outlined);
+
+        // Two saturated colours of nearly equal dark luminance (variegated).
+        let mut multicolor = [200, 30, 30, 255].repeat(16);
+        multicolor.extend_from_slice(&[30, 80, 210, 255].repeat(16));
+        assert_eq!(page_number_style(&multicolor), PageNumberStyle::Outlined);
+
+        // White paper with a 5% dark rule / text crossing the label box.
+        let mut rule_on_white = [255, 255, 255, 255].repeat(95);
+        rule_on_white.extend_from_slice(&[0, 0, 0, 255].repeat(5));
+        assert_eq!(page_number_style(&rule_on_white), PageNumberStyle::Outlined);
+
+        // Dark block with bright text/graphic crossing under the label.
+        let mut text_on_dark = [20, 25, 35, 255].repeat(92);
+        text_on_dark.extend_from_slice(&[245, 245, 245, 255].repeat(8));
+        assert_eq!(page_number_style(&text_on_dark), PageNumberStyle::Outlined);
     }
 
     #[test]

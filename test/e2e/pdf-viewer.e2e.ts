@@ -450,7 +450,8 @@ describe("TFolio PDF viewer", () => {
     const input = $(`${activeSidebar} [data-slot='bookmark-title-input']`)
     await input.waitForDisplayed()
     await expect(input).toBeFocused()
-    await input.setValue("Section one")
+    // setValue blurs the editor and commits the draft before typing.
+    await browser.keys("Section one")
     await browser.keys("Enter")
     await bookmarks.$("button=Section one").waitForDisplayed()
 
@@ -512,7 +513,8 @@ describe("TFolio PDF viewer", () => {
     await addButton.click()
     const input = draftInput()
     await input.waitForDisplayed()
-    await input.setValue("Key findings")
+    await expect(input).toBeFocused()
+    await browser.keys("Key findings")
     await browser.keys("Enter")
     await bookmarks.$("button=Key findings").waitForDisplayed()
 
@@ -645,8 +647,7 @@ describe("TFolio PDF viewer", () => {
           page.getBoundingClientRect().top - strip.getBoundingClientRect().bottom,
         )
       }, pageNumber)
-    // The embedded WebKit WebDriver passes W3C navigation-key constants through as
-    // private-use characters, so the cancellable DOM key event is dispatched here.
+    // Dispatch in the page so the test can check whether the key was consumed.
     const pressPageKey = (key: "PageDown" | "PageUp") =>
       browser.execute((value: "PageDown" | "PageUp") => {
         const event = new KeyboardEvent("keydown", {
@@ -766,8 +767,8 @@ describe("TFolio PDF viewer", () => {
     // The flash is shorter than a WebDriver round trip, so press and read happen
     // together in the page; only the fade is slow enough to assert from out here.
     const pressAndWatch = (press: "bar" | "key") =>
-      browser.executeAsync(
-        (how: string, done: (result: { opacity: string; text: string; visible: string }) => void) => {
+      browser.execute(
+        async (how: string) => new Promise<{ opacity: string; text: string; visible: string }>((done) => {
           const hud = document.querySelector<HTMLElement>(
             "[data-document-session][data-active='true'] [data-slot='zoom-indicator']",
           )!
@@ -810,7 +811,7 @@ describe("TFolio PDF viewer", () => {
           }
 
           requestAnimationFrame(poll)
-        },
+        }),
         press,
       )
 
@@ -853,7 +854,11 @@ describe("TFolio PDF viewer", () => {
     await expect(preset("Fit width")).toHaveAttribute("aria-pressed", "false")
     expect((await pageBox()).width).toBe(actualSize(100))
     const widthBeforePreview = (await pageBox()).width
-    const preview = (await browser.executeAsync((done) => {
+    const preview = await browser.execute(async () => new Promise<{
+      layoutTransform: string
+      pageWidth: number
+      zoomText: string
+    }>((done) => {
       const viewer = document.querySelector<HTMLElement>(
         "[data-document-session][data-active='true'] main",
       )!
@@ -901,7 +906,7 @@ describe("TFolio PDF viewer", () => {
       }
 
       requestAnimationFrame(tick)
-    })) as { layoutTransform: string; pageWidth: number; zoomText: string }
+    }))
 
     // The burst is one compositor transform. React page boxes and the toolbar
     // stay at the committed scale until the viewer-level settle timer fires.
@@ -941,7 +946,11 @@ describe("TFolio PDF viewer", () => {
       }).observe(hud, { attributeFilter: ["data-visible"] })
     })
 
-    const scrolledPreview = (await browser.executeAsync((done) => {
+    const scrolledPreview = await browser.execute(async () => new Promise<{
+      layoutTransform: string
+      pageTopAfterScroll: number
+      scrollMovement: number
+    }>((done) => {
       const viewer = document.querySelector<HTMLElement>(
         "[data-document-session][data-active='true'] main",
       )!
@@ -979,11 +988,7 @@ describe("TFolio PDF viewer", () => {
           })
         }),
       )
-    })) as {
-      layoutTransform: string
-      pageTopAfterScroll: number
-      scrollMovement: number
-    }
+    }))
     expect(scrolledPreview.layoutTransform).toContain("scale(")
     expect(scrolledPreview.scrollMovement).toBeGreaterThan(40)
 

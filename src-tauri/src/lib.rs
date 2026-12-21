@@ -31,11 +31,12 @@ use pdfium::{
     extract_pdf_pages, fit_a4_pdf, flatten_pdf_signatures, insert_pdf_blank_page, insert_pdf_files,
     insert_pdf_pages_from_document, merge_pdf_sources, open_converted_from_path, open_pdf,
     open_pdf_from_path, pdf_annotation_at_point, pdf_file_changed, pdf_text_note_font,
-    pick_pdf_path, pick_pdf_paths, read_pdf_sources, release_pdf_compression, release_pdf_sources,
-    remove_pdf_page_numbers, remove_pdf_watermark, rename_pdf_bookmark, rename_pdf_section,
-    render_pdf_page, render_pdf_page_thumbnail, render_pdf_watermark_preview, reorder_pdf_pages,
-    restore_pdf_bookmark, restore_pdf_page_numbers, restore_pdf_pages, rotate_pdf_pages, save_pdf,
-    search_pdf_text, set_pdf_file_options, source_sizes, word_conversion_available, PdfiumState,
+    pick_pdf_path, pick_pdf_paths, print_pdf, read_pdf_sources, release_pdf_compression,
+    release_pdf_sources, remove_pdf_page_numbers, remove_pdf_watermark, rename_pdf_bookmark,
+    rename_pdf_section, render_pdf_page, render_pdf_page_thumbnail, render_pdf_watermark_preview,
+    reorder_pdf_pages, restore_pdf_bookmark, restore_pdf_page_numbers, restore_pdf_pages,
+    rotate_pdf_pages, save_pdf, search_pdf_text, set_pdf_file_options, source_sizes,
+    word_conversion_available, PdfiumState,
 };
 #[cfg(feature = "e2e")]
 use pdfium::{export_pdf_to, unload_pdf_sources};
@@ -256,6 +257,7 @@ pub fn run() {
             export_pdf,
             #[cfg(feature = "e2e")]
             export_pdf_to,
+            print_pdf,
             export_pdf_archive,
             cancel_pdf_archive,
             export_compressed_pdf,

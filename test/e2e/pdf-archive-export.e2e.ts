@@ -27,7 +27,7 @@ describe("TFolio archive export", () => {
     await refreshApp()
   })
 
-  it("places the four tools in their own group between Close all and Settings, without Print or a toolbar save menu", async () => {
+  it("places the four tools in their own group between Close all and Settings, without an export submenu or toolbar save menu", async () => {
     for (const action of ["fit-a4", "export-images", "split", "compress"]) {
       expect(await appMenuItemEnabled(action)).toBe(false)
     }
@@ -43,7 +43,7 @@ describe("TFolio archive export", () => {
     )
     await closeAppMenu(closeAll)
 
-    expect(actions).not.toContain("print")
+    expect(actions).toContain("print")
     expect(actions).not.toContain("export")
     const closeIndex = actions.indexOf("close-all")
     const settingsIndex = actions.indexOf("settings")

@@ -6,6 +6,7 @@ mod encode;
 mod export_dialog;
 mod files;
 mod paths;
+mod print;
 
 use std::{
     collections::HashSet,
@@ -47,6 +48,7 @@ pub use files::{
     release_pdf_sources, rename_pdf_bookmark, rename_pdf_section, restore_pdf_bookmark,
     set_pdf_file_options, source_sizes,
 };
+pub use print::print_pdf;
 
 /// Counts work units rather than bytes: pages for owned content, and
 /// source/finishing stages for a merge.
@@ -71,6 +73,16 @@ pub(super) enum DialogOutcome<T> {
     Picked(T),
     Cancelled,
     Busy,
+}
+
+/// macOS AppKit tracks a single `currentOperation` per thread and throws
+/// `NSPrintOperationExistsException` on overlap, so all windows share one slot.
+fn print_dialog_gate_key(window_label: &str) -> &str {
+    if cfg!(target_os = "macos") {
+        "*"
+    } else {
+        window_label
+    }
 }
 
 /// Keeps at most one native file dialog open per window: on Linux GTK3
@@ -114,6 +126,7 @@ pub struct PdfiumState {
     /// path is a string any page code can make up, and opening one binds a save.
     approved: Arc<Mutex<HashSet<PathBuf>>>,
     dialogs: FileDialogGate,
+    print_dialogs: FileDialogGate,
 }
 
 impl PdfiumState {
@@ -129,6 +142,7 @@ impl PdfiumState {
             engine: Arc::new(PdfiumEngine::new(paths::engine_paths(app), word_suites)?),
             approved: Arc::default(),
             dialogs: FileDialogGate::default(),
+            print_dialogs: FileDialogGate::default(),
         })
     }
 
@@ -161,6 +175,14 @@ impl PdfiumState {
         })
         .await
         .map_err(|error| format!("dialog task failed: {error}"))
+    }
+
+    /// Keeps at most one native print dialog open per window, or process-wide
+    /// on macOS where AppKit raises `NSPrintOperationExistsException` if a
+    /// second `NSPrintOperation` is created while another is active.
+    fn acquire_print_dialog(&self, window_label: &str) -> Option<FileDialogGuard> {
+        let key = print_dialog_gate_key(window_label);
+        self.print_dialogs.acquire(key)
     }
 
     pub fn approve_paths<'a>(&self, paths: impl IntoIterator<Item = &'a PathBuf>) {
@@ -223,7 +245,7 @@ impl PdfiumState {
 
 #[cfg(test)]
 mod tests {
-    use super::FileDialogGate;
+    use super::{print_dialog_gate_key, FileDialogGate};
 
     #[test]
     fn file_dialog_gate_allows_one_dialog_per_window_at_a_time() {
@@ -238,5 +260,19 @@ mod tests {
 
         drop(main);
         assert!(gate.acquire("main").is_some());
+    }
+
+    #[test]
+    fn print_dialog_gate_serializes_globally_on_macos_only() {
+        let gate = FileDialogGate::default();
+        let first = gate.acquire(print_dialog_gate_key("main"));
+        assert!(first.is_some());
+
+        let second = gate.acquire(print_dialog_gate_key("window-2"));
+        if cfg!(target_os = "macos") {
+            assert!(second.is_none());
+        } else {
+            assert!(second.is_some());
+        }
     }
 }

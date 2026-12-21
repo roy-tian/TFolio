@@ -70,6 +70,7 @@ describe("nativeMenu helpers", () => {
     expect(labels.hideApp).toBe("Hide TFolio")
     expect(labels.quitApp).toBe("Quit TFolio")
     expect(labels.appHelp).toBe("TFolio Help")
+    expect(labels.print).toBe("Print…")
   })
 
   it("builds page context menu items respecting paste and delete state", async () => {

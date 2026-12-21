@@ -105,6 +105,9 @@ impl PdfiumEngine {
             .map_err(|error| format!("PDFium could not create a highlight: {error}"))?;
         let described = (|| {
             annotation
+                .set_is_printed(true)
+                .map_err(|error| format!("PDFium rejected the highlight's print flag: {error}"))?;
+            annotation
                 .set_bounds(bounds)
                 .map_err(|error| format!("PDFium rejected the highlight's bounds: {error}"))?;
             // `set_stroke_color` even though a highlight is a fill: the names
@@ -341,6 +344,9 @@ impl PdfiumEngine {
             .create_stamp_annotation()
             .map_err(|error| format!("PDFium could not create a rectangle effect: {error}"))?;
         let described = (|| {
+            annotation.set_is_printed(true).map_err(|error| {
+                format!("PDFium rejected the rectangle effect's print flag: {error}")
+            })?;
             annotation.set_bounds(rect).map_err(|error| {
                 format!("PDFium rejected the rectangle effect's bounds: {error}")
             })?;
@@ -451,6 +457,9 @@ impl PdfiumEngine {
             .create_stamp_annotation()
             .map_err(|error| format!("PDFium could not create a rectangle: {error}"))?;
         let described = (|| {
+            annotation
+                .set_is_printed(true)
+                .map_err(|error| format!("PDFium rejected the rectangle's print flag: {error}"))?;
             annotation
                 .set_bounds(rect)
                 .map_err(|error| format!("PDFium rejected the rectangle's bounds: {error}"))?;
@@ -646,6 +655,9 @@ impl PdfiumEngine {
             .create_stamp_annotation()
             .map_err(|error| format!("PDFium could not create a note: {error}"))?;
         let described = (|| {
+            annotation
+                .set_is_printed(true)
+                .map_err(|error| format!("PDFium rejected the note's print flag: {error}"))?;
             annotation
                 .set_bounds(bounds)
                 .map_err(|error| format!("PDFium rejected the note's bounds: {error}"))?;

@@ -13,20 +13,6 @@ import {
   pressRedo,
 } from "./helpers"
 
-/**
- * WebDriver's click fires neither `pointerdown` nor `mousedown` here, so a test
- * asserting a note survives (or not) a press sends the real press itself.
- */
-async function pressControl(selector: string) {
-  await browser.execute((query) => {
-    const control = document.querySelector(query)!
-    control.dispatchEvent(
-      new PointerEvent("pointerdown", { bubbles: true, button: 0, isPrimary: true }),
-    )
-  }, selector)
-  await $(selector).click()
-}
-
 describe("TFolio text notes", () => {
   beforeEach(async () => {
     // Type in the default style, whatever a prior run persisted.
@@ -186,9 +172,8 @@ describe("TFolio text notes", () => {
     await editor().waitForDisplayed({ timeout: 15_000 })
     await editor().setValue("second")
 
-    // A real press, so the note tool's own listener runs (it leaves an off-page
-    // press alone); then undo takes back the first note.
-    await pressControl("button[aria-label^='Undo']")
+    // The note tool leaves an off-page press alone; undo takes back the first note.
+    await $("button[aria-label^='Undo']").click()
 
     await expect(editor()).toBeDisplayed()
     await expect($("button[aria-label^='Undo']")).toBeDisabled()
@@ -244,9 +229,9 @@ describe("TFolio text notes", () => {
 
     const before = await offsetFromClickPoint()
 
-    await pressControl("button[aria-label='Zoom out']")
+    await $("button[aria-label='Zoom out']").click()
     await browser.pause(400)
-    await pressControl("button[aria-label='Zoom out']")
+    await $("button[aria-label='Zoom out']").click()
     // The editor re-pins a beat after the page relays out, so the shrunk page
     // alone is not enough: the offset has to stop moving as well.
     await browser.waitUntil(
@@ -318,7 +303,7 @@ describe("TFolio text notes", () => {
         return `${Math.round(box.width)}x${Math.round(box.height)}`
       })
     const beforeRotate = await pageBox()
-    await pressControl("button[aria-label='Rotate the view clockwise']")
+    await $("button[aria-label='Rotate the view clockwise']").click()
     await browser.waitUntil(
       async () => (await pageBox()) !== beforeRotate,
       { timeout: 10_000, timeoutMsg: "the rotation never relaid out the page" },

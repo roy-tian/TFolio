@@ -213,6 +213,11 @@ const it = {
     save: "Salva copia",
     failed: "Compressione non riuscita. Controlla la destinazione e lo spazio libero su disco, poi riprova.",
   },
+  print: {
+    open: "Stampa…",
+    printingHint: "Stampa in corso…",
+    failed: "Impossibile stampare questo PDF.",
+  },
   menu: {
     title: "Menu",
     new: "Nuovo…",
@@ -490,7 +495,7 @@ const it = {
     colorHandling: "Adattamento colore",
     smartColor: "Colore numeri intelligente",
     smartColorHint:
-      "I numeri sono neri e diventano bianchi dove cadono su un’area scura.",
+      "I numeri sono neri, diventano bianchi su un’area scura uniforme e restano neri con bordo bianco e una piccola ombra scura su contenuti complessi o multicolore.",
     blankPages: "Pagine vuote",
     blankCountAndShow: "Conta e mostra numeri",
     blankCountAndHide: "Conta ma nascondi numeri",

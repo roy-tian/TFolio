@@ -445,8 +445,8 @@ describe("TFolio sidebar pages", () => {
     await expect($(preview(121))).toHaveAttribute("aria-label", "Go to page 121")
 
     await $(`${preview(1)} canvas[data-rendered='true']`).waitForExist()
-    const released = await browser.executeAsync(
-      (first: string, last: string, done: (released: boolean) => void) => {
+    const released = await browser.execute(
+      async (first: string, last: string) => new Promise<boolean>((done) => {
         const canvas = document.querySelector<HTMLCanvasElement>(`${first} canvas`)!
         document.querySelector<HTMLElement>(last)!.focus()
         const check = () => {
@@ -457,7 +457,7 @@ describe("TFolio sidebar pages", () => {
           }
         }
         requestAnimationFrame(check)
-      },
+      }),
       preview(1),
       preview(121),
     )

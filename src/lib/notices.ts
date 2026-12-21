@@ -220,6 +220,11 @@ export const noticeCatalogue = {
     textKey: "pageEdit.pastedAtEndNotice",
     tone: "info",
   },
+  printFailed: {
+    life: "transient",
+    textKey: "print.failed",
+    tone: "danger",
+  },
   revealFailed: {
     life: "transient",
     textKey: "home.revealFailed",

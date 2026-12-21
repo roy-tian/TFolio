@@ -21,6 +21,7 @@ import {
   pressRedo,
   writeScratchPdf,
 } from "./helpers"
+import { calibratePointer, pointer } from "./nativePointer"
 
 async function openPageNumbersDialog() {
   await $("button[aria-label='Page numbers']").click()
@@ -163,6 +164,10 @@ describe("TFolio page numbers", () => {
       async () => (await preview.getText()).includes("Even pages"),
       { timeout: 15_000, timeoutMsg: "the default never showed a mirrored pair" },
     )
+    const sample = $("[data-testid='page-numbers-sample']")
+    const evenSample = $("[data-testid='page-numbers-sample-even']")
+    await expect(sample).toHaveAttribute("data-smart-style", "white")
+    await expect(evenSample).toHaveAttribute("data-smart-style", "outlined")
     const autoHeights = await measureHeights()
     expect(autoHeights.dialog).toBeGreaterThan(0)
     expect(autoHeights.preview).toBeGreaterThan(0)
@@ -174,6 +179,7 @@ describe("TFolio page numbers", () => {
       { timeout: 15_000, timeoutMsg: "the fixed place never went back to one sheet" },
     )
     expect(await preview.getText()).not.toContain("Even pages")
+    await expect(sample).toHaveAttribute("data-smart-style", "white")
     const leftHeights = await measureHeights()
     expect(leftHeights).toEqual(autoHeights)
     const leftX = await sampleCenterX()
@@ -183,6 +189,7 @@ describe("TFolio page numbers", () => {
     const centerText = await preview.getText()
     expect(centerText).toContain("Every page")
     expect(centerText).not.toContain("Even pages")
+    await expect(sample).toHaveAttribute("data-smart-style", "white")
     const centerHeights = await measureHeights()
     expect(centerHeights).toEqual(autoHeights)
     const centerX = await sampleCenterX()
@@ -192,6 +199,7 @@ describe("TFolio page numbers", () => {
     const rightText = await preview.getText()
     expect(rightText).toContain("Every page")
     expect(rightText).not.toContain("Even pages")
+    await expect(sample).toHaveAttribute("data-smart-style", "white")
     const rightHeights = await measureHeights()
     expect(rightHeights).toEqual(autoHeights)
     const rightX = await sampleCenterX()
@@ -206,6 +214,16 @@ describe("TFolio page numbers", () => {
     )
     const restoredHeights = await measureHeights()
     expect(restoredHeights).toEqual(autoHeights)
+
+    // Toggling smart colour switches both preview samples between smart styles
+    // and plain black without resizing the dialog.
+    const smartColor = $("[data-testid='page-numbers-smart-color']")
+    await smartColor.click()
+    await expect(sample).toHaveAttribute("data-smart-style", "black")
+    await expect(evenSample).toHaveAttribute("data-smart-style", "black")
+    await smartColor.click()
+    await expect(sample).toHaveAttribute("data-smart-style", "white")
+    await expect(evenSample).toHaveAttribute("data-smart-style", "outlined")
 
     // A backwards range holds the apply button until it is valid. The fixture
     // is one page, so a valid range is 1–1.
@@ -250,6 +268,96 @@ describe("TFolio page numbers", () => {
     )).toBeLessThan(1)
     mkdirSync("artifacts/e2e", { recursive: true })
     await browser.saveScreenshot("artifacts/e2e/page-numbers-dialog.png")
+  })
+
+  it("shows each setting's explanation on hover without blocking neighbouring controls", async () => {
+    const offset = await calibratePointer()
+    const moveTo = (x: number, y: number) =>
+      pointer({ x: Math.round(x + offset.x), y: Math.round(y + offset.y) })
+
+    await openPageNumbersDialog()
+
+    const centers = await browser.execute(() => {
+      const center = (element: Element) => {
+        const box = element.getBoundingClientRect()
+        return { x: box.left + box.width / 2, y: box.top + box.height / 2 }
+      }
+      const triggers = Array.from(
+        document.querySelectorAll(
+          "[data-testid='page-numbers-dialog'] button[aria-label='About this setting']",
+        ),
+      )
+      return {
+        header: center(
+          document.querySelector(
+            "[data-testid='page-numbers-dialog'] [data-slot='dialog-title']",
+          )!,
+        ),
+        range: center(document.querySelector("[data-testid='page-numbers-range']")!),
+        triggers: triggers.map(center),
+      }
+    })
+    expect(centers.triggers).toHaveLength(5)
+
+    const hint = $("[data-slot='page-numbers-setting-hint']")
+    const expectedHints = [
+      "A fixed place keeps every number where you put it.",
+      "Enter a range such as 1-10, or a single page.",
+      "Leave blank to print each page’s own position.",
+      "Count blank pages with visible or hidden numbers",
+      "Numbers are black, turning white on a solid dark area",
+    ]
+
+    for (const [index, expected] of expectedHints.entries()) {
+      moveTo(centers.triggers[index].x, centers.triggers[index].y)
+      await browser.waitUntil(
+        async () =>
+          (await hint.isExisting()) && (await hint.getText()).includes(expected),
+        {
+          timeout: 5_000,
+          timeoutMsg: `setting hint ${index} never opened on hover`,
+        },
+      )
+      expect(
+        await browser.execute(
+          () => document.querySelectorAll("[data-slot='page-numbers-setting-hint']").length,
+        ),
+      ).toBe(1)
+      expect(
+        await browser.execute(
+          () => document.querySelectorAll("[data-slot='tooltip-content'][data-open]").length,
+        ),
+      ).toBe(0)
+    }
+
+    // Blank pages's explanation opens above its icon over the range input;
+    // leaving upward onto that input closes the card and lets the click land.
+    moveTo(centers.triggers[3].x, centers.triggers[3].y)
+    await browser.waitUntil(
+      async () =>
+        (await hint.isExisting()) &&
+        (await hint.getText()).includes("Count blank pages"),
+      { timeout: 5_000, timeoutMsg: "blank-pages hint did not reopen on hover" },
+    )
+    pointer([
+      { x: Math.round(centers.range.x + offset.x), y: Math.round(centers.range.y + offset.y) },
+      { down: true },
+      { down: false },
+    ])
+    await hint.waitForExist({ reverse: true, timeout: 5_000 })
+    expect(
+      await browser.execute(
+        () =>
+          document.activeElement ===
+          document.querySelector("[data-testid='page-numbers-range']"),
+      ),
+    ).toBe(true)
+
+    // Leaving to neutral space dismisses a hovered card as well.
+    moveTo(centers.triggers[0].x, centers.triggers[0].y)
+    await hint.waitForExist({ timeout: 5_000 })
+    moveTo(centers.header.x, centers.header.y)
+    await hint.waitForExist({ reverse: true, timeout: 5_000 })
   })
 
   for (const mode of ["hide", "skip"] as const) {
