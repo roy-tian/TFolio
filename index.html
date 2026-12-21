@@ -879,7 +879,7 @@ html:not(.js) .merge-replay { display: none; }
 .cell--half { grid-column: span 3; }
 .cell--wide { grid-column: span 6; }
 
-/* Save as A4: three pages of other sizes settle onto A4 sheets. */
+/* Fit to A4: three pages of other sizes settle onto A4 sheets. */
 .a4 { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; height: 124px; }
 .a4-sheet {
   position: relative;
@@ -910,9 +910,9 @@ html:not(.js) .merge-replay { display: none; }
 .a4-notes span:first-child { flex: 0 0 80px; }
 .a4-notes span:last-child { flex: 0 0 80px; }
 
-/* Reduce file size: what each setting keeps of a 300 dpi image. */
+/* Compress PDF: what each quality setting keeps of a 300 dpi image. */
 .meter { display: grid; gap: 10px; }
-.meter-row { display: grid; grid-template-columns: 4.6em minmax(0, 1fr) 3em; align-items: center; gap: 12px; font-size: 14px; color: var(--on-dark-muted); }
+.meter-row { display: grid; grid-template-columns: 3.2em minmax(0, 1fr) 3em; align-items: center; gap: 12px; font-size: 14px; color: var(--on-dark-muted); }
 .meter-row b { font-weight: 600; color: #fff; font-variant-numeric: tabular-nums; text-align: right; }
 .meter-track { height: 10px; border-radius: 5px; background: rgba(169, 194, 255, 0.14); overflow: hidden; }
 .meter-fill { height: 100%; width: var(--to, 100%); border-radius: 5px; background: var(--sky); }
@@ -1210,8 +1210,8 @@ html[data-lang="en"] .open h2 { letter-spacing: -0.03em; }
           <a class="btn btn-quiet" href="#download"><span lang="zh-CN">其他平台</span><span lang="en">Other platforms</span></a>
         </div>
         <p class="hero-meta">
-          <span lang="zh-CN">版本 <span class="js-version">0.1.31</span>，MIT 开源，免费使用。支持 Windows、macOS 与 Linux。</span>
-          <span lang="en">Version <span class="js-version">0.1.31</span>. Free and open source under MIT, for Windows, macOS and Linux.</span>
+          <span lang="zh-CN">版本 <span class="js-version">0.1.39</span>，MIT 开源，免费使用。支持 Windows、macOS 与 Linux。</span>
+          <span lang="en">Version <span class="js-version">0.1.39</span>. Free and open source under MIT, for Windows, macOS and Linux.</span>
         </p>
       </div>
     </div>
@@ -1314,15 +1314,15 @@ html[data-lang="en"] .open h2 { letter-spacing: -0.03em; }
             </button>
           </h3>
           <div class="chapter-body" id="chapter-read"><div>
-            <p><span lang="zh-CN">单页或书籍视图，适合宽度、适合页面一键切换。</span><span lang="en">Single page or book view, with fit width and fit page a click away.</span></p>
+            <p><span lang="zh-CN">单页、书籍与缩略图三种视图，适合宽度、适合页面、临时旋转视图一键切换。</span><span lang="en">Single page, book and thumbnail views, with fit width, fit page and view rotation a click away.</span></p>
             <ul class="ticks">
-              <li><span lang="zh-CN">缩略图和大纲随时跳转，侧栏可以拉宽</span><span lang="en">Thumbnails and the outline to jump around, in a sidebar you can widen</span></li>
+              <li><span lang="zh-CN">缩略图和大纲随时跳转，侧栏可以拉宽；大纲里还能随时添加、重命名或删除书签</span><span lang="en">Thumbnails and the outline to jump around, in a sidebar you can widen; add, rename or delete bookmarks right in the outline</span></li>
               <li><span lang="zh-CN">每个文档一个标签页；标签页拖出去就是新窗口，编辑和撤销历史一并带走</span><span lang="en">A tab per document; drag a tab out and it becomes a window, edits and undo history included</span></li>
               <li>
-                <span lang="zh-CN">图片和 Word 文档直接打开成 PDF<span class="note">Word 文档需要本机装有 Word、WPS 或 LibreOffice</span></span>
-                <span lang="en">Images and Word documents open as PDFs<span class="note">Word files need Word, WPS or LibreOffice installed</span></span>
+                <span lang="zh-CN">图片和 Word 文档直接打开成 PDF<span class="note">Word 文档需要本机装有 Word 或 LibreOffice</span></span>
+                <span lang="en">Images and Word documents open as PDFs<span class="note">Word files need Word or LibreOffice installed</span></span>
               </li>
-              <li><span lang="zh-CN">文件在别处被改动后再打开，标签页会读入新内容；有未保存的修改时先问你</span><span lang="en">Open a file that changed elsewhere and its tab reloads it, asking first if you have unsaved work</span></li>
+              <li><span lang="zh-CN">文件在别处被改动后再打开，标签页会读入新内容，也可以在标签页右键手动刷新；有未保存的修改时先问你</span><span lang="en">Open a file that changed elsewhere and its tab reloads it, or reload from the tab menu any time, asking first if you have unsaved work</span></li>
             </ul>
           </div></div>
         </section>
@@ -1354,9 +1354,9 @@ html[data-lang="en"] .open h2 { letter-spacing: -0.03em; }
             </button>
           </h3>
           <div class="chapter-body" id="chapter-pages"><div>
-            <p><span lang="zh-CN">把侧栏拉宽，缩略图就排成一张页面网格。</span><span lang="en">Widen the sidebar and the thumbnails become a grid of pages.</span></p>
+            <p><span lang="zh-CN">切到缩略图视图，或把侧栏拉宽，页面就排成一张可自由缩放的网格。</span><span lang="en">Switch to Thumbnails view, or widen the sidebar, to arrange pages in a resizable grid.</span></p>
             <ul class="ticks">
-              <li><span lang="zh-CN">页面拖到哪儿就排到哪儿，可以一次拖多页</span><span lang="en">Drag pages where you want them, several at a time</span></li>
+              <li><span lang="zh-CN">页面拖到哪儿就排到哪儿，可以一次拖多页；双击或按空格就能直接预览整页，不用离开网格</span><span lang="en">Drag pages where you want them, several at a time; double-click or press Space to preview a page without leaving the grid</span></li>
               <li><span lang="zh-CN">指向一页，它自己的小工具条就能单独旋转、删除这一页</span><span lang="en">Point at a page and its own bar turns or deletes that page alone</span></li>
               <li><span lang="zh-CN">勾选几页，一起旋转、删除、剪切、复制、粘贴，或在前后插入空白页</span><span lang="en">Tick pages to rotate, delete, cut, copy and paste them together, or insert a blank before or after</span></li>
               <li><span lang="zh-CN">页面可以拖进另一个标签页，也可以在别的文档里粘贴</span><span lang="en">Drag pages into another tab, or paste them into another document</span></li>
@@ -1375,8 +1375,8 @@ html[data-lang="en"] .open h2 { letter-spacing: -0.03em; }
           <img lang="en" src="assets/en/mark.webp" width="2560" height="1600" loading="lazy" alt="Marks on the meteor showers page: a translucent box over the Perseids row, a highlighted sentence and a blue note beside the title; the sidebar shows the outline, grouped by file">
         </figure>
         <figure data-chapter-shot="pages">
-          <img lang="zh-CN" src="assets/zh/pages.webp" width="2560" height="1600" loading="lazy" alt="拉宽的侧栏把页面排成三列网格，第 3、4、6 页被勾选，指向的第 5 页底部露出它自己的旋转、删除按钮">
-          <img lang="en" src="assets/en/pages.webp" width="2560" height="1600" loading="lazy" alt="The widened sidebar lays the pages out in three columns, with pages 3, 4 and 6 ticked and page 5, under the pointer, showing its own turn and delete buttons">
+          <img lang="zh-CN" src="assets/zh/pages.webp" width="2560" height="1600" loading="lazy" alt="缩略图视图把页面排成多列网格，第 3、4、6 页被勾选，指向的第 5 页底部露出它自己的旋转、删除按钮，左侧栏显示大纲">
+          <img lang="en" src="assets/en/pages.webp" width="2560" height="1600" loading="lazy" alt="Thumbnails view lays the pages out in a multi-column grid, with pages 3, 4 and 6 ticked and page 5, under the pointer, showing its own turn and delete buttons beside the outline">
         </figure>
       </div>
     </div>
@@ -1389,8 +1389,8 @@ html[data-lang="en"] .open h2 { letter-spacing: -0.03em; }
     <div class="section-head">
       <h2 id="combine-title"><span lang="zh-CN">一份文档，装得下好几个文件</span><span lang="en">One document can hold several files</span></h2>
       <p>
-        <span lang="zh-CN">把 PDF、图片、Word 文档拖进侧栏，它们就并入当前文档，各自留着文件名。排好以后另存为，得到一份带书签的新 PDF，源文件一个字节都不动。</span>
-        <span lang="en">Drop PDFs, images and Word documents on the sidebar and they join the open document, each under its own name. When the order is right, Save As writes one new PDF with bookmarks, and the source files are left exactly as they were.</span>
+        <span lang="zh-CN">把 PDF、图片、Word 文档拖进侧栏或缩略图视图，它们就并入当前文档，各自留着文件名。排好以后另存为，得到一份带书签的新 PDF，源文件一个字节都不动。</span>
+        <span lang="en">Drop PDFs, images and Word documents on the sidebar or Thumbnails view and they join the open document, each under its own name. When the order is right, Save As writes one new PDF with bookmarks, and the source files are left exactly as they were.</span>
       </p>
     </div>
 
@@ -1448,10 +1448,10 @@ html[data-lang="en"] .open h2 { letter-spacing: -0.03em; }
     <div class="combine-grid">
       <ul class="ticks">
         <li><span lang="zh-CN">文件按名字分组，可以折叠、改名、整份拖动或移除</span><span lang="en">Files are grouped by name: fold, rename, move or remove one whole</span></li>
-        <li><span lang="zh-CN">文件整份移动，页面只在自己的文件里调顺序，哪个文件都不会被拆散</span><span lang="en">Files move whole and pages only within their own file, so no file is ever split apart</span></li>
+        <li><span lang="zh-CN">文件整份移动，页面只在自己的文件里调顺序，哪个文件都不会被拆散；把文件拖到某份文件的两页之间，则将页面直接插进去</span><span lang="en">Files move whole and pages only within their own file, so no file is ever split apart; drop a file between two pages of one to insert its pages right into that file</span></li>
         <li><span lang="zh-CN">大纲里每个文件一行，它原有的书签收在下面</span><span lang="en">In the outline each file is one entry, with its own bookmarks beneath it</span></li>
         <li><span lang="zh-CN">在主页把几个文件一起拖进侧栏，直接合并成一份新 PDF</span><span lang="en">On the home tab, drop several files on the sidebar to merge them straight into a new PDF</span></li>
-        <li><span lang="zh-CN">合并后的文档照样可以压缩、拆分、另存为 A4</span><span lang="en">The combined document can still be compressed, split or saved as A4</span></li>
+        <li><span lang="zh-CN">合并后的文档照样可以压缩、拆分、统一为 A4</span><span lang="en">The combined document can still be compressed, split or fitted to A4</span></li>
       </ul>
       <div class="screen">
         <img lang="zh-CN" src="assets/zh/files.webp" width="2560" height="1600" loading="lazy" alt="侧栏按文件分组显示页面：《天象年历》之后是一张虚线空白页，再往下是“观测活动通知.pdf”；页面上方的“每个文件从奇数页开始”开关已打开">
@@ -1515,8 +1515,8 @@ html[data-lang="en"] .open h2 { letter-spacing: -0.03em; }
       <article>
         <figure>
           <div class="frame">
-            <img lang="zh-CN" src="assets/zh/numbers.webp" width="1440" height="960" loading="lazy" alt="页码对话框：页码位置、页面范围、起始页码、空白页面与智能匹配页码颜色">
-            <img lang="en" src="assets/en/numbers.webp" width="1440" height="960" loading="lazy" alt="Page numbers dialog: position, page range, starting number, blank pages and smart number color">
+            <img lang="zh-CN" src="assets/zh/numbers.webp" width="1440" height="960" loading="lazy" alt="页码对话框：左侧预览深色反白与彩色图底描边效果，右侧可选四种页码位置、页面范围、起始页码、空白页面与智能匹配页码颜色">
+            <img lang="en" src="assets/en/numbers.webp" width="1440" height="960" loading="lazy" alt="Page numbers dialog: previewing dark and multicolored backdrops beside four positions, page range, starting number, blank pages and smart number color">
           </div>
           <figcaption><span lang="zh-CN">“— n —”样式，范围与起始页码可选</span><span lang="en">The “— n —” style, with a range and a starting number</span></figcaption>
         </figure>
@@ -1527,7 +1527,7 @@ html[data-lang="en"] .open h2 { letter-spacing: -0.03em; }
         </p>
         <dl class="options">
           <dt><span lang="zh-CN">页码位置</span><span lang="en">Position</span></dt>
-          <dd><span lang="zh-CN">固定中下、固定右下或自动匹配</span><span lang="en">Fixed center, fixed right, or automatic</span></dd>
+          <dd><span lang="zh-CN">固定左下、固定中下、固定右下或自动匹配</span><span lang="en">Fixed left, fixed center, fixed right, or automatic</span></dd>
           <dt><span lang="zh-CN">范围</span><span lang="en">Range</span></dt>
           <dd><span lang="zh-CN">任选页面区间与起始页码</span><span lang="en">Any page range, any starting number</span></dd>
         </dl>
@@ -1587,13 +1587,13 @@ html[data-lang="en"] .open h2 { letter-spacing: -0.03em; }
       <div class="detail-text">
         <h3><span lang="zh-CN">智能匹配页码颜色</span><span lang="en">Smart number color</span></h3>
         <p>
-          <span lang="zh-CN">页码默认为黑色，落在深色区域时自动改用白色，深浅页面混排也不用逐页调整。这个页面每一节底部的页码，用的也是同样的配色规则。</span>
-          <span lang="en">Numbers print in black and switch to white where they land on a dark area, so mixed light and dark pages need no fixing by hand. The page numbers closing each section of this page follow the same rule.</span>
+          <span lang="zh-CN">页码默认为黑色，落在深色纯色区域时自动改用白色；遇到色彩复杂、明暗交错的画面，则保持黑色并加上白色描边与细微阴影，让页码在任何底色上都清晰可读。这个页面每一节底部的页码，用的也是同样的深浅配色规则。</span>
+          <span lang="en">Numbers print in black on light areas, switch to white on solid dark ones, and over complex or multicolored artwork keep black ink with a white outline and subtle dark shadow, so every page stays legible without fixing by hand. The page numbers closing each section of this page follow the same light-and-dark rule.</span>
         </p>
       </div>
       <div class="screen">
-        <img lang="zh-CN" src="assets/zh/numbers-color.webp" width="2048" height="720" loading="lazy" alt="书籍视图中的第 3、4 页：浅色页右下的“— 3 —”为黑色，深色页左下的“— 4 —”为白色">
-        <img lang="en" src="assets/en/numbers-color.webp" width="2048" height="720" loading="lazy" alt="Pages 3 and 4 in book view: “— 3 —” in black at the bottom right of the light page, “— 4 —” in white at the bottom left of the dark page">
+        <img lang="zh-CN" src="assets/zh/numbers-color.webp" width="2048" height="720" loading="lazy" alt="三种底色上的智能页码：浅色第 3 页为黑色，深色第 4 页自动反白为白色，彩色星云图底的第 6 页自动加上白色描边与细微阴影">
+        <img lang="en" src="assets/en/numbers-color.webp" width="2048" height="720" loading="lazy" alt="Smart number color on three backdrops: black on light page 3, white on dark page 4, and black with a white outline and subtle dark shadow over colorful nebula artwork on page 6">
       </div>
     </div>
   </div>
@@ -1625,10 +1625,10 @@ html[data-lang="en"] .open h2 { letter-spacing: -0.03em; }
       </article>
 
       <article class="cell">
-        <h3><span lang="zh-CN">另存为 A4</span><span lang="en">Save as A4</span></h3>
+        <h3><span lang="zh-CN">统一为 A4</span><span lang="en">Fit to A4</span></h3>
         <p>
-          <span lang="zh-CN">每一页放到一张 A4 上：大的按比例缩小，小的不放大，宽的横着放。</span>
-          <span lang="en">Every page goes onto an A4 sheet: large ones scaled down, small ones left as they are, wide ones on their side.</span>
+          <span lang="zh-CN">每一页放到一张 A4 上：大的按比例缩小，小的不放大，宽的横着放；结果在新标签页中打开，确认后再保存。</span>
+          <span lang="en">Every page goes onto an A4 sheet: large ones scaled down, small ones left as they are, wide ones on their side, opened in a new tab to review before you save.</span>
         </p>
         <div class="art" aria-hidden="true">
           <div class="a4" data-play>
@@ -1645,18 +1645,18 @@ html[data-lang="en"] .open h2 { letter-spacing: -0.03em; }
       </article>
 
       <article class="cell">
-        <h3><span lang="zh-CN">减小文件大小，先看能小多少</span><span lang="en">See the saving before you compress</span></h3>
+        <h3><span lang="zh-CN">压缩 PDF，先看能小多少</span><span lang="en">See the saving before you compress</span></h3>
         <p>
-          <span lang="zh-CN">选一档图片分辨率，保存之前就给出预计大小。文字和矢量图形不受影响，照样可选、可搜。</span>
-          <span lang="en">Pick an image resolution and the estimated size is there before anything is saved. Text and vector graphics are untouched, still selectable and searchable.</span>
+          <span lang="zh-CN">拖动 0–100% 图片质量滑块，自动压缩文件结构、去重重复对象并重压图片，保存前就给出预计大小。100% 可保留原图，文字和矢量图形不受影响，照样可选、可搜。</span>
+          <span lang="en">Slide image quality from 0 to 100%: PDF structure, duplicate objects and images are compressed together, with the estimated size shown before saving. 100% keeps original images untouched; text and vector graphics stay selectable and searchable.</span>
         </p>
         <div class="art">
           <div class="meter" data-play>
-            <div class="meter-row"><span>300 dpi</span><div class="meter-track"><div class="meter-fill"></div></div><b>100%</b></div>
-            <div class="meter-row"><span>150 dpi</span><div class="meter-track"><div class="meter-fill" style="--to: 25%"></div></div><b>25%</b></div>
-            <div class="meter-row"><span>96 dpi</span><div class="meter-track"><div class="meter-fill" style="--to: 10%"></div></div><b>10%</b></div>
+            <div class="meter-row"><span>100%</span><div class="meter-track"><div class="meter-fill"></div></div><b>100%</b></div>
+            <div class="meter-row"><span>60%</span><div class="meter-track"><div class="meter-fill" style="--to: 49%"></div></div><b>49%</b></div>
+            <div class="meter-row"><span>0%</span><div class="meter-track"><div class="meter-fill" style="--to: 6%"></div></div><b>6%</b></div>
           </div>
-          <p class="meter-note"><span lang="zh-CN">一张 300 dpi 的图片，在各档下留下的像素。</span><span lang="en">The pixels each setting keeps of a 300 dpi image.</span></p>
+          <p class="meter-note"><span lang="zh-CN">一张 300 dpi 的图片，在不同图片质量下留下的像素。</span><span lang="en">The pixels each quality setting keeps of a 300 dpi image.</span></p>
         </div>
       </article>
 
@@ -1704,7 +1704,7 @@ html[data-lang="en"] .open h2 { letter-spacing: -0.03em; }
         <dl class="also">
           <div>
             <dt><span lang="zh-CN">导出图片</span><span lang="en">Export images</span></dt>
-            <dd><span lang="zh-CN">逐页导出 JPG 或 PNG，75 到 600 dpi，打包成一个 ZIP。</span><span lang="en">Each page as a JPG or PNG, from 75 to 600 dpi, in one ZIP.</span></dd>
+            <dd><span lang="zh-CN">选定页面逐页导出 JPG 或 PNG，高、中、低三档分辨率，打包成一个 ZIP。</span><span lang="en">Selected pages as JPG or PNG, in high, medium or low resolution, in one ZIP.</span></dd>
           </div>
           <div>
             <dt><span lang="zh-CN">拆分 PDF</span><span lang="en">Split a PDF</span></dt>
@@ -1712,7 +1712,7 @@ html[data-lang="en"] .open h2 { letter-spacing: -0.03em; }
           </div>
           <div>
             <dt><span lang="zh-CN">打印</span><span lang="en">Print</span></dt>
-            <dd><span lang="zh-CN">交给系统的打印对话框，要补的空白页也一起打出来。</span><span lang="en">Through your system’s print dialog, blank pages to be added included.</span></dd>
+            <dd><span lang="zh-CN">调用系统原生打印对话框，要补的空白页与对应页码也一起打出来。</span><span lang="en">Through your system’s native print dialog, automatic blank pages and their numbers included.</span></dd>
           </div>
           <div>
             <dt><span lang="zh-CN">自动更新</span><span lang="en">Updates</span></dt>
@@ -1730,8 +1730,8 @@ html[data-lang="en"] .open h2 { letter-spacing: -0.03em; }
     <div class="section-head">
       <h2 id="download-title"><span lang="zh-CN">下载 TFolio</span><span lang="en">Download TFolio</span></h2>
       <p>
-        <span lang="zh-CN">当前版本 <span class="js-version">0.1.31</span>。安装后，TFolio 会在启动时检查更新，有新版本会提示你。</span>
-        <span lang="en">Current version <span class="js-version">0.1.31</span>. Once installed, TFolio checks for updates when it starts and lets you know when a new version is out.</span>
+        <span lang="zh-CN">当前版本 <span class="js-version">0.1.39</span>。安装后，TFolio 会在启动时检查更新，有新版本会提示你。</span>
+        <span lang="en">Current version <span class="js-version">0.1.39</span>. Once installed, TFolio checks for updates when it starts and lets you know when a new version is out.</span>
       </p>
     </div>
     <div class="download-grid">
@@ -1739,25 +1739,25 @@ html[data-lang="en"] .open h2 { letter-spacing: -0.03em; }
         <h3>Windows</h3>
         <p><span lang="zh-CN">Windows 10 与 11，x64</span><span lang="en">Windows 10 and 11, x64</span></p>
         <ul class="files">
-          <li><a data-file="TFolio_{v}_x64-setup.exe" href="https://github.com/roy-tian/TFolio/releases/download/v0.1.31/TFolio_0.1.31_x64-setup.exe"><span lang="zh-CN">安装程序</span><span lang="en">Installer</span> <span class="ext">.exe</span></a></li>
-          <li><a data-file="TFolio_{v}_x64_en-US.msi" href="https://github.com/roy-tian/TFolio/releases/download/v0.1.31/TFolio_0.1.31_x64_en-US.msi"><span lang="zh-CN">MSI 安装包</span><span lang="en">MSI package</span> <span class="ext">.msi</span></a></li>
+          <li><a data-file="TFolio_{v}_x64-setup.exe" href="https://github.com/roy-tian/TFolio/releases/download/v0.1.39/TFolio_0.1.39_x64-setup.exe"><span lang="zh-CN">安装程序</span><span lang="en">Installer</span> <span class="ext">.exe</span></a></li>
+          <li><a data-file="TFolio_{v}_x64_en-US.msi" href="https://github.com/roy-tian/TFolio/releases/download/v0.1.39/TFolio_0.1.39_x64_en-US.msi"><span lang="zh-CN">MSI 安装包</span><span lang="en">MSI package</span> <span class="ext">.msi</span></a></li>
         </ul>
       </div>
       <div class="platform" data-platform="mac">
         <h3>macOS</h3>
         <p><span lang="zh-CN">Apple 芯片与 Intel 处理器</span><span lang="en">Apple silicon and Intel</span></p>
         <ul class="files">
-          <li><a data-file="TFolio_{v}_aarch64.dmg" href="https://github.com/roy-tian/TFolio/releases/download/v0.1.31/TFolio_0.1.31_aarch64.dmg"><span lang="zh-CN">Apple 芯片</span><span lang="en">Apple silicon</span> <span class="ext">.dmg</span></a></li>
-          <li><a data-file="TFolio_{v}_x64.dmg" href="https://github.com/roy-tian/TFolio/releases/download/v0.1.31/TFolio_0.1.31_x64.dmg"><span lang="zh-CN">Intel 处理器</span><span lang="en">Intel</span> <span class="ext">.dmg</span></a></li>
+          <li><a data-file="TFolio_{v}_aarch64.dmg" href="https://github.com/roy-tian/TFolio/releases/download/v0.1.39/TFolio_0.1.39_aarch64.dmg"><span lang="zh-CN">Apple 芯片</span><span lang="en">Apple silicon</span> <span class="ext">.dmg</span></a></li>
+          <li><a data-file="TFolio_{v}_x64.dmg" href="https://github.com/roy-tian/TFolio/releases/download/v0.1.39/TFolio_0.1.39_x64.dmg"><span lang="zh-CN">Intel 处理器</span><span lang="en">Intel</span> <span class="ext">.dmg</span></a></li>
         </ul>
       </div>
       <div class="platform" data-platform="linux">
         <h3>Linux</h3>
         <p><span lang="zh-CN">x64，三种安装格式</span><span lang="en">x64, in three package formats</span></p>
         <ul class="files">
-          <li><a data-file="TFolio_{v}_amd64.deb" href="https://github.com/roy-tian/TFolio/releases/download/v0.1.31/TFolio_0.1.31_amd64.deb">Debian / Ubuntu <span class="ext">.deb</span></a></li>
-          <li><a data-file="TFolio-{v}-1.x86_64.rpm" href="https://github.com/roy-tian/TFolio/releases/download/v0.1.31/TFolio-0.1.31-1.x86_64.rpm">Fedora / openSUSE <span class="ext">.rpm</span></a></li>
-          <li><a data-file="TFolio_{v}_amd64.AppImage" href="https://github.com/roy-tian/TFolio/releases/download/v0.1.31/TFolio_0.1.31_amd64.AppImage"><span lang="zh-CN">免安装</span><span lang="en">Portable</span> <span class="ext">.AppImage</span></a></li>
+          <li><a data-file="TFolio_{v}_amd64.deb" href="https://github.com/roy-tian/TFolio/releases/download/v0.1.39/TFolio_0.1.39_amd64.deb">Debian / Ubuntu <span class="ext">.deb</span></a></li>
+          <li><a data-file="TFolio-{v}-1.x86_64.rpm" href="https://github.com/roy-tian/TFolio/releases/download/v0.1.39/TFolio-0.1.39-1.x86_64.rpm">Fedora / openSUSE <span class="ext">.rpm</span></a></li>
+          <li><a data-file="TFolio_{v}_amd64.AppImage" href="https://github.com/roy-tian/TFolio/releases/download/v0.1.39/TFolio_0.1.39_amd64.AppImage"><span lang="zh-CN">免安装</span><span lang="en">Portable</span> <span class="ext">.AppImage</span></a></li>
         </ul>
       </div>
     </div>
