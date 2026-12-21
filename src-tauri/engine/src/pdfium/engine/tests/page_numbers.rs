@@ -1246,7 +1246,7 @@ fn smart_colour_outlines_align_on_rotated_complex_pages() {
         // (distinct from both pure white and pure black) and the dark half has
         // bright white outline pixels.
         let (dark_xs, white_xs) = match rotation {
-            0 | 270 => (240..298, 302..360),
+            0 | 90 => (240..298, 302..360),
             _ => (302..360, 240..298),
         };
         let white_outline_pixels = dark_xs
