@@ -109,6 +109,7 @@ impl PrintJob {
     /// `hdc` must be a valid Windows printer `HDC` inside an active
     /// `StartPage`..`EndPage` pair for the duration of this call.
     #[cfg(windows)]
+    #[allow(clippy::too_many_arguments)]
     pub unsafe fn render_page_to_hdc(
         &self,
         page_index: usize,
